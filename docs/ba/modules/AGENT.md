@@ -1,8 +1,8 @@
 # Agent Module
 
 **Document Type:** Business Analysis - Module Detail  
-**Module:** Agent  
-**Last Updated:** 2026-04-23
+**Module:** Agent (AI chat)  
+**Last Updated:** 2026-11-29
 
 ---
 
@@ -10,134 +10,95 @@
 
 - [Overview](../OVERVIEW.md)
 - [Connection Module](./CONNECTION.md)
-- [Raw Query Module](./RAW_QUERY.md)
-- [Quick Query Module](./QUICK_QUERY.md)
-- [ERD Module](./ERD.md)
 - [Global Settings Module](./GLOBAL_SETTINGS.md)
 
 ## 1. Module Purpose
 
-The Agent module provides AI-assisted database work inside OrcaQ. Users can ask database questions in natural language, receive generated SQL, inspect results, request explanations, and use assistant workflows without leaving the workspace.
+The Agent module is OrcaQ's AI chat. Users ask questions about the open
+connection in natural language and get SQL, result tables, charts, ER
+diagrams, explanations and exports, without leaving the workspace.
 
-Business meaning: the agent lowers the barrier to database work while keeping the application responsible for context, rendering, and safety gates.
+Business meaning: the agent lowers the barrier to database work while the
+application keeps control of context, rendering and safety gates.
 
 ## 2. Business Value
 
-| Value                     | Description                                                    |
-| ------------------------- | -------------------------------------------------------------- |
-| Lower SQL barrier         | Non-technical users can ask questions in natural language      |
-| Faster technical workflow | Developers can generate, explain, and debug SQL faster         |
-| Context-aware assistance  | Agent receives current connection and schema snapshots         |
-| Reusable history          | Conversations are saved and scoped to workspace context        |
-| Safer AI behavior         | App-side approval and rendering keep control outside the model |
+| Value                     | Description                                                      |
+| ------------------------- | ---------------------------------------------------------------- |
+| Lower query barrier       | Non-technical users ask questions in natural language            |
+| Faster technical workflow | Developers generate, explain and debug queries faster            |
+| Bring your own AI         | Users pick an API provider with their key or an AI tool they own |
+| Every connection family   | SQL engines, Redis, MongoDB, RabbitMQ and Kafka                  |
+| Reusable history          | Chats are stored locally per workspace and can be reopened       |
+| Safer AI behavior         | Data changes always wait for the user's confirmation             |
 
 ## 3. Design Principle
-
-The product principle is:
 
 ```text
 Brain belongs to the app, not the AI.
 ```
 
-The AI can assist with reasoning and generation, but OrcaQ controls:
+OrcaQ controls the connection context, the tools offered to the model, the
+approval of data changes, and where chat history is stored.
 
-- Current workspace and connection context
-- Schema snapshots sent to the API
-- Tool rendering blocks
-- Approval behavior
-- Conversation persistence
-- UI state and history management
+## 4. Where AI Is Available
 
-## 4. Main Capabilities
+| Runtime      | AI chat                                                                |
+| ------------ | ---------------------------------------------------------------------- |
+| Desktop app  | Yes                                                                    |
+| NPX (local)  | Yes, when started with `ORCAQ_LOCAL_RUNTIME=1`; loopback requests only |
+| Web (hosted) | No: AI surfaces show a "desktop only" state                            |
 
-| Capability           | Description                                                         |
-| -------------------- | ------------------------------------------------------------------- |
-| Chat with database   | User sends natural-language prompts to `/api/ai/agent`              |
-| Schema-aware context | Active schema snapshots are included in the agent request           |
-| Connection context   | Current connection string and database type are included            |
-| Command hints        | Selected command options can prepend structured hints to a prompt   |
-| Reasoning toggle     | User can control whether reasoning blocks are sent/displayed        |
-| Chat history         | Conversations are saved with title, preview, provider, model, dates |
-| Workspace scope      | Histories can be filtered by current workspace                      |
-| Attachment panel     | UI can expose supporting files or context through attachment panel  |
-| Block rendering      | Agent responses render as markdown, code, tools, ERD, table, etc.   |
-| Approval responses   | Chat can continue automatically after approval response completion  |
+Reason: chat memory is a file on the machine running the server, and local AI
+tools run as processes on it. A shared web server must not do either.
 
-## 5. Conversation Flow
+## 5. Who Answers (Model Sources)
 
-```mermaid
-flowchart TD
-    UserPrompt["User enters prompt"] --> CommandHints["Add selected command hints"]
-    CommandHints --> Repair["Sanitize incomplete messages if needed"]
-    Repair --> BuildBody["Build API body with connection and schema context"]
-    BuildBody --> Send["Send to /api/ai/agent"]
-    Send --> Stream["Receive assistant/tool response"]
-    Stream --> Render["Render response blocks"]
-    Render --> Save["Save conversation history"]
-```
+| Source        | Description                                                                                                                                  |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| API provider  | Templates: OpenAI, Claude, xAI, OpenRouter, DeepSeek, Kimi, Custom. API types: OpenAI Chat Completions, OpenAI Responses, Anthropic Messages |
+| Local AI tool | Claude Code, Codex (ChatGPT), Gemini CLI, OpenCode, using the account the user signed in with. Antigravity and ZCode are detected only       |
 
-## 6. History Model
+- Models can be fetched from the provider (`/models`) or typed in. Missing
+  model metadata is filled from a bundled catalog; user edits always win.
+- Each model can be tested with one short request.
+- On desktop, API keys are encrypted with the system keychain.
+- The chat model picker lists both sources; the model can change mid-chat.
 
-Agent history sessions include:
+## 6. Local AI Tool Scan
 
-| Field         | Business Meaning                              |
-| ------------- | --------------------------------------------- |
-| `id`          | Conversation identifier                       |
-| `title`       | Conversation title, usually from first prompt |
-| `preview`     | Short preview from latest assistant text      |
-| `createdAt`   | Conversation creation timestamp               |
-| `updatedAt`   | Latest conversation update timestamp          |
-| `provider`    | AI provider used                              |
-| `model`       | AI model used                                 |
-| `messages`    | Sanitized chat messages                       |
-| `workspaceId` | Optional workspace scope                      |
+| Rule                 | Description                                                                          |
+| -------------------- | ------------------------------------------------------------------------------------ |
+| On request           | The scan runs only when the user clicks Scan (onboarding or Settings > AI)           |
+| No file contents     | Config files are checked for existence, never opened; keys are never read            |
+| CLI-reported sign-in | Sign-in state comes from the CLI itself (`claude auth status`, `codex login status`) |
+| Transparent          | The UI lists programs found, commands run and paths checked                          |
 
-Current history retention is capped to the most recent 40 sessions.
+## 7. Tools per Connection Family
 
-## 7. Agent State
-
-Persisted agent UI state includes:
-
-- Selected agent navigation node
-- Draft reasoning display preference
-- Active history ID
-- Attachment panel visibility
-- Conversation histories
+| Family   | Tools                                                                                                    |
+| -------- | -------------------------------------------------------------------------------------------------------- |
+| SQL      | Generate query, run query (table), chart, export, describe, ERD, anomaly scan, explain (PostgreSQL only) |
+| Redis    | Overview, databases, scan keys, read key (read-only)                                                     |
+| MongoDB  | Collections, find, count, aggregate without `$out`/`$merge` (read-only)                                  |
+| RabbitMQ | Overview, queues, exchanges, peek (requeued), users, policies (read-only)                                |
+| Kafka    | Overview, topics, read messages (no offset commit), consumer groups (read-only)                          |
 
 ## 8. Business Rules
 
-| ID        | Rule                                                                             |
-| --------- | -------------------------------------------------------------------------------- |
-| AGT-BR-01 | Agent requests should include current database connection context when available |
-| AGT-BR-02 | Agent requests should include active schema snapshots when available             |
-| AGT-BR-03 | Conversation history should be sanitized before save                             |
-| AGT-BR-04 | Conversation title should be generated from the first user prompt                |
-| AGT-BR-05 | Histories should be scoped to current workspace when workspace ID exists         |
-| AGT-BR-06 | Reasoning display should be user-configurable                                    |
-| AGT-BR-07 | Incomplete persisted messages should be repaired before sending new messages     |
-| AGT-BR-08 | Potentially risky AI-generated database actions should require user approval     |
+| ID        | Rule                                                                                     |
+| --------- | ---------------------------------------------------------------------------------------- |
+| AGT-BR-01 | AI is only available on the desktop app or a local NPX runtime                           |
+| AGT-BR-02 | SQL that changes data (INSERT, UPDATE, DELETE, DDL) always waits for the user's approval |
+| AGT-BR-03 | Redis, MongoDB, RabbitMQ and Kafka tools never write                                     |
+| AGT-BR-04 | A local AI tool reaches only the connection of the chat, through a short-lived MCP token |
+| AGT-BR-05 | Local AI tools run without their own shell or file-write tools                           |
+| AGT-BR-06 | Chat history is stored per workspace in a local file and never leaves the machine        |
+| AGT-BR-07 | Strict/Safe Mode does not apply to the agent; its own approval gate does                 |
+| AGT-BR-08 | OAuth/subscription tokens of local AI tools are never read by OrcaQ                      |
 
-## 9. UX Requirements
+## 9. Onboarding
 
-- Agent should support both technical and non-technical language.
-- Generated SQL should be visible, copyable, and reviewable.
-- Tool outputs should be structured blocks, not plain unstructured text only.
-- Conversation history should be easy to resume, rename, and delete.
-- Users should understand which workspace and connection the agent is using.
-
-## 10. Acceptance Criteria
-
-- Given a user sends a prompt, when a connection is selected, then the agent request includes connection and database type.
-- Given active schemas are loaded, when the agent request is sent, then schema snapshots are included.
-- Given a conversation has a user prompt, when messages are saved, then a history item is created with title and preview.
-- Given the user switches workspace, when viewing histories, then workspace-scoped histories are filtered appropriately.
-- Given messages are incomplete, when sending another message, then the app sanitizes messages first.
-
-## 11. Open Questions
-
-| ID     | Question                                                                     |
-| ------ | ---------------------------------------------------------------------------- |
-| AGT-Q1 | Should agent be disabled by default until an API key/provider is configured? |
-| AGT-Q2 | Should agent-generated mutation SQL always require strict approval?          |
-| AGT-Q3 | Should non-technical users receive simplified agent response modes?          |
-| AGT-Q4 | Should agent histories be exportable as audit evidence?                      |
+After the welcome tour, a one-time dialog introduces the AI chat and offers
+the local tool scan and provider setup. It can be skipped; the same settings
+live in Settings > AI.

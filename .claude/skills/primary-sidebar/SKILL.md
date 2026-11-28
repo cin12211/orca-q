@@ -13,7 +13,7 @@ The Primary Sidebar shows one panel at a time, chosen from the active tab in a P
 ActivityBarItemType (enum)                     ← Tab identity
 CONNECTION_CAPABILITY_REGISTRY[family]         ← Which tabs a family shows + default tab
   .visibleActivityItems / .defaultActivityItem
-getVisibleActivityItems()                      ← Extra per-type hiding (Agent, Users & Roles)
+getVisibleActivityItems()                      ← Extra per-type hiding (Users & Roles)
 useActivityBarStore.activityActive             ← Which tab is active (persisted)
 useActivityMenu / BASE_ACTIVITY_ITEMS          ← Activity Bar icons (filtered to visible tabs)
 PrimarySideBar.vue                             ← computed `current`: family + tab → panel
@@ -46,7 +46,7 @@ The Activity Bar (narrow icon strip on the far left) calls `onChangeActivity(typ
 | SQL            | ERD Diagram    | `components/modules/management/erd-diagram/ManagementErdDiagram.vue`             |
 | SQL            | Users & Roles  | `components/modules/management/role-permission/ManagementUsersAndPermission.vue` |
 | SQL            | Database Tools | `components/modules/management/database-tools/ManagementDatabaseTools.vue`       |
-| SQL, Redis     | Agent          | `components/modules/management/agent/ManagementAgent.vue`                        |
+| All families   | Agent          | `components/modules/management/agent/ManagementAgent.vue`                        |
 | Redis          | Schemas        | `components/modules/management/redis-browser/ManagementRedisBrowser.vue`         |
 | Redis          | Database Tools | `components/modules/management/redis-tools/ManagementRedisTools.vue`             |
 | MongoDB        | Schemas        | `components/modules/management/schemas/mongodb/ManagementMongoSchemas.vue`       |

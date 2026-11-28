@@ -1,6 +1,6 @@
 ---
 name: settings-flow
-description: Complete guide for adding, updating, and removing settings in OrcaQ. Covers the full data flow — type → constant → store → component — for all settings panels (Appearance, Editor, Quick Query, Agent, Desktop, MCP Server, Environment Tags, Backup & Restore). Load this skill for any task involving user preferences, persistent configs, or the settings modal.
+description: Complete guide for adding, updating, and removing settings in OrcaQ. Covers the full data flow — type → constant → store → component — for all settings panels (Appearance, Editor, Quick Query, AI, Desktop, MCP Server, Environment Tags, Backup & Restore). Load this skill for any task involving user preferences, persistent configs, or the settings modal.
 ---
 
 # Settings Flow — OrcaQ
@@ -28,24 +28,24 @@ fills missing fields from `createDefaultAppConfigState()`.
 
 ## File Locations
 
-| Purpose                    | File                                                                                                         |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Types & enums              | `components/modules/settings/types/settings.types.ts`                                                        |
-| Constants & defaults       | `components/modules/settings/constants/settings.constants.ts`                                                |
-| Pinia store                | `core/stores/appConfigStore.ts`                                                                              |
-| Persisted shape/normalize  | `core/persist/normalize.ts` (`AppConfigPersistedState`)                                                      |
-| Settings modal controller  | `core/contexts/useSettingsModal.ts`                                                                          |
-| Container (modal shell)    | `components/modules/settings/containers/SettingsContainer.vue`                                               |
-| Appearance panel           | `components/modules/settings/components/AppearanceConfig.vue`                                                |
-| Editor panel               | `components/modules/settings/components/EditorConfig.vue`                                                    |
-| Quick Query panel          | `components/modules/settings/components/QuickQueryConfig.vue`                                                |
-| Agent panel                | `components/modules/settings/components/AgentConfig.vue`                                                     |
-| Table Appearance section   | `components/modules/settings/components/TableAppearanceConfig.vue` (rendered inside Appearance, no nav item) |
-| Desktop panel (desktop)    | `components/modules/settings/components/DesktopConfig.vue`                                                   |
-| MCP Server panel (desktop) | `components/modules/settings/components/McpServerConfig.vue` (+ `components/mcp-server/`)                    |
-| Environment Tags panel     | `TagManagementContainer` from `components/modules/environment-tag`                                           |
-| Backup & Restore panel     | `components/modules/settings/components/BackupRestoreConfig.vue` (+ `components/backup-restore/`)            |
-| Public module API          | `components/modules/settings/index.ts`                                                                       |
+| Purpose                    | File                                                                                                                                                         |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Types & enums              | `components/modules/settings/types/settings.types.ts`                                                                                                        |
+| Constants & defaults       | `components/modules/settings/constants/settings.constants.ts`                                                                                                |
+| Pinia store                | `core/stores/appConfigStore.ts`                                                                                                                              |
+| Persisted shape/normalize  | `core/persist/normalize.ts` (`AppConfigPersistedState`)                                                                                                      |
+| Settings modal controller  | `core/contexts/useSettingsModal.ts`                                                                                                                          |
+| Container (modal shell)    | `components/modules/settings/containers/SettingsContainer.vue`                                                                                               |
+| Appearance panel           | `components/modules/settings/components/AppearanceConfig.vue`                                                                                                |
+| Editor panel               | `components/modules/settings/components/EditorConfig.vue`                                                                                                    |
+| Quick Query panel          | `components/modules/settings/components/QuickQueryConfig.vue`                                                                                                |
+| AI panel                   | `components/modules/settings/components/AiConfig.vue` (tabs: Providers, Local agents, Chat; parts in `components/ai/`; chat UI section is `AgentConfig.vue`) |
+| Table Appearance section   | `components/modules/settings/components/TableAppearanceConfig.vue` (rendered inside Appearance, no nav item)                                                 |
+| Desktop panel (desktop)    | `components/modules/settings/components/DesktopConfig.vue`                                                                                                   |
+| MCP Server panel (desktop) | `components/modules/settings/components/McpServerConfig.vue` (+ `components/mcp-server/`)                                                                    |
+| Environment Tags panel     | `TagManagementContainer` from `components/modules/environment-tag`                                                                                           |
+| Backup & Restore panel     | `components/modules/settings/components/BackupRestoreConfig.vue` (+ `components/backup-restore/`)                                                            |
+| Public module API          | `components/modules/settings/index.ts`                                                                                                                       |
 
 ---
 

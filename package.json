@@ -81,10 +81,8 @@
   },
   "devDependencies": {
     "@ai-sdk/anthropic": "^3.0.9",
-    "@ai-sdk/google": "^3.0.6",
     "@ai-sdk/openai": "^3.0.41",
     "@ai-sdk/vue": "^3.0.116",
-    "@ai-sdk/xai": "^3.0.13",
     "@amplitude/analytics-browser": "^2.21.1",
     "@atlaskit/pragmatic-drag-and-drop": "^1.6.0",
     "@atlaskit/pragmatic-drag-and-drop-auto-scroll": "^2.1.0",
@@ -114,7 +112,6 @@
     "@nuxtjs/i18n": "^9.5.3",
     "@nuxtjs/storybook": "^9.0.1",
     "@nuxtjs/tailwindcss": "^6.13.2",
-    "@openrouter/ai-sdk-provider": "^2.2.5",
     "@pinia/nuxt": "^0.10.1",
     "@playwright/test": "^1.58.2",
     "@replit/codemirror-indentation-markers": "^6.5.3",
