@@ -51,8 +51,7 @@
     "test:fixtures:down": "bash scripts/test-services/stop-fixtures.sh"
   },
   "dependencies": {
-    "@ai-sdk/deepseek": "^3.0.91",
-    "@ai-sdk/openai-compatible": "^3.0.96",
+    "@ai-sdk/openai-compatible": "^2.0.96",
     "@duckdb/node-api": "^2.0.0-r.1",
     "@libsql/client": "^0.15.15",
     "@mastra/ai-sdk": "^1.12.1",

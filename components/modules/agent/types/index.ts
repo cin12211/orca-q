@@ -8,8 +8,12 @@ import type {
   UITool,
   UserModelMessage,
 } from 'ai';
-import type { Schema, DatabaseMetadataRequestParams } from '~/core/types';
 import { DatabaseClientType } from '~/core/constants/database-client-type';
+import type { Schema, DatabaseMetadataRequestParams } from '~/core/types';
+import type {
+  AiProviderRequestConfig,
+  AiSelection,
+} from '~/core/types/ai.types';
 
 // ─── Shared tool name enum (FE + BE) ─────────────────────────────────────────
 export const AgentToolName = {
@@ -307,9 +311,16 @@ export interface AgentToolResultMap {
 export type DbAgentSchemaSnapshot = Schema;
 
 export interface DbAgentRequestBody extends DatabaseMetadataRequestParams {
-  provider: string;
-  model: string;
-  apiKey: string;
+  selection: AiSelection;
+  /** Null for CLI agents, which carry their own credentials. */
+  provider: AiProviderRequestConfig | null;
+  /** Mastra memory thread; the server loads earlier messages from it. */
+  threadId: string;
+  /** Memory resource: the workspace id. */
+  resourceId: string;
+  /** Connection the thread is about, kept in thread metadata. */
+  connectionId?: string;
+  connectionName?: string;
   messages: DbAgentMessage[];
   systemPrompt?: string;
   dbType?: DatabaseClientType;

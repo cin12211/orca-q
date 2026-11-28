@@ -1,91 +1,35 @@
-import {
-  ToolLoopAgent,
-  createAgentUIStreamResponse,
-  smoothStream,
-  stepCountIs,
-} from 'ai';
+import { handleChatStream } from '@mastra/ai-sdk';
+import { createUIMessageStreamResponse, type UIMessage } from 'ai';
 import { createError, defineEventHandler, readBody } from 'h3';
-import type { DbAgentRequestBody } from '~/components/modules/agent/types';
+import {
+  AgentToolName,
+  type DbAgentRequestBody,
+} from '~/components/modules/agent/types';
 import { DatabaseClientType } from '~/core/constants/database-client-type';
-import { createProviderModel } from '~/server/infrastructure/agent/core/provider';
-import type {
-  AIProvider,
-  DatabaseAdapter,
-} from '~/server/infrastructure/agent/core/types';
+import { AiAgentKind } from '~/core/types/ai.types';
+import type { DatabaseAdapter } from '~/server/infrastructure/agent/core/types';
 import { buildAgentSystemPrompt } from '~/server/infrastructure/agent/systemPromt';
 import {
   createDbAgentTools,
   resolveActiveTools,
 } from '~/server/infrastructure/agent/tools';
 import { assertLocalAiRequest } from '~/server/infrastructure/ai';
+import { runCliAgentChat } from '~/server/infrastructure/ai/cli-agents';
+import {
+  DB_AGENT_ID,
+  createRunContext,
+  getMastra,
+  requiresDbToolApproval,
+} from '~/server/infrastructure/ai/mastra';
+import {
+  AiProviderConfigError,
+  createProviderModel,
+  describeProviderError,
+} from '~/server/infrastructure/ai/providers';
 import { getDatabaseSource } from '~/server/infrastructure/driver/db-connection';
 
-/** Tool names whose output contains large data that should be stripped from context */
-const LARGE_OUTPUT_TOOL_NAMES = new Set([
-  'export_query_result',
-  'export_content',
-  'render_table',
-]);
-
-/**
- * Strip large tool outputs from messages to reduce context window size.
- * Keeps metadata (filename, format, rowCount) but removes bulk content/rows.
- */
-function filterLargeToolOutputs(
-  messages: DbAgentRequestBody['messages']
-): DbAgentRequestBody['messages'] {
-  return messages.map(message => {
-    if (message.role !== 'assistant' || !Array.isArray(message.parts)) {
-      return message;
-    }
-
-    const filteredParts = message.parts.map((part: any) => {
-      const toolName = String(part.type || '').replace(/^tool-/, '');
-
-      if (
-        !LARGE_OUTPUT_TOOL_NAMES.has(toolName) ||
-        part.state !== 'output-available' ||
-        !part.output
-      ) {
-        return part;
-      }
-
-      // Export tools: strip content but keep metadata
-      if (toolName === 'export_query_result' || toolName === 'export_content') {
-        return {
-          ...part,
-          output: {
-            filename: part.output.filename,
-            format: part.output.format,
-            fileSize: part.output.fileSize,
-            mimeType: part.output.mimeType,
-            content: '[exported — content omitted from context]',
-            encoding: part.output.encoding,
-            preview: { columns: [], rows: [], truncated: true },
-          },
-        };
-      }
-
-      // render_table: strip rows but keep columns and rowCount
-      if (toolName === 'render_table') {
-        return {
-          ...part,
-          output: {
-            sql: part.output.sql,
-            columns: part.output.columns,
-            rows: [],
-            rowCount: part.output.rowCount,
-            truncated: true,
-          },
-        };
-      }
-
-      return part;
-    });
-
-    return { ...message, parts: filteredParts };
-  });
-}
+/** Model steps per user turn before the agent must answer. */
+const MAX_AGENT_STEPS = 8;
 
 function resolveDialect(
   body: DbAgentRequestBody
@@ -146,43 +90,22 @@ export default defineEventHandler(async event => {
   assertLocalAiRequest(event);
 
   const body = await readBody<DbAgentRequestBody>(event);
-  const {
-    provider,
-    model,
-    apiKey,
-    messages,
-    dbConnectionString,
-    sendReasoning,
-  } = body;
 
-  const dialect = resolveDialect(body);
-  const schemaSnapshots = resolveSchemaSnapshots(body);
-
-  if (!apiKey) {
-    throw createError({ statusCode: 400, message: 'API key is required' });
-  }
-
-  if (!provider || !model) {
+  if (!body?.threadId || !body.resourceId) {
     throw createError({
       statusCode: 400,
-      message: 'Provider and model are required',
+      message: 'threadId and resourceId are required',
     });
   }
 
+  const hasDbConnection = Boolean(
+    body.dbConnectionString ||
+      body.host ||
+      body.filePath ||
+      (body.providerKind && body.managedSqlite)
+  );
+
   try {
-    const providerModel = createProviderModel(
-      provider as AIProvider,
-      apiKey,
-      model
-    );
-
-    const hasDbConnection = Boolean(
-      body.dbConnectionString ||
-        body.host ||
-        body.filePath ||
-        (body.providerKind && body.managedSqlite)
-    );
-
     const adapter: DatabaseAdapter | null = hasDbConnection
       ? await getDatabaseSource({
           ...body,
@@ -190,41 +113,79 @@ export default defineEventHandler(async event => {
         })
       : null;
 
-    const tools = createDbAgentTools({
-      model: providerModel,
+    if (body.selection?.kind === AiAgentKind.Cli) {
+      return await runCliAgentChat(event, body);
+    }
+
+    const dialect = resolveDialect(body);
+    const schemaSnapshots = resolveSchemaSnapshots(body);
+    const model = createProviderModel(
+      body.provider as NonNullable<DbAgentRequestBody['provider']>,
+      body.selection?.modelId ?? ''
+    );
+
+    const allTools = createDbAgentTools({
+      model,
       adapter,
       dialect,
       schemaSnapshots,
     });
+    const activeTools = new Set<string>(
+      resolveActiveTools(adapter, schemaSnapshots)
+    );
+    const tools = Object.fromEntries(
+      Object.entries(allTools).filter(([name]) => activeTools.has(name))
+    );
 
-    const agent = new ToolLoopAgent({
-      model: providerModel,
-      instructions: buildAgentSystemPrompt(schemaSnapshots),
-      tools,
-      stopWhen: ({ steps }) =>
-        steps.some(s =>
-          s.toolCalls?.some(
-            (tc: { toolName: string }) => tc.toolName === 'askClarification'
-          )
-        ) || stepCountIs(5)({ steps }),
-      activeTools: resolveActiveTools(adapter, schemaSnapshots),
-    });
-
-    return await createAgentUIStreamResponse({
-      agent,
-      uiMessages: filterLargeToolOutputs(messages || []),
-      sendReasoning: sendReasoning ?? true,
-      experimental_transform: smoothStream(),
+    const stream = await handleChatStream({
+      mastra: getMastra(),
+      agentId: DB_AGENT_ID,
+      version: 'v6',
+      sendReasoning: body.sendReasoning ?? true,
       sendSources: true,
+      params: {
+        // Memory holds the history: only the newest message is needed.
+        messages: (body.messages ?? []).slice(-1) as UIMessage[],
+        memory: {
+          thread: {
+            id: body.threadId,
+            metadata: {
+              connectionId: body.connectionId,
+              connectionName: body.connectionName,
+            },
+          },
+          resource: body.resourceId,
+        },
+        requestContext: createRunContext({
+          model,
+          tools,
+          instructions: buildAgentSystemPrompt(schemaSnapshots),
+        }),
+        maxSteps: MAX_AGENT_STEPS,
+        requireToolApproval: requiresDbToolApproval,
+        // A clarifying question ends the turn so the user can answer it.
+        stopWhen: ({
+          steps,
+        }: {
+          steps: Array<{ toolCalls?: Array<{ toolName: string }> }>;
+        }) =>
+          steps.some(step =>
+            step.toolCalls?.some(
+              call => call.toolName === AgentToolName.AskClarification
+            )
+          ),
+      },
     });
+
+    return createUIMessageStreamResponse({ stream });
   } catch (error: unknown) {
+    if (error instanceof AiProviderConfigError) {
+      throw createError({ statusCode: 400, message: error.message });
+    }
     console.error('DB Agent API Error:', error);
     throw createError({
       statusCode: 500,
-      message:
-        error instanceof Error
-          ? error.message
-          : 'Failed to process DB agent request',
+      message: describeProviderError(error),
     });
   }
 });

@@ -66,6 +66,40 @@ function findSnapshotForTable(
   return snapshot;
 }
 
+// ─── Model-facing summaries of large outputs ─────────────────────────────────
+// Chat memory stores full tool outputs for the UI; these keep the model's
+// context small when the thread is replayed.
+const MODEL_SAMPLE_ROWS = 20;
+
+function summarizeTableOutput(output: unknown) {
+  const result = (output ?? {}) as {
+    sql?: string;
+    columns?: unknown[];
+    rows?: unknown[];
+    rowCount?: number;
+  };
+  const rows = Array.isArray(result.rows) ? result.rows : [];
+
+  return {
+    sql: result.sql ?? null,
+    columns: result.columns ?? [],
+    rowCount: result.rowCount ?? rows.length,
+    sampleRows: rows.slice(0, MODEL_SAMPLE_ROWS),
+    truncated: rows.length > MODEL_SAMPLE_ROWS,
+  } as never;
+}
+
+function summarizeExportOutput(output: unknown) {
+  const result = (output ?? {}) as Record<string, unknown>;
+
+  return {
+    filename: result.filename ?? null,
+    format: result.format ?? null,
+    fileSize: result.fileSize ?? null,
+    note: 'File exported; content omitted from model context.',
+  } as never;
+}
+
 // ─── Active tools resolver ────────────────────────────────────────────────────
 export function resolveActiveTools(
   adapter: DatabaseAdapter | null,
@@ -193,11 +227,15 @@ export function createDbAgentTools({
         sql: z.string().min(1),
         limit: z.number().int().min(1).max(MAX_RENDER_LIMIT).default(100),
       }),
-      needsApproval: (input: { sql: string }) => isMutationSql(input.sql),
       execute: async input => {
         assertDatabaseAdapter(adapter);
         return renderTableResult(adapter, input.sql, input.limit);
       },
+      // The UI renders every row; the model only needs a sample to reason on.
+      toModelOutput: ({ output }) => ({
+        type: 'json',
+        value: summarizeTableOutput(output),
+      }),
     }),
 
     visualize_table: tool({
@@ -250,7 +288,6 @@ export function createDbAgentTools({
           .default(MAX_EXPORT_LIMIT)
           .describe('Max rows to export. Defaults to 100 000.'),
       }),
-      needsApproval: (input: { sql: string }) => isMutationSql(input.sql),
       execute: async input => {
         assertDatabaseAdapter(adapter);
         const sql = normalizeSql(input.sql);
@@ -263,6 +300,10 @@ export function createDbAgentTools({
           format: input.format,
         });
       },
+      toModelOutput: ({ output }) => ({
+        type: 'json',
+        value: summarizeExportOutput(output),
+      }),
     }),
 
     export_content: tool({
@@ -301,6 +342,10 @@ export function createDbAgentTools({
           format: input.format,
         });
       },
+      toModelOutput: ({ output }) => ({
+        type: 'json',
+        value: summarizeExportOutput(output),
+      }),
     }),
 
     explain_query: tool({
