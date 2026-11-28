@@ -103,7 +103,8 @@ function summarizeExportOutput(output: unknown) {
 // ─── Active tools resolver ────────────────────────────────────────────────────
 export function resolveActiveTools(
   adapter: DatabaseAdapter | null,
-  schemaSnapshots?: DbAgentSchemaSnapshot[]
+  schemaSnapshots?: DbAgentSchemaSnapshot[],
+  dialect: DbAgentRequestBody['dialect'] = 'postgresql'
 ): AgentToolName[] {
   const hasSnapshot = !!schemaSnapshots?.length;
 
@@ -114,7 +115,8 @@ export function resolveActiveTools(
       AgentToolName.ExportQueryResult,
       AgentToolName.ExportContent,
       AgentToolName.VisualizeTable,
-      AgentToolName.ExplainQuery,
+      // explain_query reads PostgreSQL JSON plans only.
+      ...(dialect === 'postgresql' ? [AgentToolName.ExplainQuery] : []),
       ...(hasSnapshot
         ? [
             AgentToolName.DetectAnomaly,

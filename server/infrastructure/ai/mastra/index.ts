@@ -10,3 +10,11 @@ export {
   setAiThreadMetadata,
   type AiThreadSummary,
 } from './threads';
+export { createFamilyMcpTools, withoutConnectionId } from './mcp-tools';
+export { buildFamilySystemPrompt } from './family-prompt';
+export {
+  resolveRequestClientType,
+  resolveRequestFamily,
+  resolveSqlClientType,
+  resolveSqlDialect,
+} from './agent-request';

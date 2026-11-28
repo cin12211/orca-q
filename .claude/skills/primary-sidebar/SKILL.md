@@ -133,7 +133,7 @@ export enum ActivityBarItemType {
 
 1. In `core/constants/connection-capabilities.ts`, add `'MyNewTab'` to the `ConnectionActivityItem` union and to `visibleActivityItems` of each family profile in `CONNECTION_CAPABILITY_REGISTRY` that should show it. Families that hide it can give a reason in `hiddenFeatureReasons`.
 2. In `activityBarVisibility.ts`, add the mapping to `ACTIVITY_ITEM_MAP` and an entry (id, title, `hugeicons:*` icon — verify it exists) to `BASE_ACTIVITY_ITEMS`. `useActivityMenu` renders the Activity Bar button from that list; no separate button code is needed.
-3. If only some connection types of a family should hide it, add a hidden-types set next to `AGENT_HIDDEN_CONNECTION_TYPES` and filter it in `getVisibleActivityItems.ts`.
+3. If only some connection types of a family should hide it, add a hidden-types set next to `USERS_ROLES_HIDDEN_CONNECTION_TYPES` and filter it in `getVisibleActivityItems.ts`.
 
 ### Step 3 — Create the management panel module
 

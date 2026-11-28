@@ -5,7 +5,6 @@ import {
   AgentToolName,
   type DbAgentRequestBody,
 } from '~/components/modules/agent/types';
-import { DatabaseClientType } from '~/core/constants/database-client-type';
 import { AiAgentKind } from '~/core/types/ai.types';
 import type { DatabaseAdapter } from '~/server/infrastructure/agent/core/types';
 import { buildAgentSystemPrompt } from '~/server/infrastructure/agent/systemPromt';
@@ -17,9 +16,15 @@ import { assertLocalAiRequest } from '~/server/infrastructure/ai';
 import { runCliAgentChat } from '~/server/infrastructure/ai/cli-agents';
 import {
   DB_AGENT_ID,
+  buildFamilySystemPrompt,
+  createFamilyMcpTools,
   createRunContext,
   getMastra,
   requiresDbToolApproval,
+  resolveRequestFamily,
+  resolveSqlClientType,
+  resolveSqlDialect,
+  type DbAgentRun,
 } from '~/server/infrastructure/ai/mastra';
 import {
   AiProviderConfigError,
@@ -30,47 +35,6 @@ import { getDatabaseSource } from '~/server/infrastructure/driver/db-connection'
 
 /** Model steps per user turn before the agent must answer. */
 const MAX_AGENT_STEPS = 8;
-
-function resolveDialect(
-  body: DbAgentRequestBody
-): DbAgentRequestBody['dialect'] {
-  if (body.dialect) {
-    return body.dialect;
-  }
-
-  switch (body.dbType) {
-    case DatabaseClientType.MYSQL:
-    case DatabaseClientType.MYSQL2:
-    case DatabaseClientType.MARIADB:
-      return 'mysql';
-    case DatabaseClientType.ORACLE:
-      return 'oracle';
-    case DatabaseClientType.SQLITE3:
-    case DatabaseClientType.BETTER_SQLITE3:
-      return 'sqlite';
-    default:
-      return 'postgresql';
-  }
-}
-
-function resolveDatabaseClientType(
-  body: DbAgentRequestBody
-): DatabaseClientType {
-  switch (body.dbType) {
-    case DatabaseClientType.MYSQL:
-    case DatabaseClientType.MYSQL2:
-      return DatabaseClientType.MYSQL;
-    case DatabaseClientType.MARIADB:
-      return DatabaseClientType.MARIADB;
-    case DatabaseClientType.ORACLE:
-      return DatabaseClientType.ORACLE;
-    case DatabaseClientType.SQLITE3:
-    case DatabaseClientType.BETTER_SQLITE3:
-      return DatabaseClientType.SQLITE3;
-    default:
-      return DatabaseClientType.POSTGRES;
-  }
-}
 
 function resolveSchemaSnapshots(
   body: DbAgentRequestBody
@@ -98,44 +62,60 @@ export default defineEventHandler(async event => {
     });
   }
 
+  const family = resolveRequestFamily(body);
   const hasDbConnection = Boolean(
     body.dbConnectionString ||
       body.host ||
       body.filePath ||
       (body.providerKind && body.managedSqlite)
   );
+  let closeTools: (() => Promise<void>) | null = null;
 
   try {
-    const adapter: DatabaseAdapter | null = hasDbConnection
-      ? await getDatabaseSource({
-          ...body,
-          type: resolveDatabaseClientType(body),
-        })
-      : null;
-
     if (body.selection?.kind === AiAgentKind.Cli) {
       return await runCliAgentChat(event, body);
     }
 
-    const dialect = resolveDialect(body);
-    const schemaSnapshots = resolveSchemaSnapshots(body);
     const model = createProviderModel(
       body.provider as NonNullable<DbAgentRequestBody['provider']>,
       body.selection?.modelId ?? ''
     );
 
-    const allTools = createDbAgentTools({
-      model,
-      adapter,
-      dialect,
-      schemaSnapshots,
-    });
-    const activeTools = new Set<string>(
-      resolveActiveTools(adapter, schemaSnapshots)
-    );
-    const tools = Object.fromEntries(
-      Object.entries(allTools).filter(([name]) => activeTools.has(name))
-    );
+    let run: DbAgentRun;
+
+    if (family !== 'sql' && body.connection) {
+      // Redis, MongoDB, RabbitMQ, Kafka: OrcaQ's read-only MCP tools.
+      const familyTools = await createFamilyMcpTools(body.connection, family);
+      closeTools = familyTools.close;
+      run = {
+        model,
+        tools: familyTools.tools,
+        instructions: buildFamilySystemPrompt(body.connection, family),
+      };
+    } else {
+      const dialect = resolveSqlDialect(body);
+      const schemaSnapshots = resolveSchemaSnapshots(body);
+      const adapter: DatabaseAdapter | null = hasDbConnection
+        ? await getDatabaseSource({ ...body, type: resolveSqlClientType(body) })
+        : null;
+
+      const allTools = createDbAgentTools({
+        model,
+        adapter,
+        dialect,
+        schemaSnapshots,
+      });
+      const activeTools = new Set<string>(
+        resolveActiveTools(adapter, schemaSnapshots, dialect)
+      );
+      run = {
+        model,
+        tools: Object.fromEntries(
+          Object.entries(allTools).filter(([name]) => activeTools.has(name))
+        ),
+        instructions: buildAgentSystemPrompt(schemaSnapshots, dialect),
+      };
+    }
 
     const stream = await handleChatStream({
       mastra: getMastra(),
@@ -156,11 +136,7 @@ export default defineEventHandler(async event => {
           },
           resource: body.resourceId,
         },
-        requestContext: createRunContext({
-          model,
-          tools,
-          instructions: buildAgentSystemPrompt(schemaSnapshots),
-        }),
+        requestContext: createRunContext(run),
         maxSteps: MAX_AGENT_STEPS,
         requireToolApproval: requiresDbToolApproval,
         // A clarifying question ends the turn so the user can answer it.
@@ -177,8 +153,16 @@ export default defineEventHandler(async event => {
       },
     });
 
-    return createUIMessageStreamResponse({ stream });
+    const close = closeTools;
+    return createUIMessageStreamResponse({
+      stream: close
+        ? stream.pipeThrough(
+            new TransformStream({ flush: () => close().catch(() => {}) })
+          )
+        : stream,
+    });
   } catch (error: unknown) {
+    await closeTools?.().catch(() => {});
     if (error instanceof AiProviderConfigError) {
       throw createError({ statusCode: 400, message: error.message });
     }

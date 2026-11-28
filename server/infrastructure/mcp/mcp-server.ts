@@ -19,6 +19,7 @@ import {
   type McpConnectionEntry,
 } from './desktop-store';
 import { jsonResult, withToolErrors } from './mcp-tool-result';
+import { registerMongoTools, registerRedisTools } from './nosql';
 import {
   clampRowLimit,
   executeDuckDbSandboxedQuery,
@@ -39,19 +40,21 @@ const MCP_SUPPORTED_CLIENT_TYPES: DatabaseClientType[] = [
   DatabaseClientType.COCKROACHDB,
 ];
 
-const MCP_BROKER_FAMILIES: Partial<Record<DatabaseClientType, string>> = {
+const MCP_NOSQL_FAMILIES: Partial<Record<DatabaseClientType, string>> = {
   [DatabaseClientType.RABBITMQ]: 'rabbitmq',
   [DatabaseClientType.KAFKA]: 'kafka',
+  [DatabaseClientType.REDIS]: 'redis',
+  [DatabaseClientType.MONGODB]: 'mongodb',
 };
 
 function isSupportedConnectionType(type: DatabaseClientType) {
   return MCP_SUPPORTED_CLIENT_TYPES.includes(type);
 }
 
-/** Which tool group serves a connection: `sql`, `rabbitmq`, `kafka` or null. */
-function getConnectionFamily(type: DatabaseClientType) {
+/** Which tool group serves a connection: `sql`, `rabbitmq`, `kafka`, `redis`, `mongodb` or null. */
+export function getConnectionFamily(type: DatabaseClientType) {
   if (isSupportedConnectionType(type)) return 'sql';
-  return MCP_BROKER_FAMILIES[type] ?? null;
+  return MCP_NOSQL_FAMILIES[type] ?? null;
 }
 
 const SERVER_INFO = { name: 'orcaq', version: '1.0.0' };
@@ -62,7 +65,9 @@ const SERVER_INSTRUCTIONS =
   'sql: explore with list_schemas, list_tables and describe_table before writing SQL; run_query is read-only unless this session was granted write access to the connection in OrcaQ Settings → MCP Server. ' +
   'DuckDB connections are always read-only and cannot read files outside the database. ' +
   'rabbitmq: rabbitmq_* tools (overview, queues, exchanges, peek, users, policies). ' +
-  'kafka: kafka_* tools (overview, topics, read messages, consumer groups). Broker tools only read: peeked RabbitMQ messages are requeued and Kafka reads never commit offsets.';
+  'kafka: kafka_* tools (overview, topics, read messages, consumer groups). Broker tools only read: peeked RabbitMQ messages are requeued and Kafka reads never commit offsets. ' +
+  'redis: redis_* tools (overview, databases, scan keys, read a key). ' +
+  'mongodb: mongo_* tools (collections, find, count, read-only aggregate). Redis and MongoDB tools never write.';
 
 const connectionIdSchema = z
   .string()
@@ -87,8 +92,6 @@ export interface McpConnectionSource {
     connection: Connection;
     sql: string;
   }): Promise<boolean>;
-  /** Also register the RabbitMQ / Kafka tools (desktop sessions only). */
-  brokers: boolean;
 }
 
 export function createDesktopConnectionSource(
@@ -99,7 +102,6 @@ export function createDesktopConnectionSource(
     list: () => listMcpConnections(session.id),
     get: connectionId => getMcpConnection(session.id, connectionId),
     workspaceNames: getWorkspaceNames,
-    brokers: true,
   };
 }
 
@@ -149,7 +151,7 @@ export function createOrcaqMcpServer(
     {
       title: 'List connections',
       description:
-        'List the connections this MCP session can access, with access level (read or write) and family (sql, rabbitmq, kafka) that picks the tools to use. Credentials are never returned.',
+        'List the connections this MCP session can access, with access level (read or write) and family (sql, rabbitmq, kafka, redis, mongodb) that picks the tools to use. Credentials are never returned.',
       annotations: { readOnlyHint: true },
     },
     () =>
@@ -362,10 +364,10 @@ export function createOrcaqMcpServer(
       })
   );
 
-  if (source.brokers) {
-    registerRabbitTools(server, session);
-    registerKafkaTools(server, session);
-  }
+  registerRabbitTools(server, source);
+  registerKafkaTools(server, source);
+  registerRedisTools(server, source);
+  registerMongoTools(server, source);
 
   return server;
 }

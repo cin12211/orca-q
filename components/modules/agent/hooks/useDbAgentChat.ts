@@ -5,7 +5,6 @@ import { getConnectionParams } from '~/core/helpers/connection-helper';
 import { useSchemaStore } from '~/core/stores';
 import { useAgentStore } from '~/core/stores/agentStore';
 import { useManagementConnectionStore } from '~/core/stores/managementConnectionStore';
-import { AiAgentKind } from '~/core/types/ai.types';
 import {
   getAgentCommandOptionsByIds,
   type AgentCommandOptionId,
@@ -53,9 +52,8 @@ export function useAgentChat() {
         resourceId: workspaceId.value || agentStore.currentWorkspaceId.value,
         connectionId: connection?.id,
         connectionName: connection?.name,
-        // CLI agents get an MCP grant for this connection.
-        connection:
-          chat.selectedKind.value === AiAgentKind.Cli ? connection : undefined,
+        // Family routing on the server, and the MCP grant for CLI agents.
+        connection,
         schemaSnapshots: schemaStore.activeSchemas || [],
         sendReasoning: agentStore.showReasoning.value,
         ...getConnectionParams(connection),

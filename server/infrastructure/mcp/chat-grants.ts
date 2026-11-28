@@ -92,6 +92,5 @@ export function createChatGrantSource(
     },
     workspaceNames: async () => new Map(),
     approveWrite: grant.approveWrite,
-    brokers: false,
   };
 }

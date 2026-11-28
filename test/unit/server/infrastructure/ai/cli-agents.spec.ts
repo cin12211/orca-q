@@ -324,7 +324,6 @@ describe('MCP chat grants', () => {
     await expect(source.get('other')).rejects.toThrow(
       'can only use connection'
     );
-    expect(source.brokers).toBe(false);
     expect(source.approveWrite).toBe(approveWrite);
 
     revoke();
