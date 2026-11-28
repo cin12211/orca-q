@@ -14,6 +14,7 @@ import type {
   AiProviderRequestConfig,
   AiSelection,
 } from '~/core/types/ai.types';
+import type { Connection } from '~/core/types/entities/connection.entity';
 
 // ─── Shared tool name enum (FE + BE) ─────────────────────────────────────────
 export const AgentToolName = {
@@ -321,6 +322,8 @@ export interface DbAgentRequestBody extends DatabaseMetadataRequestParams {
   /** Connection the thread is about, kept in thread metadata. */
   connectionId?: string;
   connectionName?: string;
+  /** Full connection, needed only by local CLI agents (MCP grant). */
+  connection?: Connection;
   messages: DbAgentMessage[];
   systemPrompt?: string;
   dbType?: DatabaseClientType;

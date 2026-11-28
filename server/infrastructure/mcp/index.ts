@@ -7,7 +7,19 @@ export {
   getDesktopPersistDbPath,
   getMcpServerConfigs,
   listMcpSessions,
+  type McpConnectionEntry,
 } from './desktop-store';
-export { createOrcaqMcpServer } from './mcp-server';
+export {
+  createDesktopConnectionSource,
+  createOrcaqMcpServer,
+  type McpConnectionSource,
+} from './mcp-server';
 export { assertReadOnlySql, ReadOnlySqlError } from './read-only-sql';
 export { getBearerToken, isLocalMcpRequest } from './request-guard';
+export {
+  createChatGrantSession,
+  createChatGrantSource,
+  findMcpChatGrant,
+  issueMcpChatGrant,
+  type McpChatGrant,
+} from './chat-grants';

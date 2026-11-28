@@ -115,3 +115,48 @@ export interface AiProviderRequestConfig {
   apiKey: string;
   templateId: AiProviderTemplateId;
 }
+
+export enum AiLocalToolChatSupport {
+  /** OrcaQ can run chats on it. */
+  Supported = 'supported',
+  /** Found, but OrcaQ cannot drive it yet (shown for transparency). */
+  DetectOnly = 'detect-only',
+}
+
+export enum AiLocalToolAuthState {
+  SignedIn = 'signed-in',
+  SignedOut = 'signed-out',
+  Unknown = 'unknown',
+}
+
+/** A file or folder the scan looked for. Contents are never read. */
+export interface AiLocalToolCheckedPath {
+  path: string;
+  exists: boolean;
+}
+
+export interface AiLocalToolScanResult {
+  id: AiLocalToolId;
+  label: string;
+  icon: string;
+  found: boolean;
+  binaryPath?: string;
+  appPath?: string;
+  version?: string;
+  auth: AiLocalToolAuthState;
+  /** How the sign-in state was learned, e.g. `claude auth status --json`. */
+  authSource?: string;
+  chatSupport: AiLocalToolChatSupport;
+  /** Model choices for the picker; `default` uses the CLI's own setting. */
+  models: Array<{ id: string; label: string }>;
+  checkedPaths: AiLocalToolCheckedPath[];
+  /** Commands the scan ran, for the "what was read" list. */
+  commandsRun: string[];
+  note?: string;
+}
+
+export interface AiLocalToolsScanResponse {
+  scannedAt: string;
+  platform: string;
+  tools: AiLocalToolScanResult[];
+}
