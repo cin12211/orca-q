@@ -15,6 +15,7 @@ import { useSettingsModal } from '~/core/contexts/useSettingsModal';
 import { isDesktopApp } from '~/core/helpers/environment';
 import {
   AgentConfig,
+  AiConfig,
   AppearanceConfig,
   BackupRestoreConfig,
   DesktopConfig,
@@ -31,6 +32,7 @@ const SETTINGS_COMPONENTS: Record<SettingsComponentKey, Component> = {
   EditorConfig,
   QuickQueryConfig,
   AgentConfig,
+  AiConfig,
   AppearanceConfig,
   TableAppearanceConfig,
   BackupRestoreConfig,

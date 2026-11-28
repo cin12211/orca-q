@@ -5,6 +5,7 @@ export enum SettingsComponentKey {
   EditorConfig = 'EditorConfig',
   QuickQueryConfig = 'QuickQueryConfig',
   AgentConfig = 'AgentConfig',
+  AiConfig = 'AiConfig',
   AppearanceConfig = 'AppearanceConfig',
   TableAppearanceConfig = 'TableAppearanceConfig',
   BackupRestoreConfig = 'BackupRestoreConfig',
