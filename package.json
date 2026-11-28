@@ -18,7 +18,7 @@
     "nuxt:build-web": "nuxt build",
     "nuxt:generate": "nuxt generate",
     "postinstall": "electron-builder install-app-deps",
-    "electron:dev": "node scripts/electron-compile-dev.mjs && concurrently -n nuxt,electron -c cyan,yellow \"cross-env ORCAQ_DESKTOP_RUNTIME=1 ORCAQ_PERSIST_DB_PATH=.sqlite3/orcaq.db nuxt dev\" \"wait-on http://localhost:3000 out/electron/main.js && cross-env NODE_ENV=development ELECTRON_DEV_SERVER_URL=http://localhost:3000 electron out/electron/main.js\"",
+    "electron:dev": "node scripts/electron-compile-dev.mjs && concurrently -n nuxt,electron -c cyan,yellow \"cross-env ORCAQ_DESKTOP_RUNTIME=1 ORCAQ_LOCAL_RUNTIME=1 ORCAQ_PERSIST_DB_PATH=.sqlite3/orcaq.db nuxt dev\" \"wait-on http://localhost:3000 out/electron/main.js && cross-env NODE_ENV=development ELECTRON_DEV_SERVER_URL=http://localhost:3000 electron out/electron/main.js\"",
     "electron:compile": "tsc -p electron/tsconfig.json",
     "electron:build": "node scripts/electron-before-build.mjs && electron-builder",
     "electron:build:mac-m": "node scripts/electron-before-build.mjs && electron-builder --mac --arm64",
@@ -51,8 +51,14 @@
     "test:fixtures:down": "bash scripts/test-services/stop-fixtures.sh"
   },
   "dependencies": {
+    "@ai-sdk/deepseek": "^3.0.91",
+    "@ai-sdk/openai-compatible": "^3.0.96",
     "@duckdb/node-api": "^2.0.0-r.1",
     "@libsql/client": "^0.15.15",
+    "@mastra/ai-sdk": "^1.12.1",
+    "@mastra/core": "^1.86.0",
+    "@mastra/libsql": "^1.32.0",
+    "@mastra/memory": "^1.41.3",
     "@platformatic/kafka": "^2.14.0",
     "better-sqlite3": "^12.9.0",
     "electron-log": "^5.4.3",

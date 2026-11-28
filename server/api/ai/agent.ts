@@ -17,6 +17,7 @@ import {
   createDbAgentTools,
   resolveActiveTools,
 } from '~/server/infrastructure/agent/tools';
+import { assertLocalAiRequest } from '~/server/infrastructure/ai';
 import { getDatabaseSource } from '~/server/infrastructure/driver/db-connection';
 
 /** Tool names whose output contains large data that should be stripped from context */
@@ -142,6 +143,8 @@ function resolveSchemaSnapshots(
 }
 
 export default defineEventHandler(async event => {
+  assertLocalAiRequest(event);
+
   const body = await readBody<DbAgentRequestBody>(event);
   const {
     provider,
