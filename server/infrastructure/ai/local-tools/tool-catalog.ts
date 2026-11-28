@@ -1,5 +1,6 @@
 import { homedir } from 'node:os';
 import path from 'node:path';
+import { getAiLocalToolMeta } from '~/core/constants/ai-local-tools';
 import { AiLocalToolChatSupport, AiLocalToolId } from '~/core/types/ai.types';
 
 export enum CliProtocol {
@@ -43,7 +44,7 @@ const xdgConfig = (home: string) =>
 
 const DEFAULT_MODEL = { id: 'default', label: 'CLI default' };
 
-export const LOCAL_TOOL_DEFINITIONS: LocalToolDefinition[] = [
+const RAW_TOOL_DEFINITIONS: LocalToolDefinition[] = [
   {
     id: AiLocalToolId.ClaudeCode,
     label: 'Claude Code',
@@ -185,6 +186,22 @@ export const LOCAL_TOOL_DEFINITIONS: LocalToolDefinition[] = [
     note: 'Use its GLM endpoint as a Custom provider (Anthropic Messages or OpenAI Chat Completions) in AI Providers.',
   },
 ];
+
+/** Labels, icons, models and notes come from the shared client constant. */
+export const LOCAL_TOOL_DEFINITIONS: LocalToolDefinition[] =
+  RAW_TOOL_DEFINITIONS.map(tool => {
+    const meta = getAiLocalToolMeta(tool.id);
+    return meta
+      ? {
+          ...tool,
+          label: meta.label,
+          icon: meta.icon,
+          models: meta.models,
+          chatSupport: meta.chatSupport,
+          note: meta.note,
+        }
+      : tool;
+  });
 
 export function getLocalToolDefinition(
   id: AiLocalToolId

@@ -15,6 +15,8 @@ interface UseAiChatOptions<UI_MESSAGE extends UIMessage = UIMessage> {
   api?: string;
   body?: ChatTransportBody;
   sendAutomaticallyWhen?: ChatInit<UI_MESSAGE>['sendAutomaticallyWhen'];
+  /** The server keeps history (Mastra memory): send only the newest message. */
+  sendLastMessageOnly?: boolean;
 }
 
 const resolveTransportBody = (body: ChatTransportBody) => {
@@ -82,23 +84,44 @@ export function useAiChat<UI_MESSAGE extends UIMessage = UIMessage>(
       };
     };
 
-  const chat = new Chat<UI_MESSAGE>({
-    transport: new DefaultChatTransport({
-      api: resolvedOptions.api ?? '',
-      body: async () => ({
-        ...resolveTransportBody(resolvedOptions.body),
-        selection: selection.value,
-        provider: await buildProviderConfig(),
-      }),
+  const transport = new DefaultChatTransport<UI_MESSAGE>({
+    api: resolvedOptions.api ?? '',
+    body: async () => ({
+      ...resolveTransportBody(resolvedOptions.body),
+      selection: selection.value,
+      provider: await buildProviderConfig(),
     }),
-    sendAutomaticallyWhen: resolvedOptions.sendAutomaticallyWhen,
+    ...(resolvedOptions.sendLastMessageOnly
+      ? {
+          prepareSendMessagesRequest: ({ id, messages, body }) => ({
+            body: { ...body, id, messages: messages.slice(-1) },
+          }),
+        }
+      : {}),
   });
 
-  const messages = computed(() => chat.messages);
+  const createChat = (id?: string, initialMessages: UI_MESSAGE[] = []) =>
+    new Chat<UI_MESSAGE>({
+      ...(id ? { id } : {}),
+      messages: initialMessages,
+      transport,
+      sendAutomaticallyWhen: resolvedOptions.sendAutomaticallyWhen,
+    });
+
+  const chatRef = shallowRef(createChat());
+
+  /** Switches to another thread (memory id) with its stored messages. */
+  const resetChat = (id: string, initialMessages: UI_MESSAGE[] = []) => {
+    void chatRef.value.stop();
+    chatRef.value = createChat(id, initialMessages);
+  };
+
+  const messages = computed(() => chatRef.value.messages);
+  const status = computed(() => chatRef.value.status);
   const isLoading = computed(
-    () => chat.status !== 'ready' && chat.status !== 'error'
+    () => chatRef.value.status !== 'ready' && chatRef.value.status !== 'error'
   );
-  const error = computed(() => chat.error?.message ?? null);
+  const error = computed(() => chatRef.value.error?.message ?? null);
 
   // Keep the model valid when the provider changes.
   watch(selectedProvider, () => {
@@ -110,15 +133,17 @@ export function useAiChat<UI_MESSAGE extends UIMessage = UIMessage>(
 
   const sendMessage = async (text: string) => {
     if (!text.trim() || !hasApiKey.value || isLoading.value) return;
-    await chat.sendMessage({ text });
+    await chatRef.value.sendMessage({ text });
   };
 
   const clearChat = () => {
-    chat.messages.splice(0, chat.messages.length);
+    chatRef.value.messages.splice(0, chatRef.value.messages.length);
   };
 
   return {
-    chat,
+    chat: chatRef,
+    resetChat,
+    status,
     selectedKind,
     selectedProvider,
     selectedModel,
@@ -131,8 +156,10 @@ export function useAiChat<UI_MESSAGE extends UIMessage = UIMessage>(
     models,
     sendMessage,
     clearChat,
-    addToolApprovalResponse: chat.addToolApprovalResponse,
-    stopStream: chat.stop,
-    clearError: chat.clearError,
+    addToolApprovalResponse: (
+      ...args: Parameters<Chat<UI_MESSAGE>['addToolApprovalResponse']>
+    ) => chatRef.value.addToolApprovalResponse(...args),
+    stopStream: () => chatRef.value.stop(),
+    clearError: () => chatRef.value.clearError(),
   };
 }

@@ -471,3 +471,4 @@ export interface AgentHistorySession {
   messages: DbAgentMessage[];
   workspaceId?: string;
 }
+export * from './model-picker.types';

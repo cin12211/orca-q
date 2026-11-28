@@ -89,6 +89,14 @@ export const useAppConfigStore = defineStore('app-config-store', () => {
     }
   };
 
+  /** What the right panel shows: row preview or the AI chat. */
+  const secondarySidebarView = ref<'preview' | 'agent'>('preview');
+
+  const openAgentPanel = () => {
+    secondarySidebarView.value = 'agent';
+    onShowSecondSidebar();
+  };
+
   const onShowSecondSidebar = () => {
     const [_, main, right] = layoutSize.value;
 
@@ -412,6 +420,8 @@ export const useAppConfigStore = defineStore('app-config-store', () => {
     onResizeBody,
     onToggleBottomPanel,
     onShowSecondSidebar,
+    secondarySidebarView,
+    openAgentPanel,
     onCloseBottomPanel,
     codeEditorLayout,
     setCodeEditorLayout,

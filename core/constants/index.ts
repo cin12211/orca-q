@@ -6,3 +6,4 @@ export * from './connection-capabilities';
 export * from './data-grid-row-metadata';
 export * from './ai-provider-templates';
 export * from './ai-model-catalog';
+export * from './ai-local-tools';
