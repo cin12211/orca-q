@@ -60,12 +60,34 @@ export const useAgentStore = createGlobalState(() => {
       threads.value.find(thread => thread.id === activeHistoryId.value) ?? null
   );
 
-  const loadRuntime = async () => {
-    try {
-      runtime.value = await agentAiService.getRuntime();
-    } catch {
-      runtime.value = { enabled: false, desktop: false, reason: 'web-runtime' };
-    }
+  let runtimeRequest: Promise<void> | null = null;
+
+  /**
+   * Asks the server whether AI is available. A failed request (server still
+   * starting) is retried a few times instead of hiding AI for the session.
+   */
+  const loadRuntime = (attempt = 0): Promise<void> => {
+    if (runtimeRequest && attempt === 0) return runtimeRequest;
+
+    runtimeRequest = agentAiService
+      .getRuntime()
+      .then(info => {
+        runtime.value = info;
+      })
+      .catch(async () => {
+        if (attempt >= 4) {
+          runtime.value = {
+            enabled: false,
+            desktop: false,
+            reason: 'web-runtime',
+          };
+          return;
+        }
+        await new Promise(resolve => setTimeout(resolve, 1500 * (attempt + 1)));
+        await loadRuntime(attempt + 1);
+      });
+
+    return runtimeRequest;
   };
 
   const refreshThreads = async () => {
@@ -119,11 +141,13 @@ export const useAgentStore = createGlobalState(() => {
     );
   };
 
-  /** Kept for app initialization: loads the runtime flag and the list. */
+  /**
+   * Kept for app initialization. Does not block startup on the network: the
+   * runtime flag and the thread list load in the background.
+   */
   const loadPersistData = async () => {
-    await loadRuntime();
     hasLoadedPersist.value = true;
-    await refreshThreads();
+    void loadRuntime().then(refreshThreads);
   };
 
   watch(currentWorkspaceId, () => {
