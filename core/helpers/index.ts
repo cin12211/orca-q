@@ -12,3 +12,5 @@ export * from './database-error';
 export * from './parser-connection-string';
 export * from './sql-mutation-statements';
 export * from './sql-where-clause';
+export * from './ai-provider';
+export * from './ai-secret';

@@ -1,4 +1,5 @@
 import { registerPersistHandlers } from './persist';
+import { registerSecretHandlers } from './secrets';
 import { registerUpdaterHandlers, registerWindowHandlers } from './window';
 
 export function registerAllIpcHandlers(
@@ -8,4 +9,5 @@ export function registerAllIpcHandlers(
   registerPersistHandlers(() => onPersistMutation?.());
   registerWindowHandlers(getMainWindow, onPersistMutation);
   registerUpdaterHandlers();
+  registerSecretHandlers();
 }

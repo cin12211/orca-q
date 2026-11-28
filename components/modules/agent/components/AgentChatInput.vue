@@ -2,7 +2,6 @@
 import { computed, nextTick, ref, watch } from 'vue';
 import { Tooltip, TooltipContent, TooltipTrigger } from '#components';
 import ModelSelector from '~/components/modules/selectors/ModelSelector.vue';
-import type { AIProvider } from '~/components/modules/settings/types';
 import {
   AGENT_COMMAND_OPTIONS,
   getAgentCommandOptionsByIds,
@@ -14,14 +13,14 @@ const props = defineProps<{
   modelValue: string;
   isLoading: boolean;
   hasApiKey: boolean;
-  provider: AIProvider;
+  provider: string;
   model: string;
   selectedCommandOptions: AgentCommandOptionId[];
 }>();
 
 const emit = defineEmits<{
   (e: 'update:modelValue', value: string): void;
-  (e: 'update:provider', value: AIProvider): void;
+  (e: 'update:provider', value: string): void;
   (e: 'update:model', value: string): void;
   (e: 'update:selectedCommandOptions', value: AgentCommandOptionId[]): void;
   (e: 'submit', event?: Event): void;

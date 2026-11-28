@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import type { ProviderConfig } from '~/core/constants/agent';
 import { useSettingsModal } from '~/core/contexts/useSettingsModal';
+import type { AiProviderConfig } from '~/core/types/ai.types';
 
 defineProps<{
-  currentProvider: ProviderConfig;
+  currentProvider?: AiProviderConfig;
 }>();
 
 const { openSettings } = useSettingsModal();
@@ -16,7 +16,11 @@ const { openSettings } = useSettingsModal();
     <h2 class="text-xl font-medium tracking-tight">
       <Icon name="lucide:key-round" class="size-4! text-muted-foreground" />
 
-      Connect {{ currentProvider.name }}
+      {{
+        currentProvider
+          ? `Connect ${currentProvider.label}`
+          : 'Add an AI provider'
+      }}
     </h2>
     <p class="mt-2 text-sm leading-6 text-muted-foreground">
       Add an API key in Settings so the agent can answer questions, inspect

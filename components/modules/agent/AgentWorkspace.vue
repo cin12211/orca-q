@@ -11,7 +11,7 @@ import {
 } from 'vue';
 import { ScrambleText } from '#components';
 import { Badge } from '@/components/ui/badge';
-import { AIProvider, ThinkingStyle } from '~/components/modules/settings/types';
+import { ThinkingStyle } from '~/components/modules/settings/types';
 import { useAppConfigStore } from '~/core/stores/appConfigStore';
 import AgentAttachmentPanel from './components/AgentAttachmentPanel.vue';
 import AgentChatFooter from './components/AgentChatFooter.vue';
@@ -22,10 +22,10 @@ import ResponseNavigator from './components/response-navigator/ResponseNavigator
 import type { ResponseNavigatorItem } from './components/response-navigator/types';
 import ExportPreviewPanel from './components/tool-message/ExportPreviewPanel.vue';
 import type { AgentCommandOptionId } from './constants/command-options';
+import { useDbAgentAttachments } from './hooks/useDbAgentAttachments';
 import { useAgentChat } from './hooks/useDbAgentChat';
 import { useAgentRenderer } from './hooks/useDbAgentRenderer';
 import { useAgentWorkspace } from './hooks/useDbAgentWorkspace';
-import { useDbAgentAttachments } from './hooks/useDbAgentAttachments';
 import type { DbAgentMessage } from './types';
 import type { AgentExportFileResult } from './types';
 
@@ -330,7 +330,7 @@ watch(
     if (historyId && activeHistory.value) {
       replaceMessages(cloneMessages(activeHistory.value.messages));
       if (activeHistory.value.provider)
-        selectedProvider.value = activeHistory.value.provider as AIProvider;
+        selectedProvider.value = activeHistory.value.provider;
       if (activeHistory.value.model)
         selectedModel.value = activeHistory.value.model;
       if (typeof activeHistory.value.showReasoning === 'boolean') {

@@ -108,6 +108,12 @@ const electronAPI = {
     },
   },
 
+  secrets: {
+    isAvailable: () => ipcRenderer.invoke('secrets:is-available'),
+    encrypt: (value: string) => ipcRenderer.invoke('secrets:encrypt', value),
+    decrypt: (value: string) => ipcRenderer.invoke('secrets:decrypt', value),
+  },
+
   window: {
     minimize: () => ipcRenderer.invoke('window:minimize'),
     maximize: () => ipcRenderer.invoke('window:maximize'),

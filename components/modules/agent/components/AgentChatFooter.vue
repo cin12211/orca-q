@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { Icon } from '#components';
-import type { AIProvider } from '~/components/modules/settings/types';
 import type { AgentCommandOptionId } from '../constants/command-options';
 import AgentChatInput from './AgentChatInput.vue';
 import AgentChatStatusBar from './AgentChatStatusBar.vue';
@@ -10,7 +9,7 @@ const props = defineProps<{
   modelValue: string;
   isLoading: boolean;
   hasApiKey: boolean;
-  provider: AIProvider;
+  provider: string;
   model: string;
   selectedCommandOptions: AgentCommandOptionId[];
   showReasoning: boolean;
@@ -19,7 +18,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (e: 'update:modelValue', value: string): void;
-  (e: 'update:provider', value: AIProvider): void;
+  (e: 'update:provider', value: string): void;
   (e: 'update:model', value: string): void;
   (e: 'update:selectedCommandOptions', value: AgentCommandOptionId[]): void;
   (e: 'update:showReasoning', value: boolean): void;

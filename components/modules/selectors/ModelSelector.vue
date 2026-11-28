@@ -1,98 +1,63 @@
 <script setup lang="ts">
 import { cn } from '@/lib/utils';
-import { AIProvider } from '~/components/modules/settings/types';
-import { AI_PROVIDERS } from '~/core/constants/agent';
+import { listSelectableApiModels } from '~/core/helpers/ai-provider';
+import { useAppConfigStore } from '~/core/stores/appConfigStore';
 
 const props = defineProps<{
-  provider: AIProvider;
+  provider: string;
   model: string;
   class?: string;
 }>();
 
 const emit = defineEmits<{
-  (e: 'update:provider', value: AIProvider): void;
+  (e: 'update:provider', value: string): void;
   (e: 'update:model', value: string): void;
 }>();
 
+const appConfigStore = useAppConfigStore();
+
 const DELIMITER = '::';
 
-type ModelItem = {
-  value: string;
-  label: string;
-  provider: AIProvider;
-  providerName: string;
-  modelId: string;
-};
+const groups = computed(() => {
+  const byProvider = new Map<
+    string,
+    { id: string; label: string; models: { value: string; label: string }[] }
+  >();
 
-// TODO: just base style for selector
-/**
- * build model list
- */
-const { groupedModels, modelMap } = (() => {
-  const groups: Record<string, ModelItem[]> = {};
-  const map = new Map<string, ModelItem>();
-
-  for (const provider of AI_PROVIDERS) {
-    const list: ModelItem[] = [];
-
-    for (const model of provider.models) {
-      const value = `${provider.id}${DELIMITER}${model.id}`;
-
-      const item: ModelItem = {
-        value,
-        label: model.name,
-        provider: provider.id as AIProvider,
-        providerName: provider.name,
-        modelId: model.id,
-      };
-
-      list.push(item);
-      map.set(value, item);
-    }
-
-    groups[provider.id] = list;
+  for (const { provider, model } of listSelectableApiModels(
+    appConfigStore.aiProviders
+  )) {
+    const group = byProvider.get(provider.id) ?? {
+      id: provider.id,
+      label: provider.label,
+      models: [],
+    };
+    group.models.push({
+      value: `${provider.id}${DELIMITER}${model.id}`,
+      label: model.label || model.id,
+    });
+    byProvider.set(provider.id, group);
   }
 
-  return {
-    groupedModels: groups,
-    modelMap: map,
-  };
-})();
+  return [...byProvider.values()];
+});
 
-/**
- * v-model bridge
- */
 const selectedModelFull = computed({
   get: () => `${props.provider}${DELIMITER}${props.model}`,
-
   set: (val: string) => {
-    const [providerId, modelId] = val.split(DELIMITER);
-
+    const index = val.indexOf(DELIMITER);
+    const providerId = val.slice(0, index);
+    const modelId = val.slice(index + DELIMITER.length);
     if (!providerId || !modelId) return;
 
-    if (props.provider !== providerId) {
-      emit('update:provider', providerId as AIProvider);
-    }
-
-    if (props.model !== modelId) {
-      emit('update:model', modelId);
-    }
+    if (props.provider !== providerId) emit('update:provider', providerId);
+    if (props.model !== modelId) emit('update:model', modelId);
   },
 });
 
-/**
- * display label
- */
 const currentModelDisplay = computed(() => {
-  const model = modelMap.get(selectedModelFull.value);
-
-  if (model) {
-    return `${model.providerName} / ${model.label}`;
-  }
-
-  const provider = AI_PROVIDERS.find(p => p.id === props.provider);
-
-  return provider ? `${provider.name} / ${props.model}` : 'Select model';
+  const group = groups.value.find(entry => entry.id === props.provider);
+  return group ? `${group.label} / ${props.model}` : 'Select model';
 });
 </script>
 
@@ -103,14 +68,11 @@ const currentModelDisplay = computed(() => {
     </SelectTrigger>
 
     <SelectContent>
-      <template v-for="provider in AI_PROVIDERS" :key="provider.id">
+      <template v-for="(group, index) in groups" :key="group.id">
         <SelectGroup>
-          <SelectLabel size="xxs">
-            {{ provider.name }}
-          </SelectLabel>
-
+          <SelectLabel size="xxs">{{ group.label }}</SelectLabel>
           <SelectItem
-            v-for="model in groupedModels[provider.id]"
+            v-for="model in group.models"
             :key="model.value"
             :value="model.value"
             size="xxs"
@@ -119,10 +81,7 @@ const currentModelDisplay = computed(() => {
             {{ model.label }}
           </SelectItem>
         </SelectGroup>
-
-        <SelectSeparator
-          v-if="provider.id !== AI_PROVIDERS[AI_PROVIDERS.length - 1].id"
-        />
+        <SelectSeparator v-if="index < groups.length - 1" />
       </template>
     </SelectContent>
   </Select>
