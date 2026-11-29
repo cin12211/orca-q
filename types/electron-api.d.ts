@@ -107,6 +107,8 @@ interface ElectronWindowAPI {
   openLogFile: () => Promise<void>;
   resetAllData: () => Promise<void>;
   onOpenSettings: (cb: () => void) => () => void;
+  /** Fired when "Do not ask me again" is checked in the Cmd+Q confirm dialog. */
+  onConfirmBeforeQuitChanged?: (cb: (enabled: boolean) => void) => () => void;
 }
 
 interface ElectronAPI {

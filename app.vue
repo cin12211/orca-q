@@ -21,6 +21,7 @@ import { DEFAULT_DEBOUNCE_INPUT } from './core/constants';
 import { useAppContext } from './core/contexts';
 import { useChangelogModal } from './core/contexts/useChangelogModal';
 import { useSettingsModal } from './core/contexts/useSettingsModal';
+import { useAppConfigStore } from './core/stores/appConfigStore';
 
 // initIDB() init in plugins/01.app-initialization.client.ts
 
@@ -42,7 +43,9 @@ const { isBlocking: isMigrating } = useMigrationState();
 const { connectToConnection } = useAppContext();
 const { autoShowIfNewVersion } = useChangelogModal();
 const { openSettings } = useSettingsModal();
+const appConfigStore = useAppConfigStore();
 let removeOpenSettingsListener: (() => void) | undefined;
+let removeConfirmBeforeQuitListener: (() => void) | undefined;
 
 useAppearance();
 
@@ -77,12 +80,19 @@ onMounted(async () => {
     }
   );
 
+  // "Do not ask me again" in the native Cmd+Q dialog turns the setting off.
+  removeConfirmBeforeQuitListener =
+    window.electronAPI?.window.onConfirmBeforeQuitChanged?.(enabled => {
+      appConfigStore.confirmBeforeQuit = enabled;
+    });
+
   scheduleElectronStartupUpdateCheck();
   startElectronBackgroundUpdateChecks();
 });
 
 onBeforeUnmount(() => {
   removeOpenSettingsListener?.();
+  removeConfirmBeforeQuitListener?.();
 });
 </script>
 

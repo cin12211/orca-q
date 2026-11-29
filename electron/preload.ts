@@ -132,6 +132,16 @@ const electronAPI = {
       ipcRenderer.on('window:open-settings', handler);
       return () => ipcRenderer.removeListener('window:open-settings', handler);
     },
+
+    onConfirmBeforeQuitChanged: (cb: (enabled: boolean) => void) => {
+      const handler = (_: IpcRendererEvent, enabled: boolean) => cb(enabled);
+      ipcRenderer.on('window:confirm-before-quit-changed', handler);
+      return () =>
+        ipcRenderer.removeListener(
+          'window:confirm-before-quit-changed',
+          handler
+        );
+    },
   },
 };
 
