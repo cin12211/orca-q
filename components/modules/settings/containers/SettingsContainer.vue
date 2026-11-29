@@ -86,11 +86,11 @@ const handleNavClick = async ({
 <template>
   <Dialog v-if="isSettingsOpen" v-model:open="isSettingsOpen">
     <DialogContent
-      class="overflow-hidden p-0 max-h-[85vh] md:max-w-[70vw] lg:max-w-[70vw]"
+      class="overflow-hidden p-0 max-h-[85vh] md:max-w-[85vw] lg:max-w-[85vw]"
     >
       <SidebarProvider class="items-start">
         <Sidebar collapsible="none" class="flex">
-          <SidebarContent class="p-3">
+          <SidebarContent class="p-2">
             <SidebarGroup>
               <SidebarGroupContent>
                 <SidebarMenu>
