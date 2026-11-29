@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { claudeEffortArg } from '~/server/infrastructure/ai/providers/reasoning-options';
 import { parseJsonLine, readLines } from './line-reader';
 import {
   ORCAQ_MCP_SERVER_NAME,
@@ -38,6 +39,8 @@ export function buildClaudeArgs(input: CliTurnInput, mcpConfigPath: string) {
   if (input.modelId && input.modelId !== 'default') {
     args.push('--model', input.modelId);
   }
+  const effort = claudeEffortArg(input.effort);
+  if (effort) args.push('--effort', effort);
   if (input.sessionId) args.push('--resume', input.sessionId);
   return args;
 }

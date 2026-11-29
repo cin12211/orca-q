@@ -14,3 +14,9 @@ export {
   extractProviderMessage,
 } from './provider-errors';
 export { testProviderModel, type AiModelTestResult } from './test-model';
+export {
+  ANTHROPIC_THINKING_BUDGETS,
+  buildReasoningProviderOptions,
+  claudeEffortArg,
+  codexEffortValue,
+} from './reasoning-options';

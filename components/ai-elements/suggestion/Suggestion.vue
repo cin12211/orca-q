@@ -32,7 +32,7 @@ function handleClick() {
 
 <template>
   <Button
-    :class="cn('cursor-pointer rounded-full px-4', props.class)"
+    :class="cn('cursor-pointer rounded-md px-4', props.class)"
     :size="props.size"
     type="button"
     :variant="props.variant"

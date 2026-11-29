@@ -9,7 +9,7 @@ import { useSettingsModal } from '~/core/contexts/useSettingsModal';
 import { useAgentStore } from '~/core/stores/agentStore';
 import { useAppConfigStore } from '~/core/stores/appConfigStore';
 import { useManagementConnectionStore } from '~/core/stores/managementConnectionStore';
-import { AiAgentKind } from '~/core/types/ai.types';
+import { AiAgentKind, AiLocalToolId } from '~/core/types/ai.types';
 import { EConnectionFamily } from '~/core/types/entities/connection.entity';
 import {
   AgentEmptyState,
@@ -21,6 +21,8 @@ import { AGENT_PROMPT_SUGGESTIONS } from '../constants/prompt-suggestions';
 import { useAgentModelOptions } from '../hooks/useAgentModelOptions';
 import { useAgentChat } from '../hooks/useDbAgentChat';
 import type { AgentModelOption } from '../types';
+
+const CLI_EFFORT_TOOLS = [AiLocalToolId.ClaudeCode, AiLocalToolId.Codex];
 
 const props = defineProps<{
   /** Narrow layout for the right-side panel. */
@@ -82,6 +84,18 @@ const suggestions = computed(() => {
     AGENT_PROMPT_SUGGESTIONS[family] ??
     AGENT_PROMPT_SUGGESTIONS[EConnectionFamily.SQL];
   return props.compact ? list.slice(0, 2) : list;
+});
+
+/** Thinking level applies to reasoning models and to Claude Code / Codex. */
+const effortSupported = computed(() => {
+  if (selectedKind.value === AiAgentKind.Cli) {
+    return CLI_EFFORT_TOOLS.includes(selectedProvider.value as AiLocalToolId);
+  }
+  const provider = appConfigStore.aiProviders.find(
+    item => item.id === selectedProvider.value
+  );
+  const model = provider?.models.find(item => item.id === selectedModel.value);
+  return model?.supportsReasoning !== false;
 });
 
 const visibleError = computed(
@@ -209,8 +223,9 @@ onMounted(() => {
         :kind="selectedKind"
         :provider-id="selectedProvider"
         :model-id="selectedModel"
-        :show-reasoning="agentStore.showReasoning.value"
-        @update:show-reasoning="agentStore.showReasoning.value = $event"
+        :effort="appConfigStore.aiReasoningEffort"
+        :effort-supported="effortSupported"
+        @update:effort="appConfigStore.aiReasoningEffort = $event"
         @submit="onSubmit"
         @stop="stopStream"
         @select-model="selectModel"

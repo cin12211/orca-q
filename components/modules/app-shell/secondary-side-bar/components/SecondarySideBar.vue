@@ -16,7 +16,10 @@ watch(view, next => {
 </script>
 
 <template>
-  <div class="flex h-full w-full flex-col">
+  <div
+    class="flex h-full w-full flex-col"
+    :class="view === 'agent' ? 'bg-background' : ''"
+  >
     <div class="flex h-9 shrink-0 items-center gap-1 border-b px-2">
       <Button
         size="xs"

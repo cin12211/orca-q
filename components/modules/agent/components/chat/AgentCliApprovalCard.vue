@@ -26,7 +26,7 @@ const answer = (approved: boolean) => {
 </script>
 
 <template>
-  <div class="rounded-lg border bg-card p-3 flex flex-col gap-2">
+  <div class="rounded-md border bg-card p-3 flex flex-col gap-2">
     <div class="flex items-center gap-1.5 text-sm font-medium">
       <Icon
         name="hugeicons:alert-diamond"

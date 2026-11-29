@@ -12,6 +12,7 @@ import { DatabaseClientType } from '~/core/constants/database-client-type';
 import type { Schema, DatabaseMetadataRequestParams } from '~/core/types';
 import type {
   AiProviderRequestConfig,
+  AiReasoningEffort,
   AiSelection,
 } from '~/core/types/ai.types';
 import type { Connection } from '~/core/types/entities/connection.entity';
@@ -323,6 +324,8 @@ export interface DbAgentRequestBody extends DatabaseMetadataRequestParams {
   provider: AiProviderRequestConfig | null;
   /** Mastra memory thread; the server loads earlier messages from it. */
   threadId: string;
+  /** Thinking level picked in the chat; `auto` keeps the model default. */
+  reasoningEffort?: AiReasoningEffort;
   /** Memory resource: the workspace id. */
   resourceId: string;
   /** Connection the thread is about, kept in thread metadata. */

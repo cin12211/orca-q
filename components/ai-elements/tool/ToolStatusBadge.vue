@@ -58,7 +58,7 @@ const iconClass = computed(() => {
 </script>
 
 <template>
-  <Badge class="gap-1.5 rounded-full text-xs" variant="secondary">
+  <Badge class="gap-1.5 rounded-md text-xs" variant="secondary">
     <component :is="icon" :class="iconClass" />
     <span>{{ label }}</span>
   </Badge>

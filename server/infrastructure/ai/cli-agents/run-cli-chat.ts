@@ -316,6 +316,7 @@ export async function runCliAgentChat(
           prompt: user.text,
           systemPrompt: buildCliAgentSystemPrompt(connection),
           modelId: body.selection.modelId || 'default',
+          effort: body.reasoningEffort,
           sessionId,
           mcpUrl: `${origin}/mcp`,
           mcpToken: grant.token,

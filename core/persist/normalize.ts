@@ -20,10 +20,11 @@ import {
   normalizeAiSelection,
   resolveAiSelection,
 } from '../helpers/ai-provider';
-import type {
-  AiLocalToolsConfigs,
-  AiProviderConfig,
-  AiSelection,
+import {
+  AiReasoningEffort,
+  type AiLocalToolsConfigs,
+  type AiProviderConfig,
+  type AiSelection,
 } from '../types/ai.types';
 
 // ── Enums ─────────────────────────────────────────────────────────────────────
@@ -179,6 +180,7 @@ export interface AppConfigPersistedState {
   aiProviders: AiProviderConfig[];
   aiSelection: AiSelection | null;
   aiLocalTools: AiLocalToolsConfigs;
+  aiReasoningEffort: AiReasoningEffort;
   quickQuerySafeModeEnabled: boolean;
   autoDownloadUpdates: boolean;
   spaceDisplay: SpaceDisplay;
@@ -444,6 +446,7 @@ export const createDefaultAppConfigState = (): AppConfigPersistedState => ({
   aiProviders: [],
   aiSelection: null,
   aiLocalTools: createDefaultAiLocalToolsConfigs(),
+  aiReasoningEffort: AiReasoningEffort.Auto,
   quickQuerySafeModeEnabled: false,
   autoDownloadUpdates: true,
   spaceDisplay: SpaceDisplay.Default,
@@ -545,6 +548,11 @@ export const normalizeAppConfigState = (
     aiProviders,
     aiSelection,
     aiLocalTools,
+    aiReasoningEffort: Object.values(AiReasoningEffort).includes(
+      source.aiReasoningEffort as AiReasoningEffort
+    )
+      ? (source.aiReasoningEffort as AiReasoningEffort)
+      : fallback.aiReasoningEffort,
     quickQuerySafeModeEnabled:
       typeof source.quickQuerySafeModeEnabled === 'boolean'
         ? source.quickQuerySafeModeEnabled

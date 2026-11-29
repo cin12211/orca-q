@@ -4,6 +4,7 @@ import { useWorkspaceConnectionRoute } from '~/core/composables/useWorkspaceConn
 import { getConnectionParams } from '~/core/helpers/connection-helper';
 import { useSchemaStore } from '~/core/stores';
 import { useAgentStore } from '~/core/stores/agentStore';
+import { useAppConfigStore } from '~/core/stores/appConfigStore';
 import { useManagementConnectionStore } from '~/core/stores/managementConnectionStore';
 import {
   getAgentCommandOptionsByIds,
@@ -32,6 +33,7 @@ export function useAgentChat() {
   const schemaStore = useSchemaStore();
   const connectionStore = useManagementConnectionStore();
   const agentStore = useAgentStore();
+  const appConfigStore = useAppConfigStore();
   const { workspaceId } = useWorkspaceConnectionRoute();
 
   const isLoadingThread = ref(false);
@@ -56,6 +58,7 @@ export function useAgentChat() {
         connection,
         schemaSnapshots: schemaStore.activeSchemas || [],
         sendReasoning: agentStore.showReasoning.value,
+        reasoningEffort: appConfigStore.aiReasoningEffort,
         ...getConnectionParams(connection),
       };
     },

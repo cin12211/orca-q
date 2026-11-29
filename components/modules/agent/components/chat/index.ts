@@ -5,3 +5,4 @@ export { default as AgentModelPicker } from './AgentModelPicker.vue';
 export { default as AgentPromptBox } from './AgentPromptBox.vue';
 export { default as AgentToolPart } from './AgentToolPart.vue';
 export type { AgentEmptyStateKind } from './AgentEmptyState.vue';
+export { default as AgentEffortPicker } from './AgentEffortPicker.vue';

@@ -29,6 +29,7 @@ import {
 } from '~/server/infrastructure/ai/mastra';
 import {
   AiProviderConfigError,
+  buildReasoningProviderOptions,
   createProviderModel,
   describeProviderError,
 } from '~/server/infrastructure/ai/providers';
@@ -139,6 +140,10 @@ export default defineEventHandler(async event => {
         },
         requestContext: createRunContext(run),
         maxSteps: MAX_AGENT_STEPS,
+        providerOptions: buildReasoningProviderOptions(
+          body.provider as NonNullable<DbAgentRequestBody['provider']>,
+          body.reasoningEffort
+        ) as never,
         requireToolApproval: requiresDbToolApproval,
         // A clarifying question ends the turn so the user can answer it.
         stopWhen: ({

@@ -30,10 +30,11 @@ import {
   type McpServerConfigs,
 } from '~/core/persist/store-state';
 import { createStorageApis } from '~/core/storage';
-import type {
-  AiLocalToolsConfigs,
-  AiProviderConfig,
-  AiSelection,
+import {
+  AiReasoningEffort,
+  type AiLocalToolsConfigs,
+  type AiProviderConfig,
+  type AiSelection,
 } from '~/core/types/ai.types';
 
 const DEFAULT_APP_LAYOUT_SIZE = [25, 50, 25];
@@ -180,6 +181,7 @@ export const useAppConfigStore = defineStore('app-config-store', () => {
   // AI provider registry (see core/types/ai.types.ts)
   const aiProviders = ref<AiProviderConfig[]>([]);
   const aiSelection = ref<AiSelection | null>(null);
+  const aiReasoningEffort = ref<AiReasoningEffort>(AiReasoningEffort.Auto);
   const aiLocalTools = reactive<AiLocalToolsConfigs>(
     createDefaultAiLocalToolsConfigs()
   );
@@ -338,6 +340,7 @@ export const useAppConfigStore = defineStore('app-config-store', () => {
       aiProviders: aiProviders.value,
       aiSelection: aiSelection.value,
       aiLocalTools,
+      aiReasoningEffort: aiReasoningEffort.value,
       quickQuerySafeModeEnabled: quickQuerySafeModeEnabled.value,
       autoDownloadUpdates: autoDownloadUpdates.value,
       spaceDisplay: spaceDisplay.value,
@@ -365,6 +368,7 @@ export const useAppConfigStore = defineStore('app-config-store', () => {
     aiProviders.value = normalized.aiProviders;
     aiSelection.value = normalized.aiSelection;
     Object.assign(aiLocalTools, normalized.aiLocalTools);
+    aiReasoningEffort.value = normalized.aiReasoningEffort;
     quickQuerySafeModeEnabled.value = normalized.quickQuerySafeModeEnabled;
     autoDownloadUpdates.value = normalized.autoDownloadUpdates;
     spaceDisplay.value = normalized.spaceDisplay;
@@ -432,6 +436,7 @@ export const useAppConfigStore = defineStore('app-config-store', () => {
     aiProviders,
     aiSelection,
     aiLocalTools,
+    aiReasoningEffort,
     syncAiSelection,
     quickQuerySafeModeEnabled,
     autoDownloadUpdates,

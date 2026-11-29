@@ -3,15 +3,15 @@ import type { ChatStatus } from 'ai';
 import {
   PromptInput,
   PromptInputBody,
-  PromptInputButton,
   PromptInputFooter,
   PromptInputSubmit,
   PromptInputTextarea,
   PromptInputTools,
   type PromptInputMessage,
 } from '@/components/ai-elements/prompt-input';
-import type { AiAgentKind } from '~/core/types/ai.types';
+import type { AiAgentKind, AiReasoningEffort } from '~/core/types/ai.types';
 import type { AgentModelOption } from '../../types';
+import AgentEffortPicker from './AgentEffortPicker.vue';
 import AgentModelPicker from './AgentModelPicker.vue';
 
 defineProps<{
@@ -22,7 +22,8 @@ defineProps<{
   kind: AiAgentKind;
   providerId: string;
   modelId: string;
-  showReasoning: boolean;
+  effort: AiReasoningEffort;
+  effortSupported: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -30,7 +31,7 @@ const emit = defineEmits<{
   stop: [];
   'select-model': [option: AgentModelOption];
   'manage-models': [];
-  'update:showReasoning': [value: boolean];
+  'update:effort': [value: AiReasoningEffort];
 }>();
 
 const onSubmit = (message: PromptInputMessage) => {
@@ -59,15 +60,12 @@ const onSubmit = (message: PromptInputMessage) => {
           @select="emit('select-model', $event)"
           @manage="emit('manage-models')"
         />
-        <PromptInputButton
-          size="sm"
-          :variant="showReasoning ? 'secondary' : 'ghost'"
-          :title="showReasoning ? 'Hide thinking' : 'Show thinking'"
-          @click="emit('update:showReasoning', !showReasoning)"
-        >
-          <Icon name="hugeicons:idea-01" class="size-3.5!" />
-          <span class="text-xs">Thinking</span>
-        </PromptInputButton>
+        <AgentEffortPicker
+          :effort="effort"
+          :supported="effortSupported"
+          :disabled="status === 'streaming' || status === 'submitted'"
+          @update:effort="emit('update:effort', $event)"
+        />
       </PromptInputTools>
       <PromptInputSubmit
         :status="status"

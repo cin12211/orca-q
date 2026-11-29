@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { codexEffortValue } from '~/server/infrastructure/ai/providers/reasoning-options';
 import { parseJsonLine, readLines } from './line-reader';
 import {
   ORCAQ_MCP_SERVER_NAME,
@@ -32,6 +33,9 @@ export function buildCodexArgs(input: CliTurnInput): string[] {
   if (input.modelId && input.modelId !== 'default') {
     args.push('--model', input.modelId);
   }
+  const effort = codexEffortValue(input.effort);
+  if (effort)
+    args.push('-c', `model_reasoning_effort=${JSON.stringify(effort)}`);
   if (input.sessionId) args.push('resume', input.sessionId);
   // Prompt from stdin.
   args.push('-');

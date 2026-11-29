@@ -80,6 +80,15 @@ export enum AiAgentKind {
   Cli = 'cli',
 }
 
+/** How hard the model thinks before answering. `auto` sends nothing. */
+export enum AiReasoningEffort {
+  Auto = 'auto',
+  Off = 'off',
+  Low = 'low',
+  Medium = 'medium',
+  High = 'high',
+}
+
 export interface AiSelection {
   kind: AiAgentKind;
   /** Provider id for `api`, local tool id for `cli`. */

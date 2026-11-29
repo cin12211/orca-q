@@ -1,3 +1,5 @@
+import type { AiReasoningEffort } from '~/core/types/ai.types';
+
 /** What every CLI driver reports, whatever its wire protocol. */
 export type CliAgentEvent =
   | { type: 'session'; sessionId: string }
@@ -23,6 +25,8 @@ export interface CliTurnInput {
   systemPrompt: string;
   /** `default` keeps the CLI's own model setting. */
   modelId: string;
+  /** Thinking level picked in the chat. */
+  effort?: AiReasoningEffort;
   /** Session to resume, from the thread metadata. */
   sessionId?: string;
   mcpUrl: string;
