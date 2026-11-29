@@ -87,6 +87,16 @@ const showNoResultsEmptyState = computed(
     !props.isStreaming
 );
 
+// While a query runs (streaming, or a non-streamed EXPLAIN) and no row has
+// arrived yet, show a running state. Otherwise the grid renders its own
+// empty overlay and reads "No Results" before the first batch lands.
+const showWaitingForRows = computed(
+  () =>
+    (props.isStreaming || props.executeLoading) &&
+    props.formattedData.length === 0 &&
+    !props.activeTab.metadata.executeErrors
+);
+
 const reservedTables = computed(() => {
   const connectionId = props.activeTab.metadata.connection?.id;
   if (!connectionId) return [];
@@ -369,6 +379,15 @@ useHotkeys(
       desc="The query returned no records."
       class="h-full"
     />
+
+    <div
+      v-else-if="showWaitingForRows"
+      data-testid="raw-query-waiting-for-rows"
+      class="flex h-full flex-col items-center justify-center gap-2 text-muted-foreground"
+    >
+      <Icon name="hugeicons:loading-03" class="size-6! animate-spin" />
+      <p class="text-sm">Running query…</p>
+    </div>
 
     <template v-else>
       <RawQueryResultControlBar
