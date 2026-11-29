@@ -277,9 +277,11 @@ const onResizeReset = () => {
           :class="
             cn(
               'w-[4.75rem] shrink-0 truncate px-1 text-xs',
-              state.search && !state.hasMatches
-                ? 'text-destructive'
-                : 'text-muted-foreground'
+              !state.search
+                ? 'text-muted-foreground/50'
+                : state.hasMatches
+                  ? 'text-muted-foreground'
+                  : 'text-destructive'
             )
           "
           aria-live="polite"
@@ -381,7 +383,7 @@ const onResizeReset = () => {
           data-testid="find-widget-replace-one"
           @click="controller.replace()"
         >
-          <Icon name="hugeicons:exchange-01" class="size-4!" />
+          <Icon name="hugeicons:replace" class="size-4!" />
         </button>
         <button
           type="button"
@@ -392,7 +394,7 @@ const onResizeReset = () => {
           data-testid="find-widget-replace-all"
           @click="controller.replaceAll()"
         >
-          <Icon name="hugeicons:search-replace" class="size-4!" />
+          <Icon name="hugeicons:replace-all" class="size-4!" />
         </button>
       </div>
     </div>

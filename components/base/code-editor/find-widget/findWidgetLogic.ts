@@ -189,11 +189,9 @@ export const formatMatchInfo = (
   info: MatchInfo,
   hasSearch: boolean
 ): string => {
-  if (!hasSearch) {
-    return '';
-  }
-
-  if (!info.total) {
+  // Like VS Code: "No results" shows even before anything is typed; the
+  // widget renders it muted until a search actually finds nothing.
+  if (!hasSearch || !info.total) {
     return 'No results';
   }
 

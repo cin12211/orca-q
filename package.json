@@ -87,7 +87,7 @@
     "@codemirror/view": "^6.36.5",
     "@electron/rebuild": "^4.0.3",
     "@formkit/auto-animate": "^0.8.2",
-    "@iconify-json/hugeicons": "^1.2.5",
+    "@iconify-json/hugeicons": "^1.2.36",
     "@iconify-json/logos": "^1.2.4",
     "@iconify-json/lucide": "^1.2.39",
     "@iconify-json/material-icon-theme": "^1.2.7",

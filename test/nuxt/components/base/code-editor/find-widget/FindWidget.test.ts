@@ -225,4 +225,22 @@ describe('FindWidget', () => {
 
     expect((q('find-widget-search') as HTMLInputElement).value).toBe('select');
   });
+  it('shows a muted "No results" before anything is typed', async () => {
+    await mountEditor('select 1');
+
+    const count = q('find-widget-count')!;
+
+    expect(count.textContent?.trim()).toBe('No results');
+    expect(count.className).toContain('text-muted-foreground/50');
+    expect(count.className).not.toContain('text-destructive');
+
+    await typeSearch('nothing');
+    expect(q('find-widget-count')!.className).toContain('text-destructive');
+
+    await typeSearch('');
+    expect(q('find-widget-count')?.textContent?.trim()).toBe('No results');
+    expect(q('find-widget-count')!.className).toContain(
+      'text-muted-foreground/50'
+    );
+  });
 });

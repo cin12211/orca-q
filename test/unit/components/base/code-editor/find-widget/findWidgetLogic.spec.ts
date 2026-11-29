@@ -103,7 +103,7 @@ describe('match info', () => {
     );
     expect(
       formatMatchInfo({ current: 0, total: 0, capped: false }, false)
-    ).toBe('');
+    ).toBe('No results');
     expect(
       formatMatchInfo(
         { current: 1, total: MAX_COUNTED_MATCHES, capped: true },
