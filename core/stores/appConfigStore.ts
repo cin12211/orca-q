@@ -22,6 +22,7 @@ import {
   type TableAppearanceConfigs,
 } from '~/components/modules/settings/types';
 import {
+  ErdLayoutAlgorithm,
   normalizeAppConfigState,
   type AppConfigPersistedState,
   type McpServerConfigs,
@@ -178,6 +179,8 @@ export const useAppConfigStore = defineStore('app-config-store', () => {
 
   // Desktop update settings
   const autoDownloadUpdates = ref<boolean>(true);
+  // Ask before Cmd+Q / Ctrl+Q quits the desktop app
+  const confirmBeforeQuit = ref<boolean>(true);
 
   // Built-in MCP server settings (desktop only)
   const mcpServerConfigs = reactive<McpServerConfigs>({
@@ -186,6 +189,11 @@ export const useAppConfigStore = defineStore('app-config-store', () => {
 
   // Space display setting
   const spaceDisplay = ref<SpaceDisplay>(SpaceDisplay.Default);
+
+  // ERD auto-arrange algorithm (chosen from the diagram toolbar)
+  const erdLayoutAlgorithm = ref<ErdLayoutAlgorithm>(
+    ErdLayoutAlgorithm.Default
+  );
 
   // Table appearance settings
   const tableAppearanceConfigs = reactive<TableAppearanceConfigs>({
@@ -315,7 +323,9 @@ export const useAppConfigStore = defineStore('app-config-store', () => {
       agentSelectedModel: agentSelectedModel.value,
       quickQuerySafeModeEnabled: quickQuerySafeModeEnabled.value,
       autoDownloadUpdates: autoDownloadUpdates.value,
+      confirmBeforeQuit: confirmBeforeQuit.value,
       spaceDisplay: spaceDisplay.value,
+      erdLayoutAlgorithm: erdLayoutAlgorithm.value,
       tableAppearanceConfigs,
       customLayouts: customLayouts.value,
       activeCustomLayoutId: activeCustomLayoutId.value,
@@ -341,7 +351,9 @@ export const useAppConfigStore = defineStore('app-config-store', () => {
     agentSelectedModel.value = normalized.agentSelectedModel;
     quickQuerySafeModeEnabled.value = normalized.quickQuerySafeModeEnabled;
     autoDownloadUpdates.value = normalized.autoDownloadUpdates;
+    confirmBeforeQuit.value = normalized.confirmBeforeQuit;
     spaceDisplay.value = normalized.spaceDisplay;
+    erdLayoutAlgorithm.value = normalized.erdLayoutAlgorithm;
     Object.assign(tableAppearanceConfigs, normalized.tableAppearanceConfigs);
     customLayouts.value = normalized.customLayouts as CustomLayoutDefinition[];
     activeCustomLayoutId.value = normalized.activeCustomLayoutId;
@@ -405,6 +417,7 @@ export const useAppConfigStore = defineStore('app-config-store', () => {
     agentSelectedModel,
     quickQuerySafeModeEnabled,
     autoDownloadUpdates,
+    confirmBeforeQuit,
     mcpServerConfigs,
     // Custom Layouts
     customLayouts,
@@ -423,6 +436,7 @@ export const useAppConfigStore = defineStore('app-config-store', () => {
     resetCodeEditorConfigs,
     resetChatUiConfigs,
     spaceDisplay,
+    erdLayoutAlgorithm,
     loadPersistData,
   };
 });

@@ -418,4 +418,53 @@ describe('ResultTabResultView', () => {
       backgroundColor: 'var(--color-orange-200)',
     });
   });
+  describe('while the query runs', () => {
+    const waitingProps = (overrides: Record<string, unknown> = {}) => {
+      const base = buildResultTabProps();
+
+      return {
+        activeTab: { ...base.activeTab, result: [] },
+        formattedData: [],
+        isStreaming: true,
+        ...overrides,
+      };
+    };
+
+    it('shows a running state instead of "No Results" before the first rows arrive', async () => {
+      const wrapper = await mountView(waitingProps());
+
+      expect(
+        wrapper.find('[data-testid="raw-query-waiting-for-rows"]').exists()
+      ).toBe(true);
+      expect(wrapper.find('[data-test="base-data-grid"]').exists()).toBe(false);
+    });
+
+    it('shows the running state before the columns arrive too', async () => {
+      const wrapper = await mountView(waitingProps({ activeTabColumns: [] }));
+
+      expect(
+        wrapper.find('[data-testid="raw-query-waiting-for-rows"]').exists()
+      ).toBe(true);
+    });
+
+    it('shows the grid as soon as rows stream in', async () => {
+      const wrapper = await mountView(
+        waitingProps({ formattedData: [{ id: 1, title: 'alpha' }] })
+      );
+
+      expect(
+        wrapper.find('[data-testid="raw-query-waiting-for-rows"]').exists()
+      ).toBe(false);
+      expect(wrapper.find('[data-test="base-data-grid"]').exists()).toBe(true);
+    });
+
+    it('falls back to the grid empty state once a query finishes with no rows', async () => {
+      const wrapper = await mountView(waitingProps({ isStreaming: false }));
+
+      expect(
+        wrapper.find('[data-testid="raw-query-waiting-for-rows"]').exists()
+      ).toBe(false);
+      expect(wrapper.find('[data-test="base-data-grid"]').exists()).toBe(true);
+    });
+  });
 });

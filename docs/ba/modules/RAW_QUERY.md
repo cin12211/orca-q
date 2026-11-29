@@ -1,157 +1,126 @@
 # Raw Query Module
 
 **Document Type:** Business Analysis - Module Detail  
-**Module:** Raw Query  
-**Last Updated:** 2026-04-23
+**Module:** Raw Query (SQL editor)  
+**Last Updated:** 2026-11-29
 
 ---
 
 ## Related Documents
 
 - [Overview](../OVERVIEW.md)
-- [Connection Module](./CONNECTION.md)
+- [Explorer Module](./EXPLORER.md) (query files)
 - [Quick Query Module](./QUICK_QUERY.md)
-- [Tab Container Module](./TAB_CONTAINER.md)
-- [Agent Module](./AGENT.md)
+- [Environment Tags Module](./ENV_TAGS.md)
+- [Redis Module](./REDIS.md) (Redis commands in the editor)
 - [Global Settings Module](./GLOBAL_SETTINGS.md)
 
 ## 1. Module Purpose
 
-Raw Query provides a full SQL editor workflow for users who want direct control over SQL execution. It supports writing SQL, executing the current statement, streaming results, viewing multiple result tabs, using variables, formatting SQL, and running explain/analyze workflows.
+Raw Query is the SQL editor inside each workspace and connection. Users write SQL in a query file, run one statement or several, stream results, compare result tabs, chart and export results, edit result cells, use variables and run `EXPLAIN` on PostgreSQL.
 
-Business meaning: Raw Query is the power-user database console inside each workspace and connection.
+Raw Query is available for the families that support query files: SQL and Redis (Redis runs commands, see [Redis](./REDIS.md)).
 
-## 2. Business Value
+## 2. Main Capabilities
 
-| Value                  | Description                                                |
-| ---------------------- | ---------------------------------------------------------- |
-| Direct SQL control     | Technical users can write and execute precise SQL          |
-| Fast investigation     | Users can run one-off queries without leaving the app      |
-| Result comparison      | Multiple result tabs allow users to compare query runs     |
-| Large result feedback  | Streaming execution progressively shows rows and row count |
-| Debugging support      | Error diagnostics can mark SQL editor positions            |
-| Parameterized workflow | File variables allow reusable query templates              |
+| Capability             | Description                                                                                                               |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| SQL editing            | CodeMirror editor with highlighting and schema-aware autocomplete (`⌘I` to trigger, `Tab` to accept)                      |
+| Run current statement  | `⌘↵` / Execute runs the statement under the cursor                                                                        |
+| Run several statements | A selection spanning several statements runs all of them (see §4)                                                         |
+| Streaming              | Rows render progressively; Stop cancels the running statement                                                             |
+| Result tabs            | Each run opens a new tab; close, close others, close to the right; fullscreen view (`Esc` exits)                          |
+| Result views           | Result, Error, Info, Raw, Explain, Chart                                                                                  |
+| Chart                  | Line, Bar, Pie, Heatmap, Radar, Scatter with x/y axis, group-by, row limit, sort and aggregate (Sum, Count, Average, Max) |
+| Export results         | CSV, JSON or TSV from the result control bar                                                                              |
+| Edit results           | Edit result cells inline and preview the generated update before saving; preview related rows                             |
+| JSON preview           | JSON cells open in a preview popup; read-only results (for example a function's output) stay read-only                    |
+| Variables              | Named parameters such as `:your_variable`, defined per file; a dialog asks for missing values                             |
+| Explain                | `⌘E` / footer button / context menu runs `EXPLAIN` with chosen options (PostgreSQL only)                                  |
+| Format                 | Format current statement (`⌘S`) or the whole file (`⇧⌥F`)                                                                 |
+| Context menu           | Execute, Analyze Query, Format Current, Format All, Copy Statement, Copy All, Delete Statement                            |
+| Error diagnostics      | Error tab with message and line; the failing position is underlined in the editor                                         |
+| Toggle result panel    | `⌘J` / `Ctrl+J`                                                                                                           |
+| Connection selection   | A file can run against another connection of the workspace (see §5)                                                       |
 
-## 3. Main Capabilities
+## 3. Engine Notes
 
-| Capability            | Description                                                     |
-| --------------------- | --------------------------------------------------------------- |
-| SQL editing           | CodeMirror-based SQL editor                                     |
-| Execute current query | Detect and execute the current SQL statement                    |
-| Streaming execution   | Render query rows progressively                                 |
-| Cancel streaming      | Abort an in-flight streaming query                              |
-| Result tabs           | Add, refresh, close, switch, close others, and close right tabs |
-| Result views          | Result, error, raw, info, agent, and explain views              |
-| Variables             | Store file-level variables as JSON and pass them to execution   |
-| Explain Analyze       | Build `EXPLAIN` prefix with selected options                    |
-| Format SQL            | Format full editor content or current statement                 |
-| Connection selection  | Run a SQL file against a selected connection in the workspace   |
-| File persistence      | Save SQL file contents, variables, and cursor position          |
+| Engine     | Behavior                                                                                                                                       |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| PostgreSQL | Only engine with Explain                                                                                                                       |
+| SQL Server | T-SQL scripts with `GO` batch separators, including `GO 5`; the grid shows the last result set                                                 |
+| DuckDB     | Variables leave list slices and struct literals alone; results stream; Stop cancels the statement; a long query does not block schema browsing |
+| SQLite     | Variables are not supported                                                                                                                    |
+| Redis      | One command per line; variables are not supported                                                                                              |
 
-## 4. Executed Result Model
+## 4. Running Several Statements
 
-```ts
-interface ExecutedResultItem {
-  id: string;
-  metadata: {
-    queryTime: number;
-    statementQuery: string;
-    executedAt: Date;
-    executeErrors?: {
-      message: string;
-      data: Partial<DatabaseDriverError>;
-    };
-    fieldDefs?: FieldDef[];
-    connection?: Connection;
-    command?: string;
-    rowCount?: number;
-  };
-  result: RowData[];
-  seqIndex: number;
-  view: 'result' | 'error' | 'info' | 'raw' | 'agent' | 'explain';
-}
-```
+Source: `components/modules/raw-query/docs/04-features.md`, `ResultTabMultiStatementView.vue`.
 
-## 5. Query Execution Flow
+- When the selection spans several statements, Execute runs every statement it touches. The footer shows a stack icon with `N Statements` and the button reads `Execute N statements`.
+- Statements are split on `;` (strings, comments and PostgreSQL dollar quotes respected).
+- They run one after another. The first error stops the run; later statements are marked `skipped`. Nothing is wrapped in a transaction, so statements that already ran stay applied.
+- One result tab lists every statement as a block with status, SQL preview, rows or rows affected, error and time.
+- Blocks are read-only. "Open in its own tab" copies a finished block into a regular tab (nothing runs again) with Result, Raw, Info and Chart views and cell editing.
+- Stop cancels the running statement; it and later ones are marked `cancelled`.
+- Explain is disabled while several statements are selected.
+- The connection confirmation and missing-variables prompt are asked once for the whole selection.
+
+## 5. Connection Guard
+
+| Situation                                            | Behavior                                                               |
+| ---------------------------------------------------- | ---------------------------------------------------------------------- |
+| File's selected connection differs from the open one | "Confirm query execution" dialog names both connections before running |
+| Current connection has a Strict Mode tag             | The connection selector in the editor header is locked                 |
+
+Raw Query does not show a Safe Mode SQL preview before running statements.
+
+## 6. Execution Flow
 
 ```mermaid
 flowchart TD
-    User["User writes SQL"] --> Execute["Execute current statement"]
-    Execute --> CurrentStatement["Resolve current SQL statement"]
-    CurrentStatement --> BeforeExecute{"Before-execute guard passes?"}
-    BeforeExecute -->|No| Cancel["Cancel execution"]
-    BeforeExecute -->|Yes| ParseVariables["Parse file variables JSON"]
-    ParseVariables --> CreateTab["Create result tab immediately"]
-    CreateTab --> Explain{"Explain mode?"}
-    Explain -->|Yes| FetchExplain["Run raw execute with EXPLAIN prefix"]
-    Explain -->|No| StartStream["Start streaming query"]
-    StartStream --> Meta["Receive fields and command"]
-    Meta --> Rows["Append row batches"]
-    Rows --> Done["Set query time and row count"]
-    FetchExplain --> Done
-    Done --> RefreshTab["Refresh active result tab"]
-    StartStream --> Error["Handle error and editor diagnostics"]
-    FetchExplain --> Error
-    Error --> ErrorTab["Show error tab"]
+    User["User presses Execute"] --> Scope{"Selection spans several statements?"}
+    Scope -->|No| One["Resolve statement under cursor"]
+    Scope -->|Yes| Many["Split selection into statements"]
+    One --> Guard["Connection confirm + missing variables"]
+    Many --> Guard
+    Guard -->|Cancelled| Stop["Do nothing"]
+    Guard -->|OK| Tab["Create result tab"]
+    Tab --> Run["Run (stream rows / EXPLAIN / each statement in order)"]
+    Run --> Done["Show rows, row count and time"]
+    Run --> Err["Error view + editor underline; multi-run stops, rest skipped"]
 ```
 
-## 6. Result Tab Behavior
+## 7. File Persistence
 
-| Action         | Behavior                                                   |
-| -------------- | ---------------------------------------------------------- |
-| Add result     | New result tab is prepended and made active                |
-| Refresh result | Existing result tab is immutably updated for reactivity    |
-| Close result   | Active tab switches to remaining tab or becomes empty      |
-| Close others   | Keeps selected result tab only                             |
-| Close to right | Keeps tabs from the first through selected tab             |
-| Change view    | Updates result display mode without re-executing the query |
-
-## 7. File Content and Variables
-
-Raw Query is connected to workspace SQL files.
-
-Persisted file-related values include:
-
-- SQL file content
-- File variables
-- Cursor position
-
-Variables are stored as JSON text and passed to query execution as parameters when valid JSON can be parsed.
+Raw Query works on query files from the [Explorer](./EXPLORER.md). File content, file variables and cursor position are saved with the file.
 
 ## 8. Business Rules
 
-| ID       | Rule                                                                     |
-| -------- | ------------------------------------------------------------------------ |
-| RQ-BR-01 | Raw Query requires an active SQL file and selected connection            |
-| RQ-BR-02 | Execution uses the current SQL statement, not necessarily the full file  |
-| RQ-BR-03 | A result tab is created immediately so users get feedback                |
-| RQ-BR-04 | Streaming queries can be cancelled                                       |
-| RQ-BR-05 | Query variables must be valid JSON to be passed as parameters            |
-| RQ-BR-06 | Execution errors should be visible in result tabs and editor diagnostics |
-| RQ-BR-07 | Explain Analyze results use explain-specific result view                 |
-| RQ-BR-08 | SQL file content changes should persist through the explorer file store  |
+| ID       | Rule                                                                                           |
+| -------- | ---------------------------------------------------------------------------------------------- |
+| RQ-BR-01 | Raw Query needs an open query file and a selected connection                                   |
+| RQ-BR-02 | Without a selection, only the statement under the cursor runs                                  |
+| RQ-BR-03 | Several statements run in order, stop at the first error, and are not wrapped in a transaction |
+| RQ-BR-04 | Multi-statement results are read-only until opened in their own tab                            |
+| RQ-BR-05 | Explain is available only for PostgreSQL and only for a single statement                       |
+| RQ-BR-06 | Running a file on another connection than the open one asks for confirmation                   |
+| RQ-BR-07 | A strict connection cannot be switched in the editor header                                    |
+| RQ-BR-08 | Variables are not supported for SQLite and Redis                                               |
+| RQ-BR-09 | Errors appear in the result tab and as editor diagnostics                                      |
 
-## 9. UX Requirements
+## 9. Acceptance Criteria
 
-- SQL editor should remain responsive during result rendering.
-- Result tabs should be easy to compare and close.
-- Streaming state should show progress through row count and loading status.
-- Errors should be readable and tied back to SQL where possible.
-- Variables should help users reuse query files safely.
+- Given a user selects three statements, when they press Execute, then one tab shows three blocks with status, rows and time.
+- Given the second of three statements fails, when the run finishes, then the third is marked `skipped` and the first stays applied.
+- Given a MySQL connection, when the user presses `⌘E`, then nothing runs because Explain is PostgreSQL-only.
+- Given a query uses `:status` with no value, when the user runs it, then the Missing Query Variables dialog asks for it.
+- Given a result has rows, when the user picks Export → CSV, then a CSV file is produced.
 
-## 10. Acceptance Criteria
+## 10. Open Questions
 
-- Given a user executes a valid statement, when rows stream back, then the active result tab updates progressively.
-- Given a query fails, when the database returns an error, then the result tab switches to error view.
-- Given a user cancels an in-flight streaming query, when cancellation succeeds, then loading and streaming states stop.
-- Given a user edits SQL file content, when content changes, then the file store receives the update.
-- Given a user runs Explain Analyze, when execution completes, then the result tab uses explain view.
-
-## 11. Open Questions
-
-| ID    | Question                                                                    |
-| ----- | --------------------------------------------------------------------------- |
-| RQ-Q1 | Should mutation SQL require the same safe-mode confirmation as Quick Query? |
-| RQ-Q2 | Should variables have a form editor instead of raw JSON only?               |
-| RQ-Q3 | Should result tabs persist across app restart?                              |
-| RQ-Q4 | Should non-technical users have restricted access to Raw Query?             |
+| ID    | Question                                                                         |
+| ----- | -------------------------------------------------------------------------------- |
+| RQ-Q1 | Should mutation SQL on strict connections require confirmation like Quick Query? |
+| RQ-Q2 | Should result tabs persist across app restart?                                   |
+| RQ-Q3 | Should a multi-statement run offer an optional transaction?                      |

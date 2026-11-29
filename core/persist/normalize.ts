@@ -54,6 +54,14 @@ export enum SpaceDisplay {
   Spacious = 'spacious',
 }
 
+export enum ErdLayoutAlgorithm {
+  Default = 'default',
+  LeftRight = 'left-right',
+  Pipeline = 'pipeline',
+  Snowflake = 'snowflake',
+  Compact = 'compact',
+}
+
 export enum NullOrderPreference {
   Unset = 'unset',
   NullsFirst = 'nulls-first',
@@ -176,7 +184,10 @@ export interface AppConfigPersistedState {
   agentSelectedModel: string;
   quickQuerySafeModeEnabled: boolean;
   autoDownloadUpdates: boolean;
+  /** Desktop: ask before Cmd+Q / Ctrl+Q quits the app. */
+  confirmBeforeQuit: boolean;
   spaceDisplay: SpaceDisplay;
+  erdLayoutAlgorithm: ErdLayoutAlgorithm;
   tableAppearanceConfigs: TableAppearanceConfigs;
   customLayouts: CustomLayoutDefinition[];
   activeCustomLayoutId: string | null;
@@ -446,7 +457,9 @@ export const createDefaultAppConfigState = (): AppConfigPersistedState => ({
   agentSelectedModel: 'gemini-2.5-flash',
   quickQuerySafeModeEnabled: false,
   autoDownloadUpdates: true,
+  confirmBeforeQuit: true,
   spaceDisplay: SpaceDisplay.Default,
+  erdLayoutAlgorithm: ErdLayoutAlgorithm.Default,
   tableAppearanceConfigs: { ...DEFAULT_TABLE_APPEARANCE_CONFIGS },
   customLayouts: [],
   activeCustomLayoutId: null,
@@ -477,6 +490,12 @@ export const normalizeAppConfigState = (
   )
     ? (source.spaceDisplay as SpaceDisplay)
     : fallback.spaceDisplay;
+
+  const erdLayoutAlgorithm = Object.values(ErdLayoutAlgorithm).includes(
+    source.erdLayoutAlgorithm as ErdLayoutAlgorithm
+  )
+    ? (source.erdLayoutAlgorithm as ErdLayoutAlgorithm)
+    : fallback.erdLayoutAlgorithm;
 
   const customLayoutSizes = isRecord(source.customLayoutSizes)
     ? Object.fromEntries(
@@ -544,7 +563,12 @@ export const normalizeAppConfigState = (
       typeof source.autoDownloadUpdates === 'boolean'
         ? source.autoDownloadUpdates
         : fallback.autoDownloadUpdates,
+    confirmBeforeQuit:
+      typeof source.confirmBeforeQuit === 'boolean'
+        ? source.confirmBeforeQuit
+        : fallback.confirmBeforeQuit,
     spaceDisplay,
+    erdLayoutAlgorithm,
     tableAppearanceConfigs: normalizeObject(
       source.tableAppearanceConfigs,
       fallback.tableAppearanceConfigs

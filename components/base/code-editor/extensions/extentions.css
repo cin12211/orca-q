@@ -47,46 +47,6 @@
   background-color: white;
 }
 
-.ͼ1 .cm-panel.cm-search {
-  input[type='checkbox'] {
-    appearance: none;
-    -webkit-appearance: none;
-    width: 16px;
-    height: 16px;
-    border: 1px solid var(--foreground);
-    border-radius: 5px;
-    background-color: transparent;
-    cursor: pointer;
-    position: relative;
-    transition: all 0.2s ease-in-out;
-    display: inline-block;
-    margin-bottom: -0.3em;
-  }
-
-  input[type='checkbox']:checked {
-    background-color: var(--foreground);
-    border-color: transparent;
-    display: inline;
-  }
-
-  input[type='checkbox']:checked::after {
-    content: '';
-    position: absolute;
-    top: 2px;
-    left: 5px;
-    width: 4px;
-    height: 8px;
-    border: solid var(--background);
-    border-width: 0 2px 2px 0;
-    transform: rotate(45deg);
-    display: inline;
-  }
-
-  label {
-    height: calc(var(--spacing) * 7);
-  }
-}
-
 .ͼ1 .cm-panels {
   /* position: absolute;
   right: 0 !important;
@@ -95,6 +55,34 @@
   border-style: var(--tw-border-style);
   border-width: 1px;
   border-radius: calc(var(--radius) /* 0.25rem = 4px */ - 2px);
+}
+
+/* VS Code style find widget: float over the top-right corner of the editor. */
+.cm-editor .cm-panels.cm-panels-top:has(> .cm-find-widget-host) {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: auto !important;
+  width: 100%;
+  border: none;
+  background: transparent;
+  pointer-events: none;
+  z-index: 20;
+}
+
+.cm-editor .cm-find-widget-host {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0 1rem 0 0.5rem;
+  pointer-events: none;
+}
+
+.cm-editor .cm-find-widget-host > * {
+  pointer-events: auto;
+}
+
+.cm-editor .cm-findInSelection {
+  background-color: color-mix(in oklab, var(--primary) 10%, transparent);
 }
 
 @keyframes fadeIn {

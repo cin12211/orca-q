@@ -2,7 +2,7 @@
 
 **Document Type:** Business Analysis - Module Detail  
 **Module:** Global Settings  
-**Last Updated:** 2026-04-23
+**Last Updated:** 2026-11-29
 
 ---
 
@@ -12,124 +12,79 @@
 - [Environment Tags Module](./ENV_TAGS.md)
 - [Quick Query Module](./QUICK_QUERY.md)
 - [Raw Query Module](./RAW_QUERY.md)
+- [MCP Server Module](./MCP_SERVER.md)
+- [Desktop App Module](./DESKTOP_APP.md)
 - [Agent Module](./AGENT.md)
-- [Role & Permission Module](./ROLE_PERMISSION.md)
 
 ## 1. Module Purpose
 
-Global Settings gives users one place to configure OrcaQ behavior, appearance, editor preferences, Quick Query safety, Agent provider settings, table display, environment tags, backup/restore, and desktop-only configuration where available.
+Global Settings is one modal (open with `⌘,` or from the Command Palette) where users configure appearance, editor, Quick Query safety, the AI agent, desktop behavior, the MCP server, environment tags, and backup/restore.
 
-Business meaning: settings let each user adapt OrcaQ to their workflow while keeping global behavior consistent across workspaces.
+Settings are global user preferences, not per workspace.
 
 ## 2. Settings Navigation
 
-| Settings Area    | Purpose                                                      |
-| ---------------- | ------------------------------------------------------------ |
-| Appearance       | Theme and general visual preference                          |
-| Editor           | Code editor font, theme, minimap, and indentation behavior   |
-| Quick Query      | Quick Query behavior such as safe mode                       |
-| Agent            | AI provider, model, API keys, and chat display configuration |
-| Desktop          | Desktop-only settings when running the desktop app           |
-| Environment Tags | Create and manage connection environment tags                |
-| Backup & Restore | Export, import, restore, and reset data workflows            |
+Source: `components/modules/settings/constants/settings.constants.ts`.
 
-Desktop settings are shown only when the app is running in desktop runtime.
+| Area             | Contents                                                                                                                                                         | Runtime      |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| Appearance       | Theme (Light, Dark, System), space display (Compact, Default, Spacious), table appearance with live preview                                                      | All          |
+| Editor           | Code editor theme, font size, minimap, indentation guides                                                                                                        | All          |
+| Quick Query      | Safe Mode switch, null sort order (Unset, Nulls First, Nulls Last)                                                                                               | All          |
+| Agent            | Chat font size, code font size, thinking animation (Shimmer, Scramble), default model, API keys for OpenAI, Google Gemini, Anthropic Claude, xAI, OpenRouter     | All          |
+| Desktop          | Confirm before quit, background update checks, auto-download updates, update status and restart, data folders (native data path, web storage path, app log file) | Desktop only |
+| MCP Server       | Turn the built-in MCP server on, manage sessions (see [MCP Server](./MCP_SERVER.md))                                                                             | Desktop only |
+| Environment Tags | Create, edit and delete tags (see [Environment Tags](./ENV_TAGS.md))                                                                                             | All          |
+| Backup & Restore | Create backup, restore from backup, reset all data                                                                                                               | All          |
 
-## 3. Main Config Areas
+## 3. Table Appearance
 
-| Area             | Current State Examples                                                   |
-| ---------------- | ------------------------------------------------------------------------ |
-| Layout           | App layout size, history layout size, body size, sidebars, bottom panel  |
-| Raw Query layout | Vertical/horizontal editor layout, editor/result/variable panel sizes    |
-| Code editor      | Theme, font size, minimap, indentation                                   |
-| Chat UI          | Chat font size, code font size, thinking animation style                 |
-| Agent provider   | Selected provider, selected model, provider API keys                     |
-| Quick Query      | Safe mode enabled/disabled                                               |
-| Table appearance | Row height, font size, cell spacing, null order, accents, header styling |
-| Space display    | Compact, default, or spacious density                                    |
-| Custom layouts   | User-defined Raw Query layouts and persisted panel sizes                 |
+Inside Appearance: row font size, row height, cell spacing, accent color (light and dark), header font size, header font weight, header background (light and dark). Changes show in a live preview and apply to data grids. A reset action restores the defaults.
 
-## 4. Persisted App Config
+## 4. Backup & Restore (App Data)
 
-Global settings are persisted through `appConfigStorage`.
+This is app data backup, not database backup (database backup lives in [Database Tools](./DATABASE_TOOLS.md)).
 
-Persisted values include:
+| Action         | Behavior                                                                                                                                                                                     |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Create Backup  | Downloads one file with workspaces, connections (including credentials), query files, Quick Query history, agent chat history, app settings, migration history and compatible local UI state |
+| Restore        | Paste backup JSON. Items with the same ID are updated, missing items are added, everything else stays                                                                                        |
+| Reset all data | Deletes every workspace, connection, query file and setting. The user must type `Reset all data`. Cannot be undone                                                                           |
 
-- Layout sizes
-- Body panel sizes
-- Raw Query editor layout
-- Raw Query panel sizes
-- Code editor configs
-- Chat UI configs
-- Agent API key configs
-- Selected AI provider and model
-- Quick Query safe mode
-- Space display
-- Table appearance configs
-- Custom layouts
-- Active custom layout ID
-- Custom layout sizes
+The workspace list also offers **Restore Data** with the same restore flow.
 
-## 5. Settings Flow
+## 5. Persistence
 
-```mermaid
-flowchart TD
-    User["User opens settings"] --> Modal["Settings modal"]
-    Modal --> Nav["Select settings area"]
-    Nav --> Component["Render selected config component"]
-    Component --> Change["User changes config"]
-    Change --> Store["Update app config store"]
-    Store --> Debounce["Debounced persist"]
-    Debounce --> Persist["Save app config"]
-```
+Source: `core/stores/appConfigStore.ts`.
 
-## 6. Layout Behavior
+- App config is saved through `appConfigStorage` after it has loaded, with a debounced write.
+- Persisted values include layout and panel sizes, Raw Query layout and custom layouts, code editor and chat UI configs, agent API keys, selected provider and model, Quick Query Safe Mode, space display and table appearance.
+- Raw Query custom layouts: names must be unique, at most 10 layouts; deleting the active custom layout returns to a preset.
 
-| Action                   | Behavior                                                     |
-| ------------------------ | ------------------------------------------------------------ |
-| Toggle activity bar pane | Collapse or restore primary sidebar width                    |
-| Toggle second sidebar    | Collapse or restore right sidebar width                      |
-| Resize layout            | Store new app panel sizes and history values                 |
-| Toggle bottom panel      | Collapse or restore lower body panel                         |
-| Apply preset layout      | Clear custom layout and use selected Raw Query layout preset |
-| Apply custom layout      | Set active custom layout by ID                               |
+## 6. Business Rules
 
-## 7. Business Rules
+| ID        | Rule                                                                                     |
+| --------- | ---------------------------------------------------------------------------------------- |
+| SET-BR-01 | Settings are global, not per workspace                                                   |
+| SET-BR-02 | Desktop and MCP Server areas appear only in the desktop app                              |
+| SET-BR-03 | Changes save automatically with a debounced write; no Save button                        |
+| SET-BR-04 | Quick Query Safe Mode is a global switch; Strict Mode connections force it on regardless |
+| SET-BR-05 | A backup file contains connection credentials and should be treated as secret            |
+| SET-BR-06 | Restore merges by ID and never removes items missing from the backup                     |
+| SET-BR-07 | Reset all data needs the typed phrase `Reset all data`                                   |
+| SET-BR-08 | At most 10 custom Raw Query layouts, with unique names                                   |
 
-| ID        | Rule                                                                    |
-| --------- | ----------------------------------------------------------------------- |
-| SET-BR-01 | Settings are global user preferences, not workspace-specific by default |
-| SET-BR-02 | Desktop-only settings should appear only in desktop runtime             |
-| SET-BR-03 | Settings changes should persist after app config has loaded             |
-| SET-BR-04 | Persistence should be debounced to avoid excessive writes               |
-| SET-BR-05 | Quick Query safe mode is controlled by global settings                  |
-| SET-BR-06 | Custom Raw Query layout names should be unique                          |
-| SET-BR-07 | Custom layout count should not exceed the configured maximum            |
-| SET-BR-08 | Deleting the active custom layout should return to a preset layout      |
-| SET-BR-09 | Table appearance reset should restore default table appearance configs  |
-| SET-BR-10 | Code editor and chat UI configs should support reset to defaults        |
+## 7. Acceptance Criteria
 
-## 8. UX Requirements
+- Given the app runs in a browser, when settings opens, then Desktop and MCP Server are hidden.
+- Given the user turns Safe Mode off, when they save rows on a non-strict connection, then no SQL preview appears.
+- Given the user restores a backup, when an item with the same ID exists, then it is updated and other items stay.
+- Given the user has not typed `Reset all data`, when they look at the reset button, then it is disabled.
 
-- Settings should be discoverable from the global modal.
-- Navigation labels should be user-facing and not implementation-specific.
-- Desktop-only options should not appear in web runtime.
-- Changes should apply quickly and persist without requiring manual save.
-- Reset actions should be explicit enough to avoid accidental preference loss.
+## 8. Open Questions
 
-## 9. Acceptance Criteria
-
-- Given the user opens settings, when they select a nav item, then the matching settings component appears.
-- Given the app is not desktop runtime, when settings opens, then desktop-only nav item is hidden.
-- Given the user changes Quick Query safe mode, when config persists, then Quick Query uses the new behavior.
-- Given the user updates table appearance, when data grids render, then table display follows the configured values.
-- Given the user deletes the active custom layout, when deletion completes, then Raw Query returns to the vertical preset.
-
-## 10. Open Questions
-
-| ID     | Question                                                                  |
-| ------ | ------------------------------------------------------------------------- |
-| SET-Q1 | Should some settings become workspace-level overrides in future releases? |
-| SET-Q2 | Should API keys be moved to more secure platform-specific storage?        |
-| SET-Q3 | Should settings support import/export independently from full backup?     |
-| SET-Q4 | Should non-technical mode hide advanced settings by default?              |
+| ID     | Question                                                                           |
+| ------ | ---------------------------------------------------------------------------------- |
+| SET-Q1 | Should some settings become workspace-level overrides?                             |
+| SET-Q2 | Should API keys and connection passwords move to platform-specific secure storage? |
+| SET-Q3 | Should the backup file be encrypted?                                               |

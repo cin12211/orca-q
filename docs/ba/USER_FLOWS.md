@@ -2,7 +2,7 @@
 
 **Document Type:** Business Analysis - User Flows  
 **Product:** OrcaQ  
-**Last Updated:** 2026-04-23
+**Last Updated:** 2026-11-29
 
 ---
 
@@ -10,172 +10,120 @@
 
 - [Overview](./OVERVIEW.md)
 - [Requirements](./REQUIREMENTS.md)
-- [Workspace Module](./modules/WORKSPACE.md)
-- [Connection Module](./modules/CONNECTION.md)
-- [Quick Query Module](./modules/QUICK_QUERY.md)
-- [Raw Query Module](./modules/RAW_QUERY.md)
-- [Role & Permission Module](./modules/ROLE_PERMISSION.md)
+- [Module index](./README.md#module-detail-documents)
 
-## 1. Workspace Setup Flow
-
-**Goal:** User creates a workspace that represents a project or business context.
+## 1. Workspace Setup
 
 ```mermaid
 flowchart TD
-    Start["Open OrcaQ"] --> WorkspaceList["View workspace list"]
-    WorkspaceList --> CreateWorkspace["Create workspace"]
-    CreateWorkspace --> EnterDetails["Enter name, icon, and optional description"]
-    EnterDetails --> SaveWorkspace["Save workspace"]
-    SaveWorkspace --> WorkspaceHome["Open workspace home"]
-    WorkspaceHome --> AddConnection["Prompt user to add first connection"]
+    Start["Open OrcaQ"] --> List["Workspace list (search, Restore Data, Take a tour)"]
+    List --> Create["New workspace: name, icon, description"]
+    Create --> Card["Workspace card"]
+    Card --> Open["Open workspace"]
+    Open --> Pick["Pick a connection or create one"]
 ```
 
-### Business Notes
+Details: [Workspace](./modules/WORKSPACE.md).
 
-- A workspace should use user-friendly project language.
-- The empty workspace state should guide users to create a connection.
-- Workspace naming should not require database-specific terminology.
-
-## 2. Connection Setup Flow
-
-**Goal:** User creates a database connection inside a workspace.
+## 2. Connection Setup
 
 ```mermaid
 flowchart TD
-    WorkspaceHome["Workspace home"] --> CreateConnection["Create connection"]
-    CreateConnection --> SelectDatabase["Select database type"]
-    SelectDatabase --> SelectMethod["Choose connection method"]
-    SelectMethod --> EnterConnection["Enter connection details"]
-    EnterConnection --> AssignTags["Assign environment tag(s)"]
-    AssignTags --> TestConnection["Test connection"]
-    TestConnection --> Decision{"Connection successful?"}
-    Decision -->|Yes| SaveConnection["Save connection"]
-    Decision -->|No| ShowError["Show actionable error"]
-    ShowError --> EditDetails["Edit details or save for later"]
-    EditDetails --> TestConnection
-    SaveConnection --> ConnectionReady["Connection available in workspace"]
+    New["Create connection"] --> Type["Pick type card (SQL, D1, Turso, DuckDB, Redis, MongoDB, RabbitMQ, Kafka)"]
+    Type --> Method["Method: string / form / file / managed"]
+    Method --> Details["Details, SSL, SSH, tags (dev by default)"]
+    Details --> Test["Health check"]
+    Test -->|Pass| Save["Saved"]
+    Test -->|Fail| Error["Message + hint + detail, form kept"]
+    Error --> Details
 ```
 
-### Business Notes
+Details: [Connection](./modules/CONNECTION.md).
 
-- Connection names should be understandable to non-backend users.
-- Suggested naming pattern: `{project or system} - {environment}`.
-- Connection test failure should not destroy user-entered details.
-- Tags should be assignable during connection setup, not only after save.
-
-## 3. Environment Tag Management Flow
-
-**Goal:** Admin or project owner manages environment labels used across connections.
+## 3. Opening a Production Connection
 
 ```mermaid
 flowchart TD
-    Settings["Open settings or tag management"] --> ViewTags["View environment tags"]
-    ViewTags --> CreateTag["Create custom tag"]
-    CreateTag --> ConfigureTag["Set name, color, and strict mode"]
-    ConfigureTag --> SaveTag["Save tag"]
-    SaveTag --> AssignTag["Assign tag to connection"]
-    ViewTags --> EditTag["Edit existing tag"]
-    ViewTags --> DeleteTag["Delete custom tag"]
-    DeleteTag --> RemoveFromConnections["Remove tag from assigned connections"]
+    Open["Open connection"] --> Strict{"Strict Mode tag?"}
+    Strict -->|No| Work["Workspace opens"]
+    Strict -->|Yes| Warn["Production Environment Warning"]
+    Warn --> Type["Type 'this is prod'"]
+    Type --> Work
+    Warn -->|Cancel| Stop["Stay"]
 ```
 
-### Business Notes
+Details: [Environment Tags & Strict Mode](./modules/ENV_TAGS.md).
 
-- Default tags are local, dev, test, uat, and prod.
-- System tags should remain available for consistent onboarding.
-- Strict-mode tags should communicate higher risk.
-- Production should be visibly different from lower-risk environments.
-
-## 4. Environment-Aware Query Flow
-
-**Goal:** User runs a query while remaining aware of the selected project and environment.
+## 4. Editing Data Safely (Quick Query)
 
 ```mermaid
 flowchart TD
-    OpenConnection["Open tagged connection"] --> ShowContext["Show workspace, connection, and environment tag"]
-    ShowContext --> ChooseQueryMode["Choose Quick Query or Raw Query"]
-    ChooseQueryMode --> PrepareQuery["Prepare query or table action"]
-    PrepareQuery --> RiskCheck{"Strict-mode or safe-mode applies?"}
-    RiskCheck -->|No| ExecuteQuery["Execute query"]
-    RiskCheck -->|Yes| ConfirmRisk["Show environment-aware confirmation"]
-    ConfirmRisk --> UserDecision{"User confirms?"}
-    UserDecision -->|Yes| ExecuteQuery
-    UserDecision -->|No| CancelAction["Cancel action"]
-    ExecuteQuery --> ShowResult["Show result, error, or history entry"]
+    Edit["Edit / add / delete rows"] --> Save["Save (⌘S)"]
+    Save --> Safe{"Safe Mode on OR connection strict?"}
+    Safe -->|Yes| Preview["SQL preview"] --> Confirm{"Confirm?"}
+    Safe -->|No| Run["Run"]
+    Confirm -->|Yes| Run
+    Confirm -->|No| Cancel["Cancel"]
+    Run --> Result["Refresh, or show database error"]
 ```
 
-### Business Notes
-
-- The user should not need to remember which environment they selected.
-- The app should keep environment context visible near risky actions.
-- Warnings should be direct and specific, especially for production.
-
-## 5. Schema Exploration Flow
-
-**Goal:** User explores database structure without needing to write SQL first.
+## 5. Running SQL (Raw Query)
 
 ```mermaid
 flowchart TD
-    OpenConnection["Open connection"] --> LoadSchemas["Load schemas and objects"]
-    LoadSchemas --> BrowseTree["Browse schema tree"]
-    BrowseTree --> SelectObject["Select table, view, or function"]
-    SelectObject --> OpenTab["Open object detail tab"]
-    OpenTab --> InspectDetails["Inspect columns, structure, relations, or data"]
-    InspectDetails --> OptionalAction["Run query, open ERD, export, or manage object where supported"]
+    Write["Write SQL in a query file"] --> Select{"Selection spans several statements?"}
+    Select -->|No| One["Run statement under cursor"]
+    Select -->|Yes| Many["Run each in order, stop at first error"]
+    One --> Result["Result tab: Result / Info / Raw / Chart / Explain (PostgreSQL)"]
+    Many --> Blocks["One tab, one block per statement"]
+    Blocks --> OwnTab["Open a block in its own tab"]
 ```
 
-### Business Notes
-
-- Schema browsing is important for non-technical and semi-technical users.
-- Object names and actions should be presented clearly.
-- Unsupported database-specific actions should be hidden or explained.
-
-## 6. Multi-Platform Access Flow
-
-**Goal:** User starts OrcaQ from the platform that fits their situation.
-
-```mermaid
-flowchart LR
-    Need["Need database client"] --> Web["Web app"]
-    Need --> Npx["npx terminal start"]
-    Need --> Docker["Docker self-hosted"]
-    Need --> Desktop["Desktop app"]
-    Web --> SameModel["Same workspace and connection model"]
-    Npx --> SameModel
-    Docker --> SameModel
-    Desktop --> SameModel
-    Desktop --> SQLite["Desktop-only SQLite file workflow"]
-```
-
-### Business Notes
-
-- The product language should stay consistent across all platforms.
-- Platform limitations should be documented and visible.
-- Desktop can support local file workflows that browser-based runtimes cannot support.
-
-## 7. Role and Permission Review Flow
-
-**Goal:** Admin or technical user reviews database roles and adjusts permissions.
+## 6. Schema Exploration
 
 ```mermaid
 flowchart TD
-    OpenConnection["Open connection"] --> UsersRoles["Open Users & Roles"]
-    UsersRoles --> FetchRoles["Fetch roles for active connection"]
-    FetchRoles --> RoleTree["Show categorized role tree"]
-    RoleTree --> SelectRole["Select role"]
-    SelectRole --> DetailTab["Open role detail tab"]
-    DetailTab --> FetchDetail["Fetch attributes, inheritance, database permissions, object permissions"]
-    FetchDetail --> Review["Review access"]
-    Review --> Decision{"Need permission change?"}
-    Decision -->|No| Done["Done"]
-    Decision -->|Yes| GrantDialog["Open grant/update dialog"]
-    GrantDialog --> SaveChange["Grant or revoke privileges"]
-    SaveChange --> Refresh["Refresh role permissions"]
+    Open["Open SQL connection"] --> Names["Load schema names"]
+    Names --> Active["Load active schema objects"]
+    Active --> Tree["Schemas tree / Command Palette"]
+    Tree --> Object["Table / view / function tab"]
+    Object --> Views["Data, Structure, ERD"]
 ```
 
-### Business Notes
+## 7. Broker Work
 
-- Role and permission workflows require an active connection.
-- Create user should be disabled with a clear reason when the current role lacks privilege.
-- Grant/revoke actions should be treated as administrative changes.
-- Production-tagged connections may need stricter confirmation in future releases.
+```mermaid
+flowchart TD
+    Open["Open RabbitMQ or Kafka"] --> Browse["Browse queues / topics"]
+    Browse --> Read["Peek (requeue) / read messages (no commit)"]
+    Browse --> Write["Publish / produce test message"]
+    Write --> Strict{"Strict connection?"}
+    Strict -->|Yes| Confirm["Strict Mode confirmation"] --> Send["Send"]
+    Strict -->|No| Send
+```
+
+Details: [RabbitMQ](./modules/RABBITMQ.md), [Kafka](./modules/KAFKA.md).
+
+## 8. Role Review (PostgreSQL)
+
+```mermaid
+flowchart TD
+    Panel["Users & Roles"] --> Tree["Categorized roles"]
+    Tree --> Detail["Role tab: attributes, inheritance, permissions"]
+    Detail --> Change["Grant / revoke"]
+    Change --> Refresh["Refresh permissions"]
+```
+
+Details: [Role & Permission](./modules/ROLE_PERMISSION.md).
+
+## 9. Connecting an AI Client (Desktop)
+
+```mermaid
+flowchart TD
+    Settings["Settings → MCP Server"] --> On["Turn on"]
+    On --> Session["Create session, set access per workspace / connection"]
+    Session --> Copy["Copy client setup (Claude Code, Codex, Cursor)"]
+    Copy --> Use["Client calls tools on 127.0.0.1"]
+```
+
+Details: [MCP Server](./modules/MCP_SERVER.md).

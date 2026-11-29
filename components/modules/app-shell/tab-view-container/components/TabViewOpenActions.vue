@@ -11,6 +11,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '#components';
+import { isMacOS } from '~/core/helpers';
 
 const props = withDefaults(
   defineProps<{
@@ -29,6 +30,8 @@ const emit = defineEmits<{
   (e: 'openSchemaBrowser'): void;
   (e: 'openInstanceInsights'): void;
 }>();
+
+const newSqlFileShortcut = isMacOS() ? '⌘N' : 'Ctrl+N';
 </script>
 
 <template>
@@ -64,7 +67,7 @@ const emit = defineEmits<{
             <Icon name="hugeicons:plus-sign" class="size-4 min-w-4" />
           </Button>
         </TooltipTrigger>
-        <TooltipContent>New SQL file (⌘Q)</TooltipContent>
+        <TooltipContent>New SQL file ({{ newSqlFileShortcut }})</TooltipContent>
       </Tooltip>
 
       <DropdownMenu>

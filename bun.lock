@@ -40,7 +40,7 @@
         "@codemirror/view": "^6.36.5",
         "@electron/rebuild": "^4.0.3",
         "@formkit/auto-animate": "^0.8.2",
-        "@iconify-json/hugeicons": "^1.2.5",
+        "@iconify-json/hugeicons": "^1.2.36",
         "@iconify-json/logos": "^1.2.4",
         "@iconify-json/lucide": "^1.2.39",
         "@iconify-json/material-icon-theme": "^1.2.7",
@@ -529,7 +529,7 @@
 
     "@humanwhocodes/retry": ["@humanwhocodes/retry@0.4.2", "", {}, "sha512-xeO57FpIu4p1Ri3Jq/EXq4ClRm86dVF2z/+kvFnyqVYRavTZmaFaUBbWCOuuTh0o/g7DSsk6kc2vrS4Vl5oPOQ=="],
 
-    "@iconify-json/hugeicons": ["@iconify-json/hugeicons@1.2.5", "", { "dependencies": { "@iconify/types": "*" } }, "sha512-luPAFcmQU7eQFHzjtYdYbF5j2h8/6SCv+FGQP7FNJNVBjVGQOyuyum5wXDFEx13F8lGk/AGPVWGqMHp7+HdmJg=="],
+    "@iconify-json/hugeicons": ["@iconify-json/hugeicons@1.2.36", "https://registry.npmmirror.com/@iconify-json/hugeicons/-/hugeicons-1.2.36.tgz", { "dependencies": { "@iconify/types": "*" } }, "sha512-AN5LVEmU7X/ynnA+HItRZq+YtFLtbjeFezRI3cPwpAuHerzi5WhwaH7ChoXakJqVLL/CvorDWl9rUFJBSG4nEA=="],
 
     "@iconify-json/logos": ["@iconify-json/logos@1.2.4", "", { "dependencies": { "@iconify/types": "*" } }, "sha512-XC4If5D/hbaZvUkTV8iaZuGlQCyG6CNOlaAaJaGa13V5QMYwYjgtKk3vPP8wz3wtTVNVEVk3LRx1fOJz+YnSMw=="],
 
