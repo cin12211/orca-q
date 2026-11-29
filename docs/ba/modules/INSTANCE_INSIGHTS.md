@@ -2,161 +2,112 @@
 
 **Document Type:** Business Analysis - Module Detail  
 **Module:** Instance Insights  
-**Last Updated:** 2026-04-23
+**Last Updated:** 2026-11-29
 
 ---
 
 ## Related Documents
 
 - [Overview](../OVERVIEW.md)
-- [Connection Module](./CONNECTION.md)
+- [Database Types & Families](./DATABASE_FAMILIES.md)
+- [Database Tools Module](./DATABASE_TOOLS.md)
+- [Redis Module](./REDIS.md), [MongoDB Module](./MONGODB.md), [RabbitMQ Module](./RABBITMQ.md), [Kafka Module](./KAFKA.md)
 - [Environment Tags Module](./ENV_TAGS.md)
-- [Role & Permission Module](./ROLE_PERMISSION.md)
-- [Tab Container Module](./TAB_CONTAINER.md)
 
 ## 1. Module Purpose
 
-Instance Insights gives users an operational view of a connected database instance. It shows database activity, state, configuration, and replication information, and supports selected administrative actions such as canceling queries, terminating connections, and managing replication slots.
+Instance Insights gives an operational view of the connected server: activity, sessions, configuration, storage and replication. Some engines also allow admin actions such as cancelling a query or killing a session.
 
-Business meaning: Instance Insights helps users understand and react to database runtime health from inside OrcaQ.
+Business meaning: users check runtime health without leaving OrcaQ.
 
-## 2. Business Value
+## 2. Entry Points
 
-| Value                     | Description                                                        |
-| ------------------------- | ------------------------------------------------------------------ |
-| Operational visibility    | Users can see activity and state without external DBA tools        |
-| Faster troubleshooting    | Active sessions, locks, and dashboard data help diagnose issues    |
-| Safer admin actions       | Actions are explicit and provide success/failure feedback          |
-| Reduced context switching | Users inspect runtime state in the same workspace and connection   |
-| Production awareness      | Teams can monitor production-like connections with clearer context |
+- Database Tools panel → Instance Insights (SQL), Redis Tools → Instance Insights, Broker Tools → Overview / Cluster Overview.
+- "+" tab menu → Instance insights.
+- Route `/[workspaceId]/[connectionId]/instance-insights`.
 
-## 3. Main Sections
+Disabled for Cloudflare D1 and Turso.
 
-| Section       | Purpose                                              |
-| ------------- | ---------------------------------------------------- |
-| Activity      | Dashboard-level activity and performance summary     |
-| State         | Active sessions, locks, or connection state          |
-| Configuration | Database settings with searchable configuration list |
-| Replication   | Replication status and replication slot management   |
+## 3. Panel by Family
 
-## 4. Main Capabilities
+Source: `components/modules/instance-insights/constants/insightsPanelRegistry.ts`. The host picks the panel from the connection family; every panel receives the same `connection` prop.
 
-| Capability            | Description                                                 |
-| --------------------- | ----------------------------------------------------------- |
-| Initial load          | Fetch dashboard, state, configuration, and replication data |
-| Section refresh       | Refresh currently active section                            |
-| Auto refresh          | Refresh active section every configured interval            |
-| Silent refresh        | Refresh data without showing full loading state             |
-| Configuration search  | Debounced search for database configuration settings        |
-| Cancel query          | Cancel a running query by PID                               |
-| Terminate connection  | Terminate a backend connection by PID                       |
-| Drop replication slot | Drop a replication slot                                     |
-| Toggle slot status    | Turn a replication slot on/off according to desired status  |
-| Error handling        | Capture API or driver error messages for user display       |
+| Family / engine | Panel                             | Sections                                                                                                                | Admin actions                                                                 |
+| --------------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| PostgreSQL      | `PostgresInstanceInsightsPanel`   | Activity (dashboard), State (sessions, locks), Configuration (searchable), Replication                                  | Cancel query, terminate connection, drop replication slot, toggle slot status |
+| MySQL, MariaDB  | `GenericSqlInstanceInsightsPanel` | Overview, Sessions & Locks (sessions, lock waits, metadata locks), Configuration (variables), Replication               | Kill query, kill connection                                                   |
+| SQLite          | Generic SQL                       | Overview (incl. attached databases), Storage Health (freelist, WAL, table inventory), Configuration (PRAGMA), Integrity | None (vacuum is only recommended)                                             |
+| DuckDB          | Generic SQL                       | Overview (attached databases, storage), Configuration (settings)                                                        | None (read-only)                                                              |
+| SQL Server      | Generic SQL                       | Overview, Sessions (running statements), Configuration                                                                  | None (read-only)                                                              |
+| CockroachDB     | Generic SQL                       | Overview (nodes), Sessions (sessions, running statements), Configuration (session settings)                             | None (read-only)                                                              |
+| Oracle          | Generic SQL                       | Overview (throughput), Sessions & Locks, Memory & Limits (SGA, PGA), Configuration, Data Guard                          | None (read-only)                                                              |
+| Redis           | `RedisInstanceInsightsPanel`      | Overview, Keyspace, Memory, Performance, Persistence, Replication, Clients, Config                                      | Kill a client (with confirmation)                                             |
+| MongoDB         | `MongoInstanceInsightsPanel`      | Overview (version, uptime, connections, operation rates), Replication (replica set members)                             | None                                                                          |
+| RabbitMQ        | `RabbitInstanceInsightsPanel`     | Overview, Nodes, Connections, Channels, Virtual Hosts, Policies, Limits, Feature Flags, Ports & Contexts                | See [RabbitMQ](./RABBITMQ.md)                                                 |
+| Kafka           | `KafkaInstanceInsightsPanel`      | Cluster overview: brokers, topics, partitions, under-replicated, offline partitions, consumer groups                    | None                                                                          |
 
-## 5. Data Flow
+SQL engines other than PostgreSQL load one view from `POST /api/instance-insights/view`; PostgreSQL uses the per-section endpoints in §6.
 
-```mermaid
-flowchart TD
-    OpenTab["Open Instance Insights tab"] --> HasConnection{"Connection selected?"}
-    HasConnection -->|No| Reset["Reset insights data"]
-    HasConnection -->|Yes| InitialLoad["Fetch all sections"]
-    InitialLoad --> Dashboard["Fetch dashboard"]
-    InitialLoad --> State["Fetch state"]
-    InitialLoad --> Config["Fetch configuration"]
-    InitialLoad --> Replication["Fetch replication"]
-    Dashboard --> Render["Render insights panel"]
-    State --> Render
-    Config --> Render
-    Replication --> Render
-```
+## 4. Refresh Behavior
 
-## 6. Auto Refresh Flow
+| Behavior       | Rule                                                                                                                                   |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Initial load   | Fetch the panel's data when the tab opens                                                                                              |
+| Auto refresh   | SQL panels refresh every 5 seconds (on by default); RabbitMQ offers Off / 5s / 10s / 30s, default 5s; Kafka has an Auto refresh switch |
+| Silent refresh | Auto refresh updates data without the full loading state                                                                               |
+| Inactive tab   | Auto refresh skips while the tab is not active                                                                                         |
+| Configuration  | Search is debounced                                                                                                                    |
+| No connection  | Data resets                                                                                                                            |
+
+## 5. Admin Action Flow
 
 ```mermaid
 flowchart TD
-    Toggle["Auto refresh enabled"] --> Interval["Every refresh interval"]
-    Interval --> Active{"Tab/component active?"}
-    Active -->|No| Skip["Skip refresh"]
-    Active -->|Yes| Section["Refresh active section silently"]
-    Section --> Render["Update section data"]
+    Action["User triggers admin action"] --> Strict{"Broker change on strict connection?"}
+    Strict -->|Yes| Confirm["Strict Mode confirmation"]
+    Strict -->|No| Run["Run action"]
+    Confirm -->|Confirmed| Run
+    Run --> Result{"Success?"}
+    Result -->|Yes| Toast["Success toast + refresh affected section"]
+    Result -->|No| Fail["Failure toast with driver message"]
 ```
 
-Current default refresh interval is 5000 milliseconds.
+## 6. PostgreSQL API Areas
 
-## 7. Admin Action Flow
+| Area          | Endpoint                                          |
+| ------------- | ------------------------------------------------- |
+| Dashboard     | `/api/instance-insights/dashboard`                |
+| State         | `/api/instance-insights/state`                    |
+| Configuration | `/api/instance-insights/configuration`            |
+| Replication   | `/api/instance-insights/replication`              |
+| Cancel query  | `/api/instance-insights/cancel-query`             |
+| Terminate     | `/api/instance-insights/terminate-connection`     |
+| Drop slot     | `/api/instance-insights/drop-slot`                |
+| Toggle slot   | `/api/instance-insights/toggle-slot-status`       |
+| Generic view  | `/api/instance-insights/view` (other SQL engines) |
 
-```mermaid
-flowchart TD
-    UserAction["User triggers admin action"] --> RunAction["Run action with loading state"]
-    RunAction --> Api["POST action endpoint"]
-    Api --> Result{"Success?"}
-    Result -->|Yes| ToastSuccess["Show success toast"]
-    Result -->|No| ToastFailure["Show failure toast"]
-    ToastSuccess --> Refresh["Refresh affected section"]
-```
+## 7. Business Rules
 
-## 8. API Areas
+| ID        | Rule                                                                                        |
+| --------- | ------------------------------------------------------------------------------------------- |
+| INS-BR-01 | The panel is chosen by connection family, and PostgreSQL vs other SQL inside the SQL family |
+| INS-BR-02 | SQL Server, CockroachDB, Oracle and DuckDB insights are read-only                           |
+| INS-BR-03 | D1 and Turso cannot open Instance Insights                                                  |
+| INS-BR-04 | Auto refresh refreshes silently and skips inactive tabs                                     |
+| INS-BR-05 | Admin actions show success or failure feedback and refresh the affected data                |
+| INS-BR-06 | MongoDB users without permission see a message to grant the `clusterMonitor` role           |
+| INS-BR-07 | RabbitMQ management changes ask for Strict Mode confirmation on strict connections          |
 
-| Area          | Endpoint Pattern                              |
-| ------------- | --------------------------------------------- |
-| Dashboard     | `/api/instance-insights/dashboard`            |
-| State         | `/api/instance-insights/state`                |
-| Configuration | `/api/instance-insights/configuration`        |
-| Replication   | `/api/instance-insights/replication`          |
-| Cancel query  | `/api/instance-insights/cancel-query`         |
-| Terminate     | `/api/instance-insights/terminate-connection` |
-| Drop slot     | `/api/instance-insights/drop-slot`            |
-| Toggle slot   | `/api/instance-insights/toggle-slot-status`   |
+## 8. Acceptance Criteria
 
-### Frontend Structure
+- Given a PostgreSQL connection, when Instance Insights opens, then Activity, State, Configuration and Replication load.
+- Given a SQL Server connection, when Instance Insights opens, then a read-only overview with sessions and settings appears.
+- Given a MongoDB user lacks server status permission, when Overview loads, then the message asks to grant `clusterMonitor`.
+- Given terminate connection succeeds on PostgreSQL, when the action completes, then state and dashboard refresh.
 
-The route `/[workspaceId]/[connectionId]/instance-insights` renders `InstanceInsightsHost` from `components/modules/instance-insights`. The host picks a panel by connection family through `constants/insightsPanelRegistry.ts`, and every panel takes the same `connection` prop.
+## 9. Open Questions
 
-| Family                     | Panel                                                  | Module                                                                      |
-| -------------------------- | ------------------------------------------------------ | --------------------------------------------------------------------------- |
-| SQL (and MongoDB fallback) | `SqlInstanceInsightsPanel` (PostgreSQL or generic SQL) | `components/modules/sql-family-workspace` (`instance-insights/` sub-module) |
-| Redis                      | `RedisInstanceInsightsPanel`                           | `components/modules/redis-workspace`                                        |
-| RabbitMQ                   | `RabbitInstanceInsightsPanel`                          | `components/modules/rabbitmq-workspace`                                     |
-| Kafka                      | `KafkaInstanceInsightsPanel`                           | `components/modules/kafka-workspace`                                        |
-
-UI shared by several families (`InsightKpiCard`, `InsightScopeBadge`, number/date/byte formatters) lives in `components/modules/shared/instance-insights-kit`.
-
-## 9. Business Rules
-
-| ID        | Rule                                                              |
-| --------- | ----------------------------------------------------------------- |
-| INS-BR-01 | Instance Insights requires a selected connection                  |
-| INS-BR-02 | No connection should reset displayed insights data                |
-| INS-BR-03 | Initial load should fetch all sections                            |
-| INS-BR-04 | Section changes should lazy-fetch missing section data            |
-| INS-BR-05 | Auto refresh should refresh only the active section               |
-| INS-BR-06 | Auto refresh should skip when the component is inactive           |
-| INS-BR-07 | Admin actions should show success/failure feedback                |
-| INS-BR-08 | Successful admin actions should refresh the affected data section |
-
-## 10. UX Requirements
-
-- Users should understand which connection insights are being shown.
-- Loading and action states should be visible.
-- Admin actions should be explicit and not feel accidental.
-- Errors should mention permissions or connection issues when relevant.
-- Auto refresh should not disrupt the user's current section.
-
-## 11. Acceptance Criteria
-
-- Given a connection is selected, when Instance Insights opens, then all insight sections are fetched.
-- Given the active section is configuration, when search changes, then configuration refreshes with the debounced search value.
-- Given auto refresh is enabled, when the interval fires and the tab is active, then the active section refreshes silently.
-- Given cancel query succeeds, when action completes, then state refreshes.
-- Given terminate connection succeeds, when action completes, then state and dashboard refresh.
-- Given replication slot action succeeds, when action completes, then replication refreshes.
-
-## 12. Open Questions
-
-| ID     | Question                                                                  |
-| ------ | ------------------------------------------------------------------------- |
-| INS-Q1 | Should Instance Insights be PostgreSQL-only or support all engines later? |
-| INS-Q2 | Should production actions require strict-mode confirmation?               |
-| INS-Q3 | Should auto refresh pause when the browser tab is not visible?            |
-| INS-Q4 | Should insights snapshots be exportable for incident reports?             |
+| ID     | Question                                                                   |
+| ------ | -------------------------------------------------------------------------- |
+| INS-Q1 | Should PostgreSQL and MySQL kill actions ask for Strict Mode confirmation? |
+| INS-Q2 | Should insights snapshots be exportable for incident reports?              |
