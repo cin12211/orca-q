@@ -1,8 +1,8 @@
 # Quick Query Module
 
 **Document Type:** Business Analysis - Module Detail  
-**Module:** Quick Query  
-**Last Updated:** 2026-04-23
+**Module:** Quick Query (SQL table browsing and editing)  
+**Last Updated:** 2026-11-29
 
 ---
 
@@ -12,149 +12,117 @@
 - [Connection Module](./CONNECTION.md)
 - [Environment Tags Module](./ENV_TAGS.md)
 - [Raw Query Module](./RAW_QUERY.md)
-- [Tab Container Module](./TAB_CONTAINER.md)
+- [ERD Module](./ERD.md)
+- [MongoDB Module](./MONGODB.md) (document browsing for MongoDB)
 - [Global Settings Module](./GLOBAL_SETTINGS.md)
 
 ## 1. Module Purpose
 
-Quick Query gives users a visual way to browse, filter, inspect, and edit table data without writing SQL manually. It is the primary friendly database workflow for users who need direct table access but may not be comfortable writing raw queries.
+Quick Query lets users browse, filter, inspect and edit SQL table data in a grid without writing SQL. It also shows the structure of tables, views and materialized views, and opens function and macro definitions.
 
-Business meaning: Quick Query turns a database table into an interactive data grid with controlled actions.
+Business meaning: Quick Query turns a table into an interactive grid with guarded changes.
 
-## 2. Business Value
+## 2. Table Tab Views
 
-| Value                | Description                                                         |
-| -------------------- | ------------------------------------------------------------------- |
-| Friendly data access | Users can inspect table rows through a grid                         |
-| Lower SQL dependency | Users can filter, sort, paginate, edit, and delete without hand SQL |
-| Safer mutation flow  | Save and delete actions can show SQL preview through safe mode      |
-| Traceability         | Query history logs executed SQL and error details                   |
-| Relationship context | Users can preview referenced and back-referenced table data         |
+Each table/view tab has three views (`QuickQueryTabView`):
 
-## 3. Main Capabilities
+| View      | Purpose                                                                                                                                                               |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Data      | Data grid with filter, sort, pagination, editing and relation preview                                                                                                 |
+| Structure | Table: meta info, columns, indexes, RLS status and policies, rules, triggers. View: meta info, columns, SQL definition, dependencies. Materialized view: adds indexes |
+| ERD       | Focused ER diagram of this table (see [ERD](./ERD.md))                                                                                                                |
 
-| Capability        | Description                                                   |
-| ----------------- | ------------------------------------------------------------- |
-| Load table data   | Build and execute `SELECT` query for selected schema/table    |
-| Count rows        | Execute count query for pagination state                      |
-| Filter rows       | Build `WHERE` clauses from visual filter input                |
-| Compose filters   | Combine filters with configured `AND` or `OR` operator        |
-| Sort rows         | Build `ORDER BY` with optional null ordering behavior         |
-| Paginate rows     | Move data window by `LIMIT` and `OFFSET`                      |
-| Add rows          | Insert new local row and generate insert SQL on save          |
-| Edit cells        | Track changed cell values and generate update SQL on save     |
-| Delete rows       | Generate delete SQL from selected rows and primary key values |
-| Safe mode preview | Show SQL confirmation before save/delete when enabled         |
-| History log       | Store executed query text, query time, and error data         |
-| Error popup       | Show query or mutation failure details                        |
+Views and materialized views open read-only in the Data view: add, save and delete actions are not offered.
 
-## 4. Current Query Model
+## 3. Data View Capabilities
 
-Quick Query builds these query types:
+| Capability       | Description                                                                                            |
+| ---------------- | ------------------------------------------------------------------------------------------------------ |
+| Load rows        | `SELECT` with page size 100 by default, plus a `COUNT` for pagination                                  |
+| Filter           | Visual filter rules combined with `AND` / `OR`; toggle with `⌘F`; "Filter by value" from the cell menu |
+| Sort             | Column sort with null ordering (Unset, Nulls First, Nulls Last) where the engine supports it           |
+| Paginate         | Previous / next page by `LIMIT` and `OFFSET`                                                           |
+| Add record       | Insert a new local row, saved with `INSERT`                                                            |
+| Edit cells       | Track changed cells, saved with `UPDATE`; discard reverts local edits                                  |
+| Delete rows      | Delete selected rows with `DELETE` (`⌥⌘⌫`)                                                             |
+| Save             | `⌘S`                                                                                                   |
+| Copy             | Current cell, current row, column, rows as text/TSV, JSON or SQL; `⌘C` / `⌘V` / `⌘A` in the grid       |
+| Export           | Selected rows or all rows as CSV, CSV with headers, JSON or SQL                                        |
+| Row detail       | "View row detail" opens a form view of the selected row                                                |
+| Relation preview | Preview referenced (forward) and back-referenced rows of foreign keys                                  |
+| History logs     | Panel listing executed SQL, query time and error details                                               |
+| Error popup      | Shows the database error when a query or change fails                                                  |
 
-| Query Type   | Purpose                         |
-| ------------ | ------------------------------- |
-| Data query   | Fetch visible table rows        |
-| Count query  | Count total rows for pagination |
-| Insert query | Save newly added rows           |
-| Update query | Save changed existing rows      |
-| Delete query | Delete selected rows            |
+Bulk updates and deletes run in chunks of 500 inside a transaction (`BULK_CHUNK_SIZE`).
 
-The table data query is built from:
+## 4. Safe Mode
 
-- Schema name
-- Table name
-- Filter state
-- Sort state
-- Pagination state
-- Null-order preference where supported
+Source: `useEffectiveSafeMode.ts`, `SafeModeConfirmDialog.vue`.
 
-## 5. Quick Query Flow
+| Action | Safe Mode behavior                            |
+| ------ | --------------------------------------------- |
+| Save   | Shows generated `INSERT` / `UPDATE` SQL first |
+| Delete | Shows generated `DELETE` SQL first            |
+
+Safe Mode applies when **Settings → Quick Query → Safe Mode** is on **or** the connection carries a Strict Mode tag. On strict connections it cannot be turned off.
+
+## 5. Flow
 
 ```mermaid
 flowchart TD
-    OpenTable["Open table tab"] --> LoadMetadata["Load table metadata"]
-    LoadMetadata --> BuildQuery["Build SELECT and COUNT queries"]
-    BuildQuery --> Execute["Execute query"]
-    Execute --> RenderGrid["Render grid"]
-    RenderGrid --> UserAction{"User action"}
-    UserAction --> Filter["Filter / sort / paginate"]
-    UserAction --> Edit["Add or edit rows"]
-    UserAction --> Delete["Select rows to delete"]
-    Filter --> BuildQuery
-    Edit --> Save["Save changes"]
-    Delete --> Save
-    Save --> SafeMode{"Safe mode enabled?"}
-    SafeMode -->|Yes| PreviewSql["Show SQL preview confirmation"]
-    SafeMode -->|No| Mutate["Execute mutation"]
-    PreviewSql --> Confirm{"User confirms?"}
-    Confirm -->|Yes| Mutate
-    Confirm -->|No| Cancel["Cancel action"]
-    Mutate --> Refresh["Refresh table and count"]
+    OpenTable["Open table tab"] --> Load["Load metadata, build SELECT and COUNT"]
+    Load --> Grid["Render grid"]
+    Grid --> Action{"User action"}
+    Action --> Filter["Filter / sort / paginate"] --> Load
+    Action --> Edit["Add, edit or delete rows"]
+    Edit --> Save["Save (⌘S) or delete"]
+    Save --> Safe{"Safe Mode on or connection strict?"}
+    Safe -->|Yes| Preview["SQL preview confirmation"]
+    Safe -->|No| Mutate["Run change"]
+    Preview -->|Confirm| Mutate
+    Preview -->|Cancel| Stop["Cancel"]
+    Mutate --> Result{"Database accepted?"}
+    Result -->|Yes| Refresh["Refresh rows and count"]
+    Result -->|No| Error["Show database error, not success"]
 ```
 
-## 6. Safe Mode
+## 6. Functions, Views and Macros
 
-Safe mode is configured globally in settings through `quickQuerySafeModeEnabled`.
-
-| Action | Safe Mode Behavior                                 |
-| ------ | -------------------------------------------------- |
-| Save   | Shows generated insert/update SQL before execution |
-| Delete | Shows generated delete SQL before execution        |
-
-Safe mode is important for non-technical users and production-like environments because it makes hidden SQL visible before data changes happen.
+| Object       | Behavior                                                                                                                                                                    |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Function     | Definition editor: edit and save to the database, Reload (`⌘R` / `Ctrl+R` / `F5`) with a prompt if there are unsaved changes, "Preview changes" shows the SQL before saving |
+| DuckDB macro | Read-only: list scalar and table macros and open the definition; no edit, rename or drop                                                                                    |
 
 ## 7. Query State Persistence
 
-Quick Query persists UI-only query builder state in renderer `localStorage` by workspace, connection, schema, and table.
-
-Persisted state includes:
-
-- Filters
-- Pagination
-- Sort order
-- Filter visibility
-- Filter compose operator
-
-This state is intentionally not part of the backup/Electron persistence contract.
+Filters, pagination, sort, filter visibility and compose operator are kept in renderer `localStorage` per workspace, connection, schema and table (`core/composables/useTableQueryBuilder.ts`). This state is not part of app backup or the desktop persistence store.
 
 ## 8. Business Rules
 
-| ID       | Rule                                                                      |
-| -------- | ------------------------------------------------------------------------- |
-| QQ-BR-01 | Quick Query requires an active workspace, connection, schema, and table   |
-| QQ-BR-02 | Pagination limit must be greater than zero                                |
-| QQ-BR-03 | Pagination offset cannot be negative                                      |
-| QQ-BR-04 | Save does nothing when there are no edited cells                          |
-| QQ-BR-05 | Delete does nothing when there are no selected rows                       |
-| QQ-BR-06 | Update/delete SQL depends on primary key values                           |
-| QQ-BR-07 | Safe mode confirmation must run before save/delete mutation when enabled  |
-| QQ-BR-08 | Query errors should be logged and shown to the user                       |
-| QQ-BR-09 | Query builder state is scoped by workspace, connection, schema, and table |
-| QQ-BR-10 | Null order preference applies only where the target database supports it  |
+| ID       | Rule                                                                                        |
+| -------- | ------------------------------------------------------------------------------------------- |
+| QQ-BR-01 | Quick Query needs an active workspace, connection, schema and table                         |
+| QQ-BR-02 | Save does nothing when no cell changed; delete does nothing with no selection               |
+| QQ-BR-03 | Update and delete SQL depend on primary key values                                          |
+| QQ-BR-04 | Safe Mode preview runs before save/delete when Safe Mode is on or the connection is strict  |
+| QQ-BR-05 | A change refused by the database shows the database error, never "Data saved successfully!" |
+| QQ-BR-06 | Views and materialized views are read-only in the grid                                      |
+| QQ-BR-07 | Null ordering applies only where the engine supports it                                     |
+| QQ-BR-08 | Query builder state is scoped by workspace, connection, schema and table                    |
+| QQ-BR-09 | CockroachDB hides the internal `rowid` column                                               |
 
-## 9. UX Requirements
+## 9. Acceptance Criteria
 
-- Data grid should support scanning large tables.
-- Filter, pagination, and sort controls should be visible and predictable.
-- Error messages should explain the query or mutation failure.
-- Mutations should provide confirmation and feedback.
-- Query history should help users understand what was executed.
-- Non-technical users should not need to understand generated SQL unless safe mode asks them to review it.
+- Given a table opens, when metadata and rows load, then rows appear in the grid with a total count.
+- Given Safe Mode is off and the connection is not strict, when the user saves, then the change runs without preview.
+- Given the connection is tagged `prod`, when the user deletes rows, then the SQL preview appears even if Safe Mode is off.
+- Given SQLite refuses a save, when the response returns, then the error is shown instead of success.
+- Given a view is open, when the user looks at the control bar, then add and delete actions are not offered.
 
-## 10. Acceptance Criteria
-
-- Given a table is opened, when metadata and rows load successfully, then rows appear in the grid.
-- Given the user applies filters, when they refresh or execute, then filtered data and row count update.
-- Given the user edits rows and safe mode is enabled, when they save, then SQL preview appears before execution.
-- Given the user deletes selected rows and confirms, when the API succeeds, then the table refreshes.
-- Given a query fails, when the response returns an error, then the error popup and history log include useful details.
-
-## 11. Open Questions
+## 10. Open Questions
 
 | ID    | Question                                                                  |
 | ----- | ------------------------------------------------------------------------- |
-| QQ-Q1 | Should safe mode become mandatory for prod-tagged connections?            |
-| QQ-Q2 | Should tables without primary keys block update/delete with clearer copy? |
-| QQ-Q3 | Should non-technical users get a read-only Quick Query mode?              |
-| QQ-Q4 | Should query builder state be included in backup/restore later?           |
+| QQ-Q1 | Should tables without primary keys block update/delete with clearer copy? |
+| QQ-Q2 | Should non-technical users get a read-only Quick Query mode?              |
+| QQ-Q3 | Should query builder state be included in backup/restore?                 |

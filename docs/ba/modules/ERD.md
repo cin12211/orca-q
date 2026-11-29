@@ -1,126 +1,97 @@
 # ERD Module
 
 **Document Type:** Business Analysis - Module Detail  
-**Module:** ERD Diagram  
-**Last Updated:** 2026-04-23
+**Module:** ER Diagram  
+**Last Updated:** 2026-11-29
 
 ---
 
 ## Related Documents
 
 - [Overview](../OVERVIEW.md)
-- [Connection Module](./CONNECTION.md)
-- [Tab Container Module](./TAB_CONTAINER.md)
+- [Database Types & Families](./DATABASE_FAMILIES.md)
 - [Quick Query Module](./QUICK_QUERY.md)
-- [Agent Module](./AGENT.md)
+- [Tab Container Module](./TAB_CONTAINER.md)
+- [Global Settings Module](./GLOBAL_SETTINGS.md)
 
 ## 1. Module Purpose
 
-The ERD module visualizes database table relationships so users can understand structure without reading foreign key definitions manually. It supports full-schema diagrams, focused relationship views, table nodes, relationship edges, minimap, background grid, and table/edge interaction.
+The ERD module draws tables and their foreign-key relationships so users understand a schema without reading constraint definitions. It offers a full-schema diagram, a focused diagram per table, expandable related tables, and five auto layouts.
 
-Business meaning: ERD turns database structure into a visual map.
+ERD is available for the SQL family only (all SQL types, including DuckDB foreign keys).
 
-## 2. Business Value
+## 2. Entry Points
 
-| Value                 | Description                                                       |
-| --------------------- | ----------------------------------------------------------------- |
-| Faster understanding  | Users can see table relationships visually                        |
-| Better onboarding     | New team members can learn unfamiliar schemas quickly             |
-| Non-SQL exploration   | Non-technical users can inspect relationships without writing SQL |
-| Impact awareness      | Developers can understand related tables before making changes    |
-| Data model validation | Teams can inspect missing or unexpected relationships             |
+| Entry point                   | Result                                                                                               |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------- |
+| ER Diagram sidebar panel      | Table tree with "Search in diagram..."; opens the full diagram (`AllERD`) or one table (`DetailERD`) |
+| Quick Query → ERD view        | Focused diagram of the open table                                                                    |
+| Command Palette `erd:` prefix | Opens a table's ERD                                                                                  |
 
 ## 3. Main Capabilities
 
-| Capability             | Description                                                    |
-| ---------------------- | -------------------------------------------------------------- |
-| Load ERD metadata      | Fetch table metadata and foreign keys from `/api/metadata/erd` |
-| Cache by connection    | Reuse ERD table metadata for the current connection            |
-| Build relationship map | Convert table metadata into nodes and edges                    |
-| Full diagram layout    | Build a full schema diagram from all tables                    |
-| Focused layout         | Focus on a specific table and related edges                    |
-| Node selection         | Highlight related columns and edges                            |
-| Edge interaction       | Select or double-click relationship edges                      |
-| Minimap                | Help users navigate large diagrams                             |
-| Background grid        | Toggle visual grid style                                       |
-| Fit and focus          | Fit view or focus specific nodes                               |
+| Capability        | Description                                                                                                                                                   |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Load metadata     | Tables, columns and foreign keys from `POST /api/metadata/erd`                                                                                                |
+| Full diagram      | All tables, centered on the most connected table; isolated tables placed outside the main area                                                                |
+| Focused diagram   | One table with referenced tables on the left and referencing tables on the right                                                                              |
+| Expand / collapse | Expand a table to add its related tables; collapse a table header to pack it tighter                                                                          |
+| Highlight         | Selecting or hovering a table highlights related columns and edges; selecting an edge highlights its endpoints; double-click an edge focuses the source table |
+| Auto layout       | Five layouts (see §4); the choice is remembered                                                                                                               |
+| Arrange           | "Arrange the diagram" re-runs the selected layout over visible tables, resetting dragged positions                                                            |
+| Drag tables       | Dragged positions are kept when tables are expanded or collapsed                                                                                              |
+| Canvas controls   | Show/hide grid, show/hide minimap, pan mode (or Space / middle mouse drag), zoom in/out, fit to view                                                          |
+| Performance       | Only tables on screen are drawn, so large diagrams stay smooth                                                                                                |
 
-## 4. ERD Data Flow
+## 4. Auto Layouts
 
-```mermaid
-flowchart TD
-    OpenERD["Open ERD tab"] --> HasCache{"Tables cached for connection?"}
-    HasCache -->|Yes| UseCache["Use cached table metadata"]
-    HasCache -->|No| Fetch["POST /api/metadata/erd"]
-    Fetch --> Store["Store tables and currentConnectionId"]
-    Store --> BuildGraph["Build relation graph"]
-    UseCache --> BuildGraph
-    BuildGraph --> Center["Find center node"]
-    Center --> Layers["Classify relationship layers"]
-    Layers --> Layout["Calculate node positions"]
-    Layout --> Render["Render Vue Flow nodes and edges"]
-```
+Source: `components/modules/erd-diagram/constants/index.ts`. The selection is saved in app config (`erdLayoutAlgorithm`).
 
-## 5. Diagram Layout Logic
+| Layout        | Description                                                                                      |
+| ------------- | ------------------------------------------------------------------------------------------------ |
+| Default       | Around the focused table: referenced tables on the left, referencing tables on the right         |
+| Left to right | Left to right along foreign-key relationships; best for long relationship chains                 |
+| Pipeline      | Left to right along data-dependency lineage; groups become stages with tables stacked vertically |
+| Snowflake     | Most connected tables in the center; for dense diagrams such as data warehouses                  |
+| Compact       | Compact rectangle; for diagrams with few relationships                                           |
 
-The ERD builder:
-
-- Builds an undirected relationship graph from foreign keys.
-- Calculates each table's connection degree.
-- Finds a center node from the most connected table.
-- Uses breadth-first layering from the center table.
-- Places nodes by layer and table height.
-- Places isolated tables outside the main relationship area.
-- Creates table nodes and relationship edges for Vue Flow rendering.
-
-## 6. Interaction Flow
+## 5. Flow
 
 ```mermaid
 flowchart TD
-    Render["Diagram rendered"] --> UserAction{"User action"}
-    UserAction --> SelectNode["Select table node"]
-    UserAction --> HoverNode["Hover table node"]
-    UserAction --> SelectEdge["Select relationship edge"]
-    UserAction --> DoubleEdge["Double-click edge"]
-    SelectNode --> Highlight["Highlight related columns and edges"]
-    HoverNode --> Highlight
-    SelectEdge --> HighlightEdge["Highlight relationship endpoints"]
-    DoubleEdge --> FocusSource["Focus source table node"]
+    Open["Open ERD tab"] --> Fetch["POST /api/metadata/erd"]
+    Fetch --> Graph["Build relationship graph from foreign keys"]
+    Graph --> Mode{"Table given?"}
+    Mode -->|No| Full["Full diagram"]
+    Mode -->|Yes| Focus["Focused diagram with related tables"]
+    Full --> Layout["Apply saved auto layout"]
+    Focus --> Layout
+    Layout --> Render["Render visible nodes and edges"]
+    Render --> Interact["Select, expand, drag, arrange, change layout"]
 ```
 
-## 7. Business Rules
+## 6. Business Rules
 
-| ID        | Rule                                                         |
-| --------- | ------------------------------------------------------------ |
-| ERD-BR-01 | ERD requires an active database connection                   |
-| ERD-BR-02 | ERD metadata is cached per current connection                |
-| ERD-BR-03 | Full ERD uses all available table metadata                   |
-| ERD-BR-04 | Relationship edges are built from foreign key metadata       |
-| ERD-BR-05 | Isolated tables should still appear in the diagram           |
-| ERD-BR-06 | Selecting a table should highlight its related relationships |
-| ERD-BR-07 | Large diagrams should support minimap and fit-view behavior  |
+| ID        | Rule                                                                 |
+| --------- | -------------------------------------------------------------------- |
+| ERD-BR-01 | ERD needs an active SQL-family connection                            |
+| ERD-BR-02 | Edges come from foreign-key metadata                                 |
+| ERD-BR-03 | Isolated tables still appear in the full diagram                     |
+| ERD-BR-04 | The chosen auto layout is remembered across sessions                 |
+| ERD-BR-05 | Expanding or collapsing keeps dragged positions; Arrange resets them |
+| ERD-BR-06 | Only on-screen tables are rendered                                   |
+| ERD-BR-07 | Redis, MongoDB, RabbitMQ and Kafka hide ERD with a reason            |
 
-## 8. UX Requirements
+## 7. Acceptance Criteria
 
-- Tables should be readable even when the schema is large.
-- Relationship highlighting should make source and target columns clear.
-- The minimap should help users orient themselves.
-- Empty or unsupported ERD states should clearly explain why no diagram is shown.
-- Focused ERD views should help users inspect one table without full-schema noise.
+- Given tables have foreign keys, when the full ERD opens, then relationships render as edges.
+- Given the user picks Snowflake, when they reopen ERD later, then Snowflake is still selected.
+- Given the user dragged a table, when they expand another table, then the dragged table stays in place.
+- Given the user clicks Arrange, when the layout reruns, then dragged positions reset to the computed layout.
 
-## 9. Acceptance Criteria
+## 8. Open Questions
 
-- Given a connection has table metadata, when ERD opens, then tables render as nodes.
-- Given tables have foreign keys, when ERD renders, then relationships render as edges.
-- Given a table is selected, when it has relationships, then related columns and edges are highlighted.
-- Given the current connection has cached ERD metadata, when reopening ERD, then the module can reuse cached metadata.
-- Given isolated tables exist, when full ERD renders, then isolated tables still appear.
-
-## 10. Open Questions
-
-| ID     | Question                                                                  |
-| ------ | ------------------------------------------------------------------------- |
-| ERD-Q1 | Should users be able to save custom ERD layouts per workspace?            |
-| ERD-Q2 | Should ERD support filtering by schema, table name, or relationship type? |
-| ERD-Q3 | Should non-technical users get simplified table descriptions in ERD?      |
-| ERD-Q4 | Should ERD export to image/PDF be part of the product scope?              |
+| ID     | Question                                            |
+| ------ | --------------------------------------------------- |
+| ERD-Q1 | Should users save custom ERD layouts per workspace? |
+| ERD-Q2 | Should ERD export to image or PDF?                  |
