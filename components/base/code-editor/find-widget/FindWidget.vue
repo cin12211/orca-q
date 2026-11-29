@@ -227,7 +227,7 @@ const onResizeReset = () => {
     <div v-else class="w-2 shrink-0" />
 
     <div class="flex min-w-0 flex-1 flex-col gap-1">
-      <div class="flex items-center gap-1">
+      <div class="flex items-center">
         <div
           :class="
             cn(
@@ -340,7 +340,7 @@ const onResizeReset = () => {
         </button>
       </div>
 
-      <div v-if="showReplace" class="flex items-center gap-1">
+      <div v-if="showReplace" class="flex items-center">
         <div class="find-widget-field">
           <input
             ref="replaceInputRef"

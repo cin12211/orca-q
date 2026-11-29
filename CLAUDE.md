@@ -80,6 +80,11 @@ Use `storeToRefs()` for reactive store state: `const { workspaceId } = storeToRe
   name, verify it exists in `node_modules/@iconify-json/hugeicons/icons.json`.
   Use another collection (e.g. `lucide:chart-pie`) only when no verified
   Hugeicons equivalent exists, with its prefix written explicitly.
+- For shadcn-vue work (`components/ui`), use the `shadcn-vue` skill and the
+  `shadcnVue` MCP server (in `.mcp.json`) to search, read docs and add
+  components (`bunx --bun shadcn-vue@latest ...`). Where the skill disagrees
+  with this file, this file wins: Hugeicons over its lucide default, and the
+  existing patterns in `components/ui` and the settings panels.
 
 ## Business Rules
 
