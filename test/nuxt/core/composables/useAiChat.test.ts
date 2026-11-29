@@ -1,8 +1,13 @@
 import { nextTick, ref } from 'vue';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { AIProvider } from '~/components/modules/settings/types';
 import { useAiChat } from '~/core/composables/useAiChat';
-import { AI_PROVIDERS } from '~/core/constants/agent';
+import { createProviderFromTemplate } from '~/core/helpers/ai-provider';
+import {
+  AiAgentKind,
+  AiProviderTemplateId,
+  type AiProviderConfig,
+  type AiSelection,
+} from '~/core/types/ai.types';
 
 const {
   sendMessageMock,
@@ -24,16 +29,26 @@ const {
     messages: [] as Array<{ text: string }>,
   },
   storeSeed: {
-    agentSelectedProvider: AIProvider.Google,
-    agentSelectedModel: 'gemini-2.5-flash',
-    agentApiKeyConfigs: {
-      openai: '',
-      google: 'google-key',
-      anthropic: '',
-      xai: '',
-    },
+    aiProviders: [] as AiProviderConfig[],
+    aiSelection: null as AiSelection | null,
   },
 }));
+
+const seedProviders = () => {
+  const claude = createProviderFromTemplate(AiProviderTemplateId.Anthropic, {
+    id: 'claude',
+    apiKey: 'claude-key',
+  });
+  const openai = createProviderFromTemplate(AiProviderTemplateId.OpenAI, {
+    id: 'openai',
+  });
+  storeSeed.aiProviders = [claude, openai];
+  storeSeed.aiSelection = {
+    kind: AiAgentKind.Api,
+    providerId: 'claude',
+    modelId: claude.models[0].id,
+  };
+};
 
 vi.mock('ai', () => ({
   DefaultChatTransport: vi.fn().mockImplementation(function (
@@ -88,30 +103,23 @@ describe('useAiChat', () => {
     chatSeed.error = null;
     chatSeed.messages = [];
 
-    storeSeed.agentSelectedProvider = AIProvider.Google;
-    storeSeed.agentSelectedModel = 'gemini-2.5-flash';
-    storeSeed.agentApiKeyConfigs = {
-      openai: '',
-      google: 'google-key',
-      anthropic: '',
-      xai: '',
-    };
+    seedProviders();
   });
 
   it('initializes selected provider from store', () => {
     const { selectedProvider } = useAiChat();
-    expect(selectedProvider.value).toBe(AIProvider.Google);
+    expect(selectedProvider.value).toBe('claude');
   });
 
   it('initializes selected model from store', () => {
     const { selectedModel } = useAiChat();
-    expect(selectedModel.value).toBe('gemini-2.5-flash');
+    expect(selectedModel.value).toBe(storeSeed.aiSelection?.modelId);
   });
 
   it('derives current provider config from selected provider', () => {
     const { currentProvider } = useAiChat();
-    expect(currentProvider.value.id).toBe(AIProvider.Google);
-    expect(currentProvider.value.name).toBe('Google Gemini');
+    expect(currentProvider.value?.id).toBe('claude');
+    expect(currentProvider.value?.label).toBe('Claude');
   });
 
   it('exposes models for selected provider', () => {
@@ -128,7 +136,7 @@ describe('useAiChat', () => {
   it('reports hasApiKey false when switching to provider without key', async () => {
     const { selectedProvider, hasApiKey } = useAiChat();
 
-    selectedProvider.value = AIProvider.OpenAI;
+    selectedProvider.value = 'openai';
     await nextTick();
 
     expect(hasApiKey.value).toBe(false);
@@ -154,7 +162,7 @@ describe('useAiChat', () => {
 
   it('sendMessage ignores when api key is missing', async () => {
     const { selectedProvider, sendMessage } = useAiChat();
-    selectedProvider.value = AIProvider.OpenAI;
+    selectedProvider.value = 'openai';
     await nextTick();
 
     sendMessage('Run query');
@@ -175,12 +183,10 @@ describe('useAiChat', () => {
     const { selectedProvider, selectedModel } = useAiChat();
 
     selectedModel.value = 'non-existing-model';
-    selectedProvider.value = AIProvider.OpenAI;
+    selectedProvider.value = 'openai';
     await nextTick();
 
-    const firstOpenAiModel = AI_PROVIDERS.find(p => p.id === AIProvider.OpenAI)
-      ?.models[0]?.id;
-    expect(selectedModel.value).toBe(firstOpenAiModel);
+    expect(selectedModel.value).toBe(storeSeed.aiProviders[1].models[0].id);
   });
 
   it('clears chat messages', () => {
@@ -195,7 +201,7 @@ describe('useAiChat', () => {
     expect(latestChat.instance.messages.length).toBe(0);
   });
 
-  it('supports custom api routes and request body', () => {
+  it('supports custom api routes and request body', async () => {
     const body = vi.fn(() => ({
       dbConnectionString: 'postgres://localhost/db',
     }));
@@ -206,11 +212,16 @@ describe('useAiChat', () => {
     });
 
     expect(latestChat.instance.transport.api).toBe('/api/ai/agent');
-    expect(latestChat.instance.transport.body()).toEqual({
+    expect(await latestChat.instance.transport.body()).toEqual({
       dbConnectionString: 'postgres://localhost/db',
-      provider: AIProvider.Google,
-      model: 'gemini-2.5-flash',
-      apiKey: 'google-key',
+      selection: storeSeed.aiSelection,
+      provider: {
+        apiType: storeSeed.aiProviders[0].apiType,
+        baseUrl: storeSeed.aiProviders[0].baseUrl,
+        headers: {},
+        apiKey: 'claude-key',
+        templateId: AiProviderTemplateId.Anthropic,
+      },
     });
     expect(body).toHaveBeenCalledTimes(1);
   });

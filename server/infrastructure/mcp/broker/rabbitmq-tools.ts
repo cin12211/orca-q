@@ -1,7 +1,6 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { DatabaseClientType } from '~/core/constants/database-client-type';
-import type { McpSession } from '~/core/persist/normalize';
 import { listRabbitPolicies } from '~/server/infrastructure/nosql/rabbitmq/rabbitmq-admin.service';
 import {
   getRabbitQueueDetail,
@@ -17,6 +16,7 @@ import {
   getRabbitUserDetail,
   listRabbitUsers,
 } from '~/server/infrastructure/nosql/rabbitmq/rabbitmq-users.service';
+import type { McpConnectionSource } from '../mcp-server';
 import { jsonResult, withToolErrors } from '../mcp-tool-result';
 import {
   brokerConnectionIdSchema,
@@ -33,10 +33,13 @@ const vhostSchema = z
   .describe('Virtual host name, e.g. "/". From rabbitmq_overview.vhosts.');
 const readOnly = { readOnlyHint: true } as const;
 
-export function registerRabbitTools(server: McpServer, session: McpSession) {
+export function registerRabbitTools(
+  server: McpServer,
+  source: McpConnectionSource
+) {
   const connect = (connectionId: string) =>
     getBrokerConnection(
-      session.id,
+      source,
       connectionId,
       DatabaseClientType.RABBITMQ,
       'RabbitMQ'

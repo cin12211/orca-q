@@ -23,7 +23,7 @@ const getSeverityVariant = (severity: AgentAnomalyIssue['severity']) =>
 </script>
 
 <template>
-  <div class="space-y-4 rounded-xl border border-border/70 bg-muted/20 p-4">
+  <div class="space-y-4 rounded-md border border-border/70 bg-muted/20 p-4">
     <div class="flex flex-wrap items-center gap-2">
       <Badge variant="secondary" class="text-xxs tracking-[0.16em]">
         Clean Score {{ data.cleanScore }}/100
@@ -35,7 +35,7 @@ const getSeverityVariant = (severity: AgentAnomalyIssue['severity']) =>
 
     <div
       v-if="data.issues.length === 0"
-      class="rounded-2xl border bg-background/80 px-3 py-3 text-sm"
+      class="rounded-md border bg-background/80 px-3 py-3 text-sm"
     >
       No anomalies were detected in the requested checks.
     </div>
@@ -44,7 +44,7 @@ const getSeverityVariant = (severity: AgentAnomalyIssue['severity']) =>
       <div
         v-for="(issue, index) in data.issues"
         :key="`${issue.type}-${issue.column || index}`"
-        class="rounded-2xl border bg-background/90 p-3"
+        class="rounded-md border bg-background/90 p-3"
       >
         <div class="flex flex-wrap items-center gap-2">
           <Badge
@@ -65,7 +65,7 @@ const getSeverityVariant = (severity: AgentAnomalyIssue['severity']) =>
           {{ issue.description }}
         </p>
 
-        <details v-if="issue.fixSql" class="mt-3 rounded-xl border bg-muted/30">
+        <details v-if="issue.fixSql" class="mt-3 rounded-md border bg-muted/30">
           <summary
             class="cursor-pointer px-3 py-2 text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground"
           >

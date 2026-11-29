@@ -8,8 +8,14 @@ import type {
   UITool,
   UserModelMessage,
 } from 'ai';
-import type { Schema, DatabaseMetadataRequestParams } from '~/core/types';
 import { DatabaseClientType } from '~/core/constants/database-client-type';
+import type { Schema, DatabaseMetadataRequestParams } from '~/core/types';
+import type {
+  AiProviderRequestConfig,
+  AiReasoningEffort,
+  AiSelection,
+} from '~/core/types/ai.types';
+import type { Connection } from '~/core/types/entities/connection.entity';
 
 // ─── Shared tool name enum (FE + BE) ─────────────────────────────────────────
 export const AgentToolName = {
@@ -49,7 +55,13 @@ export const DB_AGENT_TOOL_NAMES = [
 ] as const;
 
 export type DbAgentToolName = (typeof DB_AGENT_TOOL_NAMES)[number];
-export type DbAgentDialect = 'postgresql' | 'mysql' | 'sqlite' | 'oracle';
+export type DbAgentDialect =
+  | 'postgresql'
+  | 'mysql'
+  | 'sqlite'
+  | 'oracle'
+  | 'mssql'
+  | 'duckdb';
 export type AgentChartType = 'bar' | 'line' | 'pie' | 'scatter';
 
 export interface AgentGenerateQueryInput {
@@ -307,9 +319,20 @@ export interface AgentToolResultMap {
 export type DbAgentSchemaSnapshot = Schema;
 
 export interface DbAgentRequestBody extends DatabaseMetadataRequestParams {
-  provider: string;
-  model: string;
-  apiKey: string;
+  selection: AiSelection;
+  /** Null for CLI agents, which carry their own credentials. */
+  provider: AiProviderRequestConfig | null;
+  /** Mastra memory thread; the server loads earlier messages from it. */
+  threadId: string;
+  /** Thinking level picked in the chat; `auto` keeps the model default. */
+  reasoningEffort?: AiReasoningEffort;
+  /** Memory resource: the workspace id. */
+  resourceId: string;
+  /** Connection the thread is about, kept in thread metadata. */
+  connectionId?: string;
+  connectionName?: string;
+  /** Full connection, needed only by local CLI agents (MCP grant). */
+  connection?: Connection;
   messages: DbAgentMessage[];
   systemPrompt?: string;
   dbType?: DatabaseClientType;
@@ -457,3 +480,4 @@ export interface AgentHistorySession {
   messages: DbAgentMessage[];
   workspaceId?: string;
 }
+export * from './model-picker.types';

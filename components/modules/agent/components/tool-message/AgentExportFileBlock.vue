@@ -66,7 +66,7 @@ const handleDownload = async () => {
 <template>
   <button
     type="button"
-    class="flex w-full items-center gap-2 rounded-xl border border-border/70 bg-muted/20 p-4 text-left transition-colors hover:bg-muted/35"
+    class="flex w-full items-center gap-2 rounded-md border border-border/70 bg-muted/20 p-4 text-left transition-colors hover:bg-muted/35"
     :class="
       props.data.error ? 'cursor-not-allowed opacity-80' : 'cursor-pointer'
     "

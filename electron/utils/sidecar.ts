@@ -70,6 +70,8 @@ export async function spawnSidecar(): Promise<string> {
       // saved connections and sessions.
       ORCAQ_DESKTOP_RUNTIME: '1',
       ORCAQ_PERSIST_DB_PATH: getPersistDbPath(),
+      // Enables AI features (local memory, local AI tools, agent CLIs).
+      ORCAQ_LOCAL_RUNTIME: '1',
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });

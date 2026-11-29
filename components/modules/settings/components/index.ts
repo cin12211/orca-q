@@ -1,4 +1,6 @@
 export { default as AgentConfig } from './AgentConfig.vue';
+export { default as AiConfig } from './AiConfig.vue';
+export * from './ai';
 export { default as AppearanceConfig } from './AppearanceConfig.vue';
 export { default as BackupRestoreConfig } from './BackupRestoreConfig.vue';
 export { default as DesktopConfig } from './DesktopConfig.vue';
