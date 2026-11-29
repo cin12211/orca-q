@@ -110,7 +110,12 @@ const handleNavClick = async ({
                       ]"
                     >
                       <a>
-                        <Icon :name="item.icon" class="size-4!" />
+                        <!-- svg mode + stroke-current: hugeicons:mcp-server has no stroke of its own -->
+                        <Icon
+                          :name="item.icon"
+                          mode="svg"
+                          class="size-4! stroke-current"
+                        />
                         <span>{{ item.name }}</span>
                       </a>
                     </SidebarMenuButton>
