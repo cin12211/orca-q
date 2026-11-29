@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { reactiveOmit } from '@vueuse/core';
 import type { HTMLAttributes } from 'vue';
-import { cn } from 'cn';
 import type { HoverCardContentProps } from 'reka-ui';
 import { HoverCardContent, HoverCardPortal, useForwardProps } from 'reka-ui';
+import { cn } from '@/lib/utils';
 
 defineOptions({
   inheritAttrs: false,

@@ -1,4 +1,10 @@
-import { generateText, tool, Output, type LanguageModel } from 'ai';
+import {
+  generateText,
+  NoObjectGeneratedError,
+  Output,
+  tool,
+  type LanguageModel,
+} from 'ai';
 import { z } from 'zod/v4';
 import type {
   AgentDescribeTableResult,
@@ -64,6 +70,61 @@ function findSnapshotForTable(
     ) || schemaSnapshots[0];
 
   return snapshot;
+}
+
+// ─── Structured SQL generation with a plain-text fallback ────────────────────
+
+type GenerateTextArgs = Parameters<typeof generateText>[0];
+
+export interface GeneratedSql {
+  sql: string;
+  isMutation: boolean;
+  explanation: string;
+}
+
+/** Strips ``` fences a model may wrap plain SQL in. */
+export function extractSqlFromText(text: string): string {
+  const fenced = text.match(/```(?:sql)?\s*([\s\S]*?)```/i);
+  return (fenced ? fenced[1] : text).trim();
+}
+
+/**
+ * Asks for `{ sql, isMutation, explanation }`. Many OpenAI-compatible servers
+ * ignore JSON-schema output and answer with bare SQL; that text is used as the
+ * SQL instead of failing the tool.
+ */
+export async function generateSqlObject(
+  args: Omit<GenerateTextArgs, 'output'> & { output: unknown },
+  generate: typeof generateText = generateText
+): Promise<GeneratedSql> {
+  try {
+    const result = await generate(args as GenerateTextArgs);
+    return result.output as GeneratedSql;
+  } catch (error) {
+    const text = (error as { text?: unknown }).text;
+    if (
+      NoObjectGeneratedError.isInstance(error) &&
+      typeof text === 'string' &&
+      text.trim()
+    ) {
+      const sql = extractSqlFromText(text);
+      return { sql, isMutation: isMutationSql(sql), explanation: '' };
+    }
+    throw error;
+  }
+}
+
+/** AI SDK v6 passes `{ output }`; Mastra may pass the output itself. */
+function toolOutputOf(options: unknown): unknown {
+  if (
+    options &&
+    typeof options === 'object' &&
+    'output' in options &&
+    'toolCallId' in options
+  ) {
+    return (options as { output: unknown }).output;
+  }
+  return options;
 }
 
 // ─── Model-facing summaries of large outputs ─────────────────────────────────
@@ -172,11 +233,12 @@ export function createDbAgentTools({
         // schema override per-call nếu agent muốn pass schema cụ thể
         schema: z.string().optional(),
         dialect: z
-          .enum(['postgresql', 'mysql', 'sqlite', 'oracle'])
-          .default('postgresql'),
+          .enum(['postgresql', 'mysql', 'sqlite', 'oracle', 'mssql', 'duckdb'])
+          .optional()
+          .describe('Leave empty to use the connected database dialect.'),
       }),
       execute: async input => {
-        const result = await generateText({
+        const result = await generateSqlObject({
           model,
           system: [
             `You convert user requests into ${input.dialect || dialect || 'postgresql'} SQL.`,
@@ -208,7 +270,7 @@ export function createDbAgentTools({
           }),
         });
 
-        const parsed = result.output;
+        const parsed = result;
         const sql = normalizeSql(parsed.sql);
         const isMutation = parsed.isMutation || isMutationSql(sql);
 
@@ -234,9 +296,9 @@ export function createDbAgentTools({
         return renderTableResult(adapter, input.sql, input.limit);
       },
       // The UI renders every row; the model only needs a sample to reason on.
-      toModelOutput: ({ output }) => ({
+      toModelOutput: options => ({
         type: 'json',
-        value: summarizeTableOutput(output),
+        value: summarizeTableOutput(toolOutputOf(options)),
       }),
     }),
 
@@ -302,9 +364,9 @@ export function createDbAgentTools({
           format: input.format,
         });
       },
-      toModelOutput: ({ output }) => ({
+      toModelOutput: options => ({
         type: 'json',
-        value: summarizeExportOutput(output),
+        value: summarizeExportOutput(toolOutputOf(options)),
       }),
     }),
 
@@ -344,9 +406,9 @@ export function createDbAgentTools({
           format: input.format,
         });
       },
-      toModelOutput: ({ output }) => ({
+      toModelOutput: options => ({
         type: 'json',
-        value: summarizeExportOutput(output),
+        value: summarizeExportOutput(toolOutputOf(options)),
       }),
     }),
 

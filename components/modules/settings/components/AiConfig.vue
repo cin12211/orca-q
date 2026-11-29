@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { useAgentStore } from '~/core/stores/agentStore';
+import { useAppConfigStore } from '~/core/stores/appConfigStore';
 import { useAiLocalTools } from '../hooks/useAiLocalTools';
 import AgentConfig from './AgentConfig.vue';
 import { AiLocalToolsPanel, AiProvidersPanel } from './ai';
 
 const agentStore = useAgentStore();
+const appConfigStore = useAppConfigStore();
 const { scan, enabledTools, isScanning, scanError, runScan, setToolEnabled } =
   useAiLocalTools();
 
@@ -12,6 +14,18 @@ const tab = ref<'providers' | 'local' | 'chat'>('providers');
 
 onMounted(() => {
   if (!agentStore.runtime.value) void agentStore.loadRuntime();
+});
+
+// The user already agreed to scanning: refresh the list when the tab opens
+// instead of asking them to scan again after every restart.
+watch(tab, next => {
+  if (
+    next === 'local' &&
+    !scan.value &&
+    appConfigStore.aiLocalTools.scanConsent
+  ) {
+    void runScan();
+  }
 });
 </script>
 

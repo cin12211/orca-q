@@ -323,7 +323,10 @@ const statusDot = (model: AiModelConfig) =>
         No models yet. Fetch them from the provider or add an id.
       </p>
 
-      <div class="flex max-h-80 flex-col overflow-y-auto rounded-md border">
+      <div
+        v-if="filteredModels.length"
+        class="flex max-h-80 flex-col overflow-y-auto rounded-md border"
+      >
         <div
           v-for="model in filteredModels"
           :key="model.id"

@@ -4,11 +4,13 @@ import {
   ConversationContent,
   ConversationScrollButton,
 } from '@/components/ai-elements/conversation';
+import { resolveConnectionFamily } from '~/core/constants/connection-capabilities';
 import { useSettingsModal } from '~/core/contexts/useSettingsModal';
 import { useAgentStore } from '~/core/stores/agentStore';
 import { useAppConfigStore } from '~/core/stores/appConfigStore';
 import { useManagementConnectionStore } from '~/core/stores/managementConnectionStore';
 import { AiAgentKind } from '~/core/types/ai.types';
+import { EConnectionFamily } from '~/core/types/entities/connection.entity';
 import {
   AgentEmptyState,
   AgentMessageView,
@@ -70,6 +72,17 @@ const isBusy = computed(
 const connectionName = computed(
   () => connectionStore.selectedConnection?.name ?? ''
 );
+
+const suggestions = computed(() => {
+  const connection = connectionStore.selectedConnection;
+  const family = connection
+    ? resolveConnectionFamily(connection)
+    : EConnectionFamily.SQL;
+  const list =
+    AGENT_PROMPT_SUGGESTIONS[family] ??
+    AGENT_PROMPT_SUGGESTIONS[EConnectionFamily.SQL];
+  return props.compact ? list.slice(0, 2) : list;
+});
 
 const visibleError = computed(
   () => threadError.value ?? cliApprovalError.value ?? error.value
@@ -141,11 +154,7 @@ onMounted(() => {
           v-if="emptyState"
           :kind="emptyState"
           :connection-name="connectionName"
-          :suggestions="
-            props.compact
-              ? AGENT_PROMPT_SUGGESTIONS.slice(0, 2)
-              : AGENT_PROMPT_SUGGESTIONS
-          "
+          :suggestions="suggestions"
           @scan="openAiSettings"
           @add-provider="openAiSettings"
           @suggest="onSubmit"

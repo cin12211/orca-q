@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { reactiveOmit } from '@vueuse/core';
 import type { HTMLAttributes } from 'vue';
-import { cn } from 'cn';
 import type { SeparatorProps } from 'reka-ui';
 import { Separator } from '@/components/ui/separator';
+import { cn } from '@/lib/utils';
 
 const props = withDefaults(
   defineProps<SeparatorProps & { class?: HTMLAttributes['class'] }>(),

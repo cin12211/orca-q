@@ -90,7 +90,7 @@ export const useAppConfigStore = defineStore('app-config-store', () => {
   };
 
   /** What the right panel shows: row preview or the AI chat. */
-  const secondarySidebarView = ref<'preview' | 'agent'>('preview');
+  const secondarySidebarView = ref<'preview' | 'agent'>('agent');
 
   const openAgentPanel = () => {
     secondarySidebarView.value = 'agent';

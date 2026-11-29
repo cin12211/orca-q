@@ -76,7 +76,7 @@ describe('useAiProviderSettings', () => {
       'gpt-6.2-sol',
     ]);
     expect(settings.fetchMessage.value[provider.id]).toContain(
-      '2 models found'
+      '2 models found and added'
     );
   });
 

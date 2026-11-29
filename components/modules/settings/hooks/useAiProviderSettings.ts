@@ -103,7 +103,10 @@ export function useAiProviderSettings() {
       updateProvider(providerId, { models });
       fetchMessage.value = {
         ...fetchMessage.value,
-        [providerId]: `${result.models.length} models found, ${models.length - before} new (new ones start turned off).`,
+        [providerId]:
+          before === 0
+            ? `${result.models.length} models found and added.`
+            : `${result.models.length} models found, ${models.length - before} new (new ones start turned off).`,
       };
     } catch (error) {
       fetchMessage.value = {

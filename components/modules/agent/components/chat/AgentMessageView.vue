@@ -36,7 +36,11 @@ const emit = defineEmits<{
 
 type AnyPart = Record<string, any>;
 
-const parts = computed(() => (props.message.parts ?? []) as AnyPart[]);
+// The AI SDK updates part objects in place (not reactive): shallow copies give
+// child components new props on every message update.
+const parts = computed(() =>
+  ((props.message.parts ?? []) as AnyPart[]).map(part => ({ ...part }))
+);
 
 const sources = computed(() =>
   parts.value.filter(part => part.type === 'source-url')

@@ -21,6 +21,7 @@ import {
   createRunContext,
   getMastra,
   requiresDbToolApproval,
+  stripUnsupportedChunkFields,
   resolveRequestFamily,
   resolveSqlClientType,
   resolveSqlDialect,
@@ -154,12 +155,13 @@ export default defineEventHandler(async event => {
     });
 
     const close = closeTools;
+    const compatible = stream.pipeThrough(stripUnsupportedChunkFields());
     return createUIMessageStreamResponse({
       stream: close
-        ? stream.pipeThrough(
+        ? compatible.pipeThrough(
             new TransformStream({ flush: () => close().catch(() => {}) })
           )
-        : stream,
+        : compatible,
     });
   } catch (error: unknown) {
     await closeTools?.().catch(() => {});

@@ -18,3 +18,4 @@ export {
   resolveSqlClientType,
   resolveSqlDialect,
 } from './agent-request';
+export { stripUnsupportedChunkFields } from './stream-compat';

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Suggestion, Suggestions } from '@/components/ai-elements/suggestion';
+import { Suggestion } from '@/components/ai-elements/suggestion';
 
 export type AgentEmptyStateKind =
   | 'loading'
@@ -76,14 +76,18 @@ const emit = defineEmits<{
           Queries that change data always ask before they run.
         </p>
       </div>
-      <Suggestions v-if="suggestions?.length" class="max-w-full justify-center">
+      <div
+        v-if="suggestions?.length"
+        class="flex max-w-xl flex-wrap justify-center gap-2"
+      >
         <Suggestion
           v-for="item in suggestions"
           :key="item"
           :suggestion="item"
+          class="h-auto max-w-full whitespace-normal py-1.5 text-left text-xs"
           @click="emit('suggest', item)"
         />
-      </Suggestions>
+      </div>
     </template>
   </div>
 </template>

@@ -81,7 +81,7 @@ const hasDbOutput = computed(
   />
 
   <div v-else-if="!isClarification" class="flex flex-col gap-2">
-    <Tool :default-open="part.state !== 'output-available' || !hasDbOutput">
+    <Tool :default-open="part.state === 'output-error'">
       <ToolHeader
         v-if="part.type === 'dynamic-tool'"
         type="dynamic-tool"

@@ -91,10 +91,12 @@ export function useAgentChat() {
     { immediate: true }
   );
 
-  // A finished turn may have created the thread or a title: refresh the list.
+  // A finished turn may have created the thread; its generated title lands a
+  // moment later, so refresh again shortly after.
   watch(chat.status, (next, previous) => {
     if (next === 'ready' && previous !== 'ready') {
       void agentStore.refreshThreads();
+      setTimeout(() => void agentStore.refreshThreads(), 4000);
     }
   });
 
