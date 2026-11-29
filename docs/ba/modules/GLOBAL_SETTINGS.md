@@ -26,16 +26,16 @@ Settings are global user preferences, not per workspace.
 
 Source: `components/modules/settings/constants/settings.constants.ts`.
 
-| Area             | Contents                                                                                                                                                     | Runtime      |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------ |
-| Appearance       | Theme (Light, Dark, System), space display (Compact, Default, Spacious), table appearance with live preview                                                  | All          |
-| Editor           | Code editor theme, font size, minimap, indentation guides                                                                                                    | All          |
-| Quick Query      | Safe Mode switch, null sort order (Unset, Nulls First, Nulls Last)                                                                                           | All          |
-| Agent            | Chat font size, code font size, thinking animation (Shimmer, Scramble), default model, API keys for OpenAI, Google Gemini, Anthropic Claude, xAI, OpenRouter | All          |
-| Desktop          | Background update checks, auto-download updates, update status and restart, data folders (native data path, web storage path, app log file)                  | Desktop only |
-| MCP Server       | Turn the built-in MCP server on, manage sessions (see [MCP Server](./MCP_SERVER.md))                                                                         | Desktop only |
-| Environment Tags | Create, edit and delete tags (see [Environment Tags](./ENV_TAGS.md))                                                                                         | All          |
-| Backup & Restore | Create backup, restore from backup, reset all data                                                                                                           | All          |
+| Area             | Contents                                                                                                                                                         | Runtime      |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| Appearance       | Theme (Light, Dark, System), space display (Compact, Default, Spacious), table appearance with live preview                                                      | All          |
+| Editor           | Code editor theme, font size, minimap, indentation guides                                                                                                        | All          |
+| Quick Query      | Safe Mode switch, null sort order (Unset, Nulls First, Nulls Last)                                                                                               | All          |
+| Agent            | Chat font size, code font size, thinking animation (Shimmer, Scramble), default model, API keys for OpenAI, Google Gemini, Anthropic Claude, xAI, OpenRouter     | All          |
+| Desktop          | Confirm before quit, background update checks, auto-download updates, update status and restart, data folders (native data path, web storage path, app log file) | Desktop only |
+| MCP Server       | Turn the built-in MCP server on, manage sessions (see [MCP Server](./MCP_SERVER.md))                                                                             | Desktop only |
+| Environment Tags | Create, edit and delete tags (see [Environment Tags](./ENV_TAGS.md))                                                                                             | All          |
+| Backup & Restore | Create backup, restore from backup, reset all data                                                                                                               | All          |
 
 ## 3. Table Appearance
 

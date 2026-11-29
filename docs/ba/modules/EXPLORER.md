@@ -32,7 +32,7 @@ While naming, a new item stays in place and moves to its sorted position after c
 
 ## 3. Persistence
 
-Files (content, variables, cursor position) are stored with the workspace and deleted when the workspace is deleted. The SQL button (`⌘Q`) and "+" → New SQL file also create files (see [Tab Container](./TAB_CONTAINER.md)).
+Files (content, variables, cursor position) are stored with the workspace and deleted when the workspace is deleted. The SQL button (`⌘N` / `Ctrl+N`) and "+" → New SQL file also create files (see [Tab Container](./TAB_CONTAINER.md)).
 
 ## 4. Business Rules
 

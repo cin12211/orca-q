@@ -59,7 +59,7 @@ Which tab types a connection may open comes from its family profile (`connection
 | Entry point                  | Behavior                                                                                           |
 | ---------------------------- | -------------------------------------------------------------------------------------------------- |
 | Sidebar / schema tree        | Opens the object's tab, or selects it if already open                                              |
-| SQL button (`⌘Q`)            | Opens a starter SQL tab (families with query files: SQL, Redis)                                    |
+| SQL button (`⌘N` / `Ctrl+N`) | Opens a starter SQL tab (families with query files: SQL, Redis)                                    |
 | "+" menu → New SQL file      | Creates a new SQL file and opens it                                                                |
 | "+" menu → Schema browser    | Opens the Command Palette to find a table, view or function                                        |
 | "+" menu → Instance insights | Opens Instance Insights for the connection                                                         |

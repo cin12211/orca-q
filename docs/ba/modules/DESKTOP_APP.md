@@ -38,7 +38,13 @@
 
 Settings → Desktop: background update checks, auto-download updates, update status, download progress, **Restart to apply**, last checked time. Data folders: native data path, web storage path, app log file.
 
-## 5. GitHub Star Prompt
+## 5. Confirm Before Quit
+
+- `⌘Q` / `Ctrl+Q` (File > Exit on Windows/Linux) asks "Are you sure you want to quit?" with "Do not ask me again".
+- Only the keyboard shortcut asks; menu Quit, Dock > Quit, closing the window, installing an update and OS shutdown quit straight away.
+- Setting **Settings → Desktop → confirm before quit** (`confirmBeforeQuit`, on by default); ticking "Do not ask me again" turns it off.
+
+## 6. GitHub Star Prompt
 
 Source: `components/modules/github-star/`.
 
@@ -46,10 +52,11 @@ Source: `components/modules/github-star/`.
 - **Later**: asks again after the app version changes.
 - **No thanks** or starring: never asks again.
 
-## 6. Business Rules
+## 7. Business Rules
 
-| ID        | Rule                                                      |
-| --------- | --------------------------------------------------------- |
-| DSK-BR-01 | File databases (SQLite file, DuckDB) need the desktop app |
-| DSK-BR-02 | DuckDB is unavailable on Intel Mac                        |
-| DSK-BR-03 | The star prompt never shows before the 3rd launch         |
+| ID        | Rule                                                              |
+| --------- | ----------------------------------------------------------------- |
+| DSK-BR-01 | File databases (SQLite file, DuckDB) need the desktop app         |
+| DSK-BR-02 | DuckDB is unavailable on Intel Mac                                |
+| DSK-BR-03 | The star prompt never shows before the 3rd launch                 |
+| DSK-BR-04 | Quitting by shortcut asks first unless `confirmBeforeQuit` is off |
