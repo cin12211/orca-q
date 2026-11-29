@@ -41,20 +41,32 @@ const summaryParts = computed(() => {
     <div
       class="flex items-center justify-between gap-2 px-2 h-7 border-b text-xs flex-shrink-0"
     >
-      <span data-testid="raw-query-multi-statement-summary" class="truncate">
-        {{ summaryParts.join(' · ') }}
-      </span>
+      <div class="flex items-center gap-1 min-w-0">
+        <span data-testid="raw-query-multi-statement-summary" class="truncate">
+          {{ summaryParts.join(' · ') }}
+        </span>
+        <Tooltip>
+          <TooltipTrigger as-child>
+            <button
+              type="button"
+              data-testid="raw-query-multi-statement-note"
+              :aria-label="MULTI_STATEMENT_VIEW_ONLY_NOTE"
+              class="flex items-center text-muted-foreground hover:text-foreground cursor-help"
+            >
+              <Icon
+                name="hugeicons:information-circle"
+                class="size-3.5! min-w-3.5"
+              />
+            </button>
+          </TooltipTrigger>
+          <TooltipContent side="bottom" align="start" class="max-w-72">
+            {{ MULTI_STATEMENT_VIEW_ONLY_NOTE }}
+          </TooltipContent>
+        </Tooltip>
+      </div>
       <span class="text-muted-foreground tabular-nums whitespace-nowrap">
         {{ summary.totalQueryTime }}ms
       </span>
-    </div>
-
-    <div
-      data-testid="raw-query-multi-statement-note"
-      class="flex items-center gap-1.5 px-2 py-1 border-b text-xs text-muted-foreground bg-muted/40 flex-shrink-0"
-    >
-      <Icon name="hugeicons:information-circle" class="size-3.5! min-w-3.5" />
-      <span>{{ MULTI_STATEMENT_VIEW_ONLY_NOTE }}</span>
     </div>
 
     <div class="flex-1 min-h-0 overflow-y-auto">
