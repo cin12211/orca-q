@@ -28,7 +28,12 @@ import { DEFAULT_DEBOUNCE_INPUT } from '~/core/constants';
 import { copyToClipboard } from '~/core/helpers/copy-data/operations';
 import { useManagementConnectionStore } from '~/core/stores';
 import type { RabbitUserSummary } from '~/core/types/rabbitmq.types';
-import { ManagementSidebarHeader } from '../shared';
+import {
+  ManagementSidebarHeader,
+  ManagementSortButton,
+  SidebarSortPanel,
+  useSidebarSortOrder,
+} from '../shared';
 
 interface RabbitUserTreeData {
   groupCount?: number;
@@ -46,6 +51,7 @@ const { openUser } = useRabbitTabs();
 const connection = computed(() => connectionStore.selectedConnection);
 const searchQuery = ref('');
 const fileTreeRef = useTemplateRef<typeof FileTree | null>('fileTreeRef');
+const sortOrder = useSidebarSortOrder(SidebarSortPanel.RabbitmqUsers);
 const isTreeCollapsed = ref(false);
 const debouncedSearch = refDebounced(searchQuery, DEFAULT_DEBOUNCE_INPUT);
 
@@ -226,6 +232,7 @@ watch(
       search-placeholder="Filter users..."
     >
       <template #actions>
+        <ManagementSortButton v-model="sortOrder" />
         <Tooltip>
           <TooltipTrigger as-child>
             <span>
@@ -311,6 +318,8 @@ watch(
       >
         <div class="h-full">
           <FileTree
+            :sort-order="sortOrder"
+            keep-root-order
             ref="fileTreeRef"
             :init-expanded-ids="ALL_FOLDER_IDS"
             :initial-data="treeData as unknown as Record<string, FileNode>"

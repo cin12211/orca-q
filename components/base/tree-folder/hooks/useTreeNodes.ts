@@ -1,5 +1,9 @@
 import { ref, computed, shallowRef, watch, onMounted, type Ref } from 'vue';
-import { type FileNode, type TreePersistenceExtension } from '../types';
+import {
+  type FileNode,
+  type TreePersistenceExtension,
+  type TreeSortOrder,
+} from '../types';
 
 interface UseTreeNodesProps {
   initExpandedIds?: string[];
@@ -8,11 +12,37 @@ interface UseTreeNodesProps {
   persistenceExtension?: TreePersistenceExtension;
   searchQuery: string;
   autoExpandOnSearch: boolean;
+  sortOrder?: TreeSortOrder;
+  keepRootOrder?: boolean;
 }
 
 type ExpandedPersistenceStrategy = {
   load: () => string[] | null;
   save: (expandedNodeIds: string[]) => void;
+};
+
+/** Folders first, then names compared case-insensitively with natural numbers. */
+export const sortTreeIds = (
+  ids: string[],
+  nodes: Record<string, FileNode>,
+  order: TreeSortOrder | undefined
+): string[] => {
+  if (!order) return ids;
+  const direction = order === 'asc' ? 1 : -1;
+
+  return [...ids].sort((leftId, rightId) => {
+    const left = nodes[leftId];
+    const right = nodes[rightId];
+    if (left.type !== right.type) return left.type === 'folder' ? -1 : 1;
+
+    return (
+      direction *
+      left.name.localeCompare(right.name, undefined, {
+        numeric: true,
+        sensitivity: 'base',
+      })
+    );
+  });
 };
 
 const normalizeExpandedIds = (value: unknown): string[] | null => {
@@ -93,8 +123,12 @@ export function useTreeNodes(props: UseTreeNodesProps) {
   const visibleNodeIds = computed(() => {
     const result: string[] = [];
 
-    const traverse = (ids: string[]) => {
-      for (const id of ids) {
+    const traverse = (ids: string[], isRoot = false) => {
+      const ordered =
+        isRoot && props.keepRootOrder
+          ? ids
+          : sortTreeIds(ids, nodes.value, props.sortOrder);
+      for (const id of ordered) {
         result.push(id);
         const node = nodes.value[id];
         if (
@@ -107,7 +141,7 @@ export function useTreeNodes(props: UseTreeNodesProps) {
       }
     };
 
-    traverse(rootIds.value);
+    traverse(rootIds.value, true);
     return result;
   });
 

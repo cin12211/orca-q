@@ -37,6 +37,7 @@ vi.mock('~/components/modules/redis-workspace/hooks/useRedisWorkspace', () => ({
 
 vi.mock('~/core/persist/storage-adapter', () => ({
   initPlatformStorage: vi.fn().mockResolvedValue(undefined),
+  getPlatformStorage: () => localStorage,
 }));
 
 vi.mock('~/core/persist/migration', () => ({
