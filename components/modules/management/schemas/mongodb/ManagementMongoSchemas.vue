@@ -14,7 +14,12 @@ import { DEFAULT_DEBOUNCE_INPUT } from '~/core/constants';
 import { formatBytes } from '~/core/helpers/bytes-formatter';
 import { useManagementConnectionStore } from '~/core/stores/managementConnectionStore';
 import { TabViewType } from '~/core/types/entities/tab-view.entity';
-import { ManagementSidebarHeader } from '../../shared';
+import {
+  ManagementSidebarHeader,
+  ManagementSortButton,
+  SidebarSortPanel,
+  useSidebarSortOrder,
+} from '../../shared';
 import {
   CreateCollectionDialog,
   DeleteCollectionDialog,
@@ -34,6 +39,7 @@ const searchInput = shallowRef('');
 const debouncedSearch = refDebounced(searchInput, DEFAULT_DEBOUNCE_INPUT);
 
 const fileTreeRef = useTemplateRef<typeof FileTree | null>('fileTreeRef');
+const sortOrder = useSidebarSortOrder(SidebarSortPanel.MongoSchemas);
 
 const {
   fileTreeData,
@@ -270,6 +276,7 @@ const contextMenuItems = computed<ContextMenuItem[]>(() => {
       search-placeholder="Search databases or collections"
     >
       <template #actions>
+        <ManagementSortButton v-model="sortOrder" />
         <Tooltip>
           <TooltipTrigger as-child>
             <Button size="iconSm" variant="ghost" @click="onToggleCollapse">
@@ -314,6 +321,7 @@ const contextMenuItems = computed<ContextMenuItem[]>(() => {
     >
       <div class="h-full min-h-0 flex-1 overflow-hidden">
         <FileTree
+          :sort-order="sortOrder"
           ref="fileTreeRef"
           :init-expanded-ids="[defaultFolderOpenId]"
           :initial-data="fileTreeData as unknown as Record<string, FileNode>"

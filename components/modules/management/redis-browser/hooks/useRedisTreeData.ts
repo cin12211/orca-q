@@ -119,25 +119,6 @@ function getKeyDisplayName(key: string) {
   return segments[segments.length - 1] || key;
 }
 
-function sortChildren(
-  nodes: Record<string, FileNode<RedisTreeNodeData>>,
-  children: string[]
-) {
-  return [...children].sort((leftId, rightId) => {
-    const left = nodes[leftId];
-    const right = nodes[rightId];
-
-    if (left.type !== right.type) {
-      return left.type === 'folder' ? -1 : 1;
-    }
-
-    return left.name.localeCompare(right.name, undefined, {
-      numeric: true,
-      sensitivity: 'base',
-    });
-  });
-}
-
 export function useRedisTreeData(
   keys: Ref<RedisKeyListItem[]>,
   searchQuery: Ref<string>
@@ -281,10 +262,6 @@ export function useRedisTreeData(
             memoryUsage: stats.memoryUsage,
           };
         }
-      }
-
-      if (node.children?.length) {
-        node.children = sortChildren(nodes, node.children);
       }
     });
 

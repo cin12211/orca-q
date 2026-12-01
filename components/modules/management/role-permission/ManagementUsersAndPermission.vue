@@ -10,7 +10,12 @@ import type {
   ObjectGrant,
   PrivilegeType,
 } from '~/core/types';
-import { ManagementSidebarHeader } from '../shared';
+import {
+  ManagementSidebarHeader,
+  ManagementSortButton,
+  SidebarSortPanel,
+  useSidebarSortOrder,
+} from '../shared';
 import CreateUserModal from './components/CreateUserModal.vue';
 import UserRolesTree from './components/UserRolesTree.vue';
 import {
@@ -138,6 +143,7 @@ const onRefreshRoles = async () => {
   isRefreshing.value = false;
 };
 
+const sortOrder = useSidebarSortOrder(SidebarSortPanel.UsersRoles);
 const userRolesTreeRef = useTemplateRef<typeof UserRolesTree | null>(
   'userRolesTreeRef'
 );
@@ -236,6 +242,7 @@ const onDeleteUser = async (role: DatabaseRole) => {
       search-placeholder="Search users/roles..."
     >
       <template #actions>
+        <ManagementSortButton v-model="sortOrder" />
         <Tooltip>
           <TooltipTrigger as-child>
             <span>
@@ -305,6 +312,7 @@ const onDeleteUser = async (role: DatabaseRole) => {
           :roles="filteredRoles"
           :loading="isLoadingRoles"
           :search-query="debouncedSearch"
+          :sort-order="sortOrder"
           :onCreateUser="onOpenCreateModal"
           :canCreateUser="canCreateUser"
           :createUserDisabledReason="createUserDisabledReason"
