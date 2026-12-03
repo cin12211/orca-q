@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, getCurrentInstance, onMounted, ref } from 'vue';
 import { Icon } from '#components';
-import { placeholder, tooltips } from '@codemirror/view';
+import { EditorView, placeholder, tooltips } from '@codemirror/view';
 import {
   AccordionContent,
   AccordionItem,
@@ -37,6 +37,8 @@ const isEditorReady = ref(false);
 const editorExtensions = computed(() => [
   ...sqlEditorExtensions({ dbType: props.dbType }),
   placeholder(INITIALIZATION_SQL_PLACEHOLDER),
+  // A short form field: no line numbers or fold markers.
+  EditorView.theme({ '.cm-gutters': { display: 'none' } }),
   ...(tooltipParent.value ? [tooltips({ parent: tooltipParent.value })] : []),
 ]);
 
@@ -83,7 +85,7 @@ onMounted(() => {
       </div>
 
       <div
-        class="h-32 overflow-hidden rounded-md border"
+        class="h-48 overflow-hidden rounded-md border"
         data-testid="init-sql-editor-wrapper"
       >
         <BaseCodeEditor
