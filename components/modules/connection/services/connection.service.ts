@@ -110,7 +110,7 @@ export interface ConnectionHealthCheckResult {
   code?: string;
   /** Raw underlying error text, for power users / bug reports. */
   detail?: string;
-  /** Initialization SQL statements that failed in Ignore mode. */
+  /** The Initialization SQL failure that Ignore mode let through. */
   initializationWarnings?: InitializationWarning[];
 }
 

@@ -64,16 +64,15 @@ const handleCopyError = () => {
   >
     <div class="flex items-center gap-2 font-medium">
       <Icon name="hugeicons:alert-02" class="shrink-0 size-4" />
-      <span>Some Initialization SQL statements failed and were ignored:</span>
+      <span>Initialization SQL failed and was ignored:</span>
     </div>
-    <ul class="ml-6 list-disc text-xs">
-      <li
-        v-for="warning in initializationWarnings"
-        :key="warning.statementIndex"
-      >
-        Statement {{ warning.statementIndex }}: {{ warning.message }}
-      </li>
-    </ul>
+    <p
+      v-for="(warning, index) in initializationWarnings"
+      :key="index"
+      class="ml-6 text-xs break-words"
+    >
+      {{ warning.message }}
+    </p>
   </div>
 
   <div

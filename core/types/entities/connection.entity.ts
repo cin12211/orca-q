@@ -101,7 +101,7 @@ export interface IBrokerConfig {
   kafka?: IKafkaConfig;
 }
 
-/** What happens when one Initialization SQL statement fails. */
+/** What happens when the Initialization SQL fails. */
 export enum EInitializationErrorMode {
   Stop = 'stop',
   Ignore = 'ignore',
@@ -110,20 +110,15 @@ export enum EInitializationErrorMode {
 /**
  * SQL run on every new database session of a connection, before OrcaQ loads
  * metadata or runs queries (e.g. `SET app.tenant_id = 'acme'` for RLS).
+ * The server sends `sql` to the driver as one block, exactly as typed.
  */
 export interface IConnectionInitialization {
-  /** Raw text as the user typed it (re-shown in the editor). */
   sql: string;
-  /** Statements split from `sql` on save; what the server executes, in order. */
-  statements: string[];
   onError: EInitializationErrorMode;
 }
 
-/** One statement that failed while Initialization SQL ran in Ignore mode. */
+/** The Initialization SQL failed and Ignore mode let the session go on. */
 export interface InitializationWarning {
-  /** 1-based position of the statement in `statements`. */
-  statementIndex: number;
-  statement: string;
   message: string;
 }
 

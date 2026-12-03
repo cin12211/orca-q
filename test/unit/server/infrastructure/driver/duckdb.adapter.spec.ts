@@ -74,7 +74,6 @@ describe('DuckDbAdapter', () => {
       adapter = new DuckDbAdapter(':memory:', {
         initialization: {
           sql: 'SET threads = 1',
-          statements: ['SET threads = 1'],
           onError: EInitializationErrorMode.Stop,
         },
       });
@@ -90,7 +89,6 @@ describe('DuckDbAdapter', () => {
       adapter = new DuckDbAdapter(':memory:', {
         initialization: {
           sql: 'SELEC broken',
-          statements: ['SELEC broken'],
           onError: EInitializationErrorMode.Stop,
         },
       });
@@ -104,7 +102,6 @@ describe('DuckDbAdapter', () => {
       adapter = new DuckDbAdapter(':memory:', {
         initialization: {
           sql: 'SELEC broken',
-          statements: ['SELEC broken'],
           onError: EInitializationErrorMode.Ignore,
         },
       });

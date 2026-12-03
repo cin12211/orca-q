@@ -6,19 +6,16 @@ import { ConnectionInitializationError } from '~/server/infrastructure/driver/in
 describe('normalizeConnectionError', () => {
   it('maps ConnectionInitializationError to its own message', () => {
     const res = normalizeConnectionError(
-      new ConnectionInitializationError({
-        statementIndex: 1,
-        total: 2,
-        statement: 'SET x = 1',
-        cause: Object.assign(
+      new ConnectionInitializationError(
+        Object.assign(
           new Error('password authentication failed for user "x"'),
           { code: '28P01' }
-        ),
-      }),
+        )
+      ),
       { type: DatabaseClientType.POSTGRES }
     );
     expect(res.message).toBe(
-      'Initialization SQL failed at statement 1 of 2: password authentication failed for user "x"'
+      'Initialization SQL failed: password authentication failed for user "x"'
     );
     expect(res.hint).toMatch(/Initialization SQL/);
   });

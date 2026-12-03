@@ -7,7 +7,6 @@ import {
   type MaybeRefOrGetter,
 } from 'vue';
 import dayjs from 'dayjs';
-import { buildConnectionInitialization } from '~/components/base/code-editor/utils';
 import { DatabaseClientType } from '~/core/constants/database-client-type';
 import { uuidv4 } from '~/core/helpers';
 import { isElectron } from '~/core/helpers/environment';
@@ -28,6 +27,7 @@ import {
   type IManagedSqliteConfig,
   type InitializationWarning,
 } from '../types';
+import { buildConnectionInitialization } from '../utils';
 
 type FormHealthCheckBody = Extract<
   ConnectionHealthCheckBody,
@@ -256,11 +256,7 @@ export function useConnectionForm(props: {
   );
   const buildInitialization = () =>
     canUseInitializationSql.value
-      ? buildConnectionInitialization(
-          formData.initSql,
-          formData.initOnError,
-          dbType.value ?? undefined
-        )
+      ? buildConnectionInitialization(formData.initSql, formData.initOnError)
       : undefined;
   const canUseNetworkOptions = computed(() =>
     NETWORK_CONNECTION_METHODS.has(connectionMethod.value)

@@ -12,7 +12,10 @@ import {
 import { assertSupportedConnectionRuntime } from '~/server/infrastructure/nosql';
 import { createSshTunnel } from '~/server/utils/ssh-tunnel';
 import { createDatabaseAdapter } from '../factory';
-import { initializationCacheKeyPart } from '../initialization';
+import {
+  hasInitialization,
+  initializationCacheKeyPart,
+} from '../initialization';
 import {
   createManagedSqliteConnectionString,
   isManagedSqliteProviderKind,
@@ -121,7 +124,10 @@ export const getDatabaseSource = async ({
   // sensitive to the full SSL trust material, so it never collides or pins to a
   // dead tunnel port. ---
   // Managed SQLite runs over HTTP with no persistent session to initialize.
-  const initialization = isManaged ? undefined : rawInitialization;
+  const initialization =
+    isManaged || !hasInitialization(rawInitialization)
+      ? undefined
+      : rawInitialization;
 
   let cacheKey: string;
   if (dbConnectionString) {

@@ -11,8 +11,7 @@ import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import BaseCodeEditor from '~/components/base/code-editor/BaseCodeEditor.vue';
 import { resolveHighlightDialect } from '~/components/base/code-editor/states';
-import { splitSqlStatements } from '~/components/base/code-editor/utils';
-import type { DatabaseClientType } from '~/core/constants/database-client-type';
+import { DatabaseClientType } from '~/core/constants/database-client-type';
 import { EInitializationErrorMode } from '../types';
 
 const props = defineProps<{
@@ -27,10 +26,7 @@ const editorExtensions = computed(() => [
   sql({ dialect: resolveHighlightDialect(props.dbType ?? undefined) }),
 ]);
 
-const statementCount = computed(
-  () =>
-    splitSqlStatements(props.formData.initSql, props.dbType ?? undefined).length
-);
+const isOracle = computed(() => props.dbType === DatabaseClientType.ORACLE);
 </script>
 
 <template>
@@ -43,7 +39,13 @@ const statementCount = computed(
     </AccordionTrigger>
     <AccordionContent class="space-y-3 pt-2 px-1">
       <p class="text-xs text-muted-foreground">
-        Runs on every new session before OrcaQ loads metadata or runs queries.
+        Runs as one block on every new session, before OrcaQ loads metadata or
+        runs queries.
+        <template v-if="isOracle">
+          Oracle runs one statement per call: wrap several statements in a
+          <code>BEGIN … END;</code> block (use
+          <code>EXECUTE IMMEDIATE</code> for <code>ALTER SESSION</code>).
+        </template>
       </p>
 
       <div
@@ -81,13 +83,6 @@ const statementCount = computed(
           </div>
         </RadioGroup>
       </div>
-
-      <p
-        class="text-xs text-muted-foreground"
-        data-testid="init-sql-statement-count"
-      >
-        {{ statementCount }} statement(s)
-      </p>
     </AccordionContent>
   </AccordionItem>
 </template>

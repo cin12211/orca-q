@@ -75,12 +75,13 @@ describe('ConnectionStatusSection initialization warnings', () => {
   it('lists ignore-mode warnings after a successful test', () => {
     const wrapper = mountSection({
       testStatus: 'success',
-      initializationWarnings: [
-        { statementIndex: 2, statement: 'SELEC 1', message: 'syntax error' },
-      ],
+      initializationWarnings: [{ message: 'syntax error' }],
     });
 
-    expect(wrapper.text()).toContain('Statement 2: syntax error');
+    expect(wrapper.text()).toContain(
+      'Initialization SQL failed and was ignored'
+    );
+    expect(wrapper.text()).toContain('syntax error');
   });
 
   it('shows no warning list without warnings', () => {

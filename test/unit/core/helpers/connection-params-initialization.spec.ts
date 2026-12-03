@@ -11,7 +11,6 @@ describe('getConnectionParams initialization', () => {
   it('forwards the connection Initialization SQL', () => {
     const initialization = {
       sql: "SET app.tenant_id = 'acme'",
-      statements: ["SET app.tenant_id = 'acme'"],
       onError: EInitializationErrorMode.Stop,
     };
     const connection = {

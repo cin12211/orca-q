@@ -20,7 +20,10 @@ const EditorStub = defineComponent({
     '<textarea data-testid="init-sql-editor" :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />',
 });
 
-const mountSection = (initSql = '') => {
+const mountSection = (
+  initSql = '',
+  dbType: DatabaseClientType = DatabaseClientType.POSTGRES
+) => {
   const formData = reactive({
     initSql,
     initOnError: EInitializationErrorMode.Stop,
@@ -34,7 +37,7 @@ const mountSection = (initSql = '') => {
           () =>
             h(ConnectionInitializationSql, {
               formData,
-              dbType: DatabaseClientType.POSTGRES,
+              dbType,
             })
         ),
     }),
@@ -52,15 +55,14 @@ describe('ConnectionInitializationSql', () => {
     const { wrapper } = mountSection();
 
     expect(wrapper.text()).toContain('Initialization SQL');
-    expect(wrapper.text()).toContain(
-      'Runs on every new session before OrcaQ loads metadata or runs queries.'
-    );
+    expect(wrapper.text()).toContain('Runs as one block on every new session');
+    expect(wrapper.text()).not.toContain('BEGIN … END;');
   });
 
-  it('shows statement count', () => {
-    const { wrapper } = mountSection('SET a = 1; SET b = 2;');
+  it('tells Oracle users to wrap several statements in a block', () => {
+    const { wrapper } = mountSection('', DatabaseClientType.ORACLE);
 
-    expect(wrapper.text()).toContain('2 statement(s)');
+    expect(wrapper.text()).toContain('BEGIN … END;');
   });
 
   it('writes edited sql back to formData', async () => {
@@ -69,7 +71,6 @@ describe('ConnectionInitializationSql', () => {
     await wrapper.get('[data-testid="init-sql-editor"]').setValue('SET a = 1');
 
     expect(formData.initSql).toBe('SET a = 1');
-    expect(wrapper.text()).toContain('1 statement(s)');
   });
 
   it('switches the error mode', async () => {

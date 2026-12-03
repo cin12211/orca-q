@@ -11,20 +11,22 @@ import { CockroachAdapter } from '~/server/infrastructure/driver/cockroachdb.ada
 import { createDatabaseAdapter } from '~/server/infrastructure/driver/factory';
 import { ConnectionInitializationError } from '~/server/infrastructure/driver/initialization';
 import { MssqlAdapter } from '~/server/infrastructure/driver/mssql.adapter';
-import { MysqlAdapter } from '~/server/infrastructure/driver/mysql.adapter';
-import { OracleAdapter } from '~/server/infrastructure/driver/oracle.adapter';
+import {
+  MysqlAdapter,
+  withMultipleStatements,
+} from '~/server/infrastructure/driver/mysql.adapter';
+import {
+  OracleAdapter,
+  toOracleInitializationSql,
+} from '~/server/infrastructure/driver/oracle.adapter';
 import { PostgresAdapter } from '~/server/infrastructure/driver/postgres.adapter';
 import { SqliteAdapter } from '~/server/infrastructure/driver/sqlite.adapter';
 import type { IDatabaseAdapter } from '~/server/infrastructure/driver/types';
 
 const init = (
-  statements: string[],
+  sql: string,
   onError: EInitializationErrorMode = EInitializationErrorMode.Stop
-): IConnectionInitialization => ({
-  sql: statements.join(';\n'),
-  statements,
-  onError,
-});
+): IConnectionInitialization => ({ sql, onError });
 
 const network = {
   host: 'localhost',
@@ -68,10 +70,10 @@ describe('adapter initialization hooks', () => {
     ).toBeUndefined();
   });
 
-  it('postgres runs statements with client.query', async () => {
+  it('postgres runs the block with client.query', async () => {
     const adapter = track(
       new PostgresAdapter(network, 'OrcaQ', DatabaseClientType.POSTGRES, {
-        initialization: init(['SET a = 1']),
+        initialization: init('SET a = 1'),
       })
     );
     const conn = { query: vi.fn().mockResolvedValue({}) };
@@ -84,7 +86,7 @@ describe('adapter initialization hooks', () => {
 
   it('cockroachdb forwards initialization to the postgres pool', async () => {
     const adapter = track(
-      new CockroachAdapter(network, { initialization: init(['SET a = 1']) })
+      new CockroachAdapter(network, { initialization: init('SET a = 1') })
     );
     const conn = { query: vi.fn().mockResolvedValue({}) };
 
@@ -93,10 +95,10 @@ describe('adapter initialization hooks', () => {
     expect(conn.query).toHaveBeenCalledWith('SET a = 1');
   });
 
-  it('mysql runs statements with the callback query API', async () => {
+  it('mysql runs the block with the callback query API', async () => {
     const adapter = track(
       new MysqlAdapter(network, DatabaseClientType.MYSQL, {
-        initialization: init(['SET @a = 1']),
+        initialization: init('SET @a = 1'),
       })
     );
     const conn = {
@@ -109,14 +111,12 @@ describe('adapter initialization hooks', () => {
     expect(done).toHaveBeenCalledWith(null, conn);
   });
 
-  it('sql server runs statements as a tedious batch', async () => {
+  it('sql server runs the block as a tedious batch', async () => {
     const adapter = track(
       new MssqlAdapter(
         { ...network, port: 1433 },
         {
-          initialization: init([
-            "EXEC sp_set_session_context 'tenant', 'acme'",
-          ]),
+          initialization: init("EXEC sp_set_session_context 'tenant', 'acme'"),
         }
       )
     );
@@ -132,11 +132,11 @@ describe('adapter initialization hooks', () => {
     expect(done).toHaveBeenCalledWith(null, conn);
   });
 
-  it('oracle runs statements with connection.execute', async () => {
+  it('oracle runs the block with connection.execute', async () => {
     const adapter = track(
       new OracleAdapter(
         { user: 'u', password: 'p', connectString: 'localhost:1521/XE' },
-        { initialization: init(["ALTER SESSION SET TIME_ZONE = 'UTC'"]) }
+        { initialization: init("ALTER SESSION SET TIME_ZONE = 'UTC'") }
       )
     );
     const conn = { execute: vi.fn().mockResolvedValue({}) };
@@ -151,7 +151,7 @@ describe('adapter initialization hooks', () => {
   it('createDatabaseAdapter forwards initialization', () => {
     const adapter = track(
       createDatabaseAdapter(DatabaseClientType.POSTGRES, network, {
-        initialization: init(['SET a = 1']),
+        initialization: init('SET a = 1'),
       })
     );
     expect(poolOf(adapter).afterCreate).toBeTypeOf('function');
@@ -160,7 +160,7 @@ describe('adapter initialization hooks', () => {
   it('closes a pg session whose initialization failed', async () => {
     const adapter = track(
       new PostgresAdapter(network, 'OrcaQ', DatabaseClientType.POSTGRES, {
-        initialization: init(['SELEC 1']),
+        initialization: init('SELEC 1'),
       })
     );
     const conn = {
@@ -176,7 +176,7 @@ describe('adapter initialization hooks', () => {
   it('destroys a mysql session whose initialization failed', async () => {
     const adapter = track(
       new MysqlAdapter(network, DatabaseClientType.MYSQL, {
-        initialization: init(['SELEC 1']),
+        initialization: init('SELEC 1'),
       })
     );
     const conn = {
@@ -194,16 +194,14 @@ describe('adapter initialization hooks', () => {
   it('records ignore-mode warnings on the adapter', async () => {
     const adapter = track(
       new PostgresAdapter(network, 'OrcaQ', DatabaseClientType.POSTGRES, {
-        initialization: init(['SELEC 1'], EInitializationErrorMode.Ignore),
+        initialization: init('SELEC 1', EInitializationErrorMode.Ignore),
       })
     );
     const conn = { query: vi.fn().mockRejectedValue(new Error('syntax')) };
 
     await runAfterCreate(adapter, conn);
 
-    expect(adapter.initializationWarnings).toEqual([
-      { statementIndex: 1, statement: 'SELEC 1', message: 'syntax' },
-    ]);
+    expect(adapter.initializationWarnings).toEqual([{ message: 'syntax' }]);
   });
 });
 
@@ -214,11 +212,11 @@ describe('sqlite initialization (real driver)', () => {
 
   afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
-  it('runs statements before the first query', async () => {
+  it('runs the block before the first query', async () => {
     const adapter = track(
       new SqliteAdapter(
         { filename: file },
-        { initialization: init(['PRAGMA cache_size = -4321']) }
+        { initialization: init('PRAGMA cache_size = -4321') }
       )
     );
 
@@ -231,16 +229,73 @@ describe('sqlite initialization (real driver)', () => {
 
   it('stop mode fails the query with ConnectionInitializationError', async () => {
     const adapter = track(
-      new SqliteAdapter(
-        { filename: file },
-        { initialization: init(['SELEC 1']) }
-      )
+      new SqliteAdapter({ filename: file }, { initialization: init('SELEC 1') })
     );
 
     await expect(adapter.rawQuery('SELECT 1')).rejects.toMatchObject({
       code: 'ORCAQ_INITIALIZATION_SQL_FAILED',
-      statementIndex: 1,
     });
     expect(ConnectionInitializationError).toBeDefined();
+  });
+});
+
+describe('driver-specific block handling', () => {
+  const connectionOf = (adapter: IDatabaseAdapter) =>
+    (adapter.knex.client as any).config.connection;
+
+  it('mysql opens sessions with multipleStatements only when init sql is set', () => {
+    expect(
+      connectionOf(track(new MysqlAdapter(network))).multipleStatements
+    ).toBeUndefined();
+    expect(
+      connectionOf(
+        track(
+          new MysqlAdapter(network, DatabaseClientType.MYSQL, {
+            initialization: init('SET @a = 1; SET @b = 2'),
+          })
+        )
+      ).multipleStatements
+    ).toBe(true);
+  });
+
+  it('withMultipleStatements adds the flag to a connection url', () => {
+    expect(
+      withMultipleStatements('mysql://u:p@localhost:3306/db?ssl=false')
+    ).toBe('mysql://u:p@localhost:3306/db?ssl=false&multipleStatements=true');
+  });
+
+  it('oracle keeps a PL/SQL block and strips the semicolon of plain sql', () => {
+    expect(toOracleInitializationSql('BEGIN NULL; END;')).toBe(
+      'BEGIN NULL; END;'
+    );
+    expect(
+      toOracleInitializationSql("ALTER SESSION SET TIME_ZONE = 'UTC';\n")
+    ).toBe("ALTER SESSION SET TIME_ZONE = 'UTC'");
+  });
+
+  it('sqlite runs a multi-statement block on one session', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'orcaq-init-block-'));
+    const file = join(dir, 'block.sqlite');
+    writeFileSync(file, '');
+    try {
+      const adapter = track(
+        new SqliteAdapter(
+          { filename: file },
+          {
+            initialization: init(
+              'PRAGMA cache_size = -1234;\nCREATE TEMP TABLE init_marker (v INTEGER);\nINSERT INTO init_marker VALUES (7);'
+            ),
+          }
+        )
+      );
+
+      const [row] = await adapter.rawQuery<{ v: number }>(
+        'SELECT v FROM init_marker'
+      );
+      expect(row.v).toBe(7);
+      await adapter.destroy();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

@@ -367,12 +367,8 @@ describe('getDatabaseSource initialization', () => {
     destroy: vi.fn().mockResolvedValue(undefined),
     assertSupportedServerVersion: vi.fn().mockResolvedValue(undefined),
   });
-  const init = (
-    statements: string[],
-    onError = EInitializationErrorMode.Stop
-  ) => ({
-    sql: statements.join(';'),
-    statements,
+  const init = (sql: string, onError = EInitializationErrorMode.Stop) => ({
+    sql,
     onError,
   });
   let pgParams: Parameters<typeof getDatabaseSource>[0];
@@ -394,15 +390,15 @@ describe('getDatabaseSource initialization', () => {
   it('uses a new adapter when initialization changes', async () => {
     const a = await getDatabaseSource({
       ...pgParams,
-      initialization: init(['SET a = 1']),
+      initialization: init('SET a = 1'),
     });
     const b = await getDatabaseSource({
       ...pgParams,
-      initialization: init(['SET a = 2']),
+      initialization: init('SET a = 2'),
     });
     const c = await getDatabaseSource({
       ...pgParams,
-      initialization: init(['SET a = 1']),
+      initialization: init('SET a = 1'),
     });
 
     expect(a).not.toBe(b);
@@ -420,7 +416,7 @@ describe('getDatabaseSource initialization', () => {
   });
 
   it('passes initialization to createDatabaseAdapter', async () => {
-    const initialization = init(['SET a = 1']);
+    const initialization = init('SET a = 1');
     await getDatabaseSource({ ...pgParams, initialization });
 
     expect(createDatabaseAdapterMock).toHaveBeenCalledWith(
@@ -433,7 +429,7 @@ describe('getDatabaseSource initialization', () => {
   it('verifies a session before caching when initialization is present', async () => {
     const adapter = await getDatabaseSource({
       ...pgParams,
-      initialization: init(['SET a = 1']),
+      initialization: init('SET a = 1'),
     });
 
     expect((adapter as any).verifyConnection).toHaveBeenCalledTimes(1);
@@ -455,7 +451,7 @@ describe('getDatabaseSource initialization', () => {
       adapter.verifyConnection.mockImplementation(() => gate);
       return adapter;
     });
-    const params = { ...pgParams, initialization: init(['SET a = 1']) };
+    const params = { ...pgParams, initialization: init('SET a = 1') };
 
     const pending = [
       getDatabaseSource(params),
@@ -474,7 +470,7 @@ describe('getDatabaseSource initialization', () => {
     const broken = makeAdapter();
     broken.verifyConnection.mockRejectedValue(new Error('init failed'));
     createDatabaseAdapterMock.mockImplementationOnce(() => broken);
-    const params = { ...pgParams, initialization: init(['SELEC 1']) };
+    const params = { ...pgParams, initialization: init('SELEC 1') };
 
     const results = await Promise.allSettled([
       getDatabaseSource(params),
@@ -489,15 +485,10 @@ describe('getDatabaseSource initialization', () => {
   it('does not cache an adapter whose initialization fails', async () => {
     const broken = makeAdapter();
     broken.verifyConnection.mockRejectedValue(
-      new ConnectionInitializationError({
-        statementIndex: 1,
-        total: 1,
-        statement: 'SELEC 1',
-        cause: new Error('syntax'),
-      })
+      new ConnectionInitializationError(new Error('syntax'))
     );
     createDatabaseAdapterMock.mockImplementationOnce(() => broken);
-    const params = { ...pgParams, initialization: init(['SELEC 1']) };
+    const params = { ...pgParams, initialization: init('SELEC 1') };
 
     await expect(getDatabaseSource(params)).rejects.toBeInstanceOf(
       ConnectionInitializationError
@@ -520,12 +511,8 @@ describe('healthCheckConnection initialization', () => {
     password: 'secret',
     database: 'db',
   };
-  const init = (
-    statements: string[],
-    onError = EInitializationErrorMode.Stop
-  ) => ({
-    sql: statements.join(';'),
-    statements,
+  const init = (sql: string, onError = EInitializationErrorMode.Stop) => ({
+    sql,
     onError,
   });
 
@@ -534,7 +521,7 @@ describe('healthCheckConnection initialization', () => {
   });
 
   it('passes initialization to the adapter', async () => {
-    const initialization = init(['SET a = 1']);
+    const initialization = init('SET a = 1');
     createDatabaseAdapterMock.mockReturnValue({
       verifyConnection: vi.fn().mockResolvedValue(undefined),
       destroy: vi.fn().mockResolvedValue(undefined),
@@ -553,33 +540,26 @@ describe('healthCheckConnection initialization', () => {
 
   it('fails with the statement message in stop mode', async () => {
     createDatabaseAdapterMock.mockReturnValue({
-      verifyConnection: vi.fn().mockRejectedValue(
-        new ConnectionInitializationError({
-          statementIndex: 1,
-          total: 1,
-          statement: 'SELEC 1',
-          cause: new Error('syntax error'),
-        })
-      ),
+      verifyConnection: vi
+        .fn()
+        .mockRejectedValue(
+          new ConnectionInitializationError(new Error('syntax error'))
+        ),
       destroy: vi.fn().mockResolvedValue(undefined),
       initializationWarnings: [],
     });
 
     const result = await healthCheckConnection({
       ...pgCheck,
-      initialization: init(['SELEC 1']),
+      initialization: init('SELEC 1'),
     });
 
     expect(result.isConnectedSuccess).toBe(false);
-    expect(result.message).toBe(
-      'Initialization SQL failed at statement 1 of 1: syntax error'
-    );
+    expect(result.message).toBe('Initialization SQL failed: syntax error');
   });
 
   it('reports ignore-mode warnings on success', async () => {
-    const warnings = [
-      { statementIndex: 1, statement: 'SELEC 1', message: 'syntax error' },
-    ];
+    const warnings = [{ message: 'syntax error' }];
     createDatabaseAdapterMock.mockReturnValue({
       verifyConnection: vi.fn().mockResolvedValue(undefined),
       destroy: vi.fn().mockResolvedValue(undefined),
@@ -588,7 +568,7 @@ describe('healthCheckConnection initialization', () => {
 
     const result = await healthCheckConnection({
       ...pgCheck,
-      initialization: init(['SELEC 1'], EInitializationErrorMode.Ignore),
+      initialization: init('SELEC 1', EInitializationErrorMode.Ignore),
     });
 
     expect(result).toEqual({

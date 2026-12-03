@@ -10,80 +10,49 @@ export type { InitializationWarning };
 
 export const INITIALIZATION_ERROR_CODE = 'ORCAQ_INITIALIZATION_SQL_FAILED';
 
-const MAX_STATEMENT_LENGTH = 200;
-
-const truncate = (text: string) =>
-  text.length > MAX_STATEMENT_LENGTH
-    ? `${text.slice(0, MAX_STATEMENT_LENGTH)}…`
-    : text;
-
 const errorMessage = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 
-/** A statement of the connection's Initialization SQL failed (Stop mode). */
+/** True when the connection has Initialization SQL to run. */
+export const hasInitialization = (
+  init?: IConnectionInitialization | null
+): init is IConnectionInitialization =>
+  typeof init?.sql === 'string' && init.sql.trim().length > 0;
+
+/** The connection's Initialization SQL failed (Stop mode). */
 export class ConnectionInitializationError extends Error {
   readonly code = INITIALIZATION_ERROR_CODE;
-  readonly statementIndex: number;
-  readonly total: number;
-  readonly statement: string;
   override readonly cause: unknown;
 
-  constructor(params: {
-    statementIndex: number;
-    total: number;
-    statement: string;
-    cause: unknown;
-  }) {
-    super(
-      `Initialization SQL failed at statement ${params.statementIndex} of ${params.total}: ${errorMessage(params.cause)}`
-    );
+  constructor(cause: unknown) {
+    super(`Initialization SQL failed: ${errorMessage(cause)}`);
     this.name = 'ConnectionInitializationError';
-    this.statementIndex = params.statementIndex;
-    this.total = params.total;
-    this.statement = truncate(params.statement);
-    this.cause = params.cause;
+    this.cause = cause;
   }
 }
 
 /**
- * Runs the Initialization SQL statements in order on one session. Stop mode
- * throws on the first failure; Ignore mode logs and returns the failures.
+ * Runs the Initialization SQL as one block on one session. Stop mode throws;
+ * Ignore mode logs the failure and returns it as a warning.
  */
 export async function runInitialization(
   init: IConnectionInitialization | undefined,
   execute: (sql: string) => Promise<unknown>
 ): Promise<InitializationWarning[]> {
-  if (!init?.statements.length) return [];
+  if (!hasInitialization(init)) return [];
 
-  const warnings: InitializationWarning[] = [];
-  const total = init.statements.length;
-
-  for (const [i, statement] of init.statements.entries()) {
-    try {
-      await execute(statement);
-    } catch (error) {
-      if (init.onError !== EInitializationErrorMode.Ignore) {
-        throw new ConnectionInitializationError({
-          statementIndex: i + 1,
-          total,
-          statement,
-          cause: error,
-        });
-      }
-
-      const warning = {
-        statementIndex: i + 1,
-        statement: truncate(statement),
-        message: errorMessage(error),
-      };
-      console.warn(
-        `[Initialization SQL] statement ${warning.statementIndex} of ${total} failed (ignored): ${warning.message}`
-      );
-      warnings.push(warning);
+  try {
+    await execute(init.sql);
+    return [];
+  } catch (error) {
+    if (init.onError !== EInitializationErrorMode.Ignore) {
+      throw new ConnectionInitializationError(error);
     }
-  }
 
-  return warnings;
+    const message = errorMessage(error);
+    console.warn(`[Initialization SQL] failed (ignored): ${message}`);
+    return [{ message }];
+  }
 }
 
 /**
@@ -93,10 +62,10 @@ export async function runInitialization(
 export function initializationCacheKeyPart(
   init?: IConnectionInitialization
 ): string {
-  if (!init?.statements.length) return '';
+  if (!hasInitialization(init)) return '';
 
   const hash = createHash('sha256')
-    .update([init.onError, ...init.statements].join('\0'))
+    .update(`${init.onError}\0${init.sql}`)
     .digest('hex');
 
   return `#init:${hash}`;
@@ -113,7 +82,7 @@ export function withInitializationPool(
   onWarnings: (warnings: InitializationWarning[]) => void,
   close: (connection: any) => Promise<unknown> | void
 ): Knex.PoolConfig {
-  if (!init?.statements.length) return pool;
+  if (!hasInitialization(init)) return pool;
 
   return {
     ...pool,

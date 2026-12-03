@@ -30,7 +30,6 @@ describe('ConnectionSQLiteStorage initialization', () => {
       ...baseConnection,
       initialization: {
         sql: "SET app.tenant_id = 'acme';",
-        statements: ["SET app.tenant_id = 'acme'"],
         onError: EInitializationErrorMode.Ignore,
       },
     };

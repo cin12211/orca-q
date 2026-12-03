@@ -5,99 +5,86 @@ import {
 } from '~/core/types/entities/connection.entity';
 import {
   ConnectionInitializationError,
+  hasInitialization,
   initializationCacheKeyPart,
   runInitialization,
   withInitializationPool,
 } from '~/server/infrastructure/driver/initialization';
 
 const init = (
-  statements: string[],
+  sql: string,
   onError: EInitializationErrorMode = EInitializationErrorMode.Stop
-): IConnectionInitialization => ({
-  sql: statements.join(';\n'),
-  statements,
-  onError,
-});
+): IConnectionInitialization => ({ sql, onError });
 
 describe('runInitialization', () => {
-  it('runs statements in order', async () => {
-    const seen: string[] = [];
-    await runInitialization(init(['A', 'B']), async s => {
-      seen.push(s);
-    });
-    expect(seen).toEqual(['A', 'B']);
+  it('runs the whole text as one block, exactly as typed', async () => {
+    const sql = "SET a = 1;\nSET b = 'x;y';";
+    const execute = vi.fn().mockResolvedValue(undefined);
+
+    await runInitialization(init(sql), execute);
+
+    expect(execute).toHaveBeenCalledTimes(1);
+    expect(execute).toHaveBeenCalledWith(sql);
   });
 
-  it('does nothing without initialization', async () => {
+  it('does nothing without initialization or with blank sql', async () => {
     const execute = vi.fn();
     expect(await runInitialization(undefined, execute)).toEqual([]);
+    expect(await runInitialization(init('  \n '), execute)).toEqual([]);
     expect(execute).not.toHaveBeenCalled();
   });
 
-  it('stop mode throws ConnectionInitializationError with 1-based index and skips the rest', async () => {
-    const seen: string[] = [];
-    const run = runInitialization(init(['A', 'B', 'C']), async s => {
-      seen.push(s);
-      if (s === 'B') throw new Error('boom');
+  it('stop mode throws ConnectionInitializationError with the driver message', async () => {
+    const run = runInitialization(init('SELEC 1'), async () => {
+      throw new Error('boom');
     });
 
     await expect(run).rejects.toBeInstanceOf(ConnectionInitializationError);
     await expect(run).rejects.toMatchObject({
-      statementIndex: 2,
-      total: 3,
-      statement: 'B',
-      message: 'Initialization SQL failed at statement 2 of 3: boom',
+      code: 'ORCAQ_INITIALIZATION_SQL_FAILED',
+      message: 'Initialization SQL failed: boom',
     });
-    expect(seen).toEqual(['A', 'B']);
   });
 
-  it('ignore mode continues and returns warnings', async () => {
-    const seen: string[] = [];
+  it('ignore mode returns the failure as a warning', async () => {
     const warnings = await runInitialization(
-      init(['A', 'B'], EInitializationErrorMode.Ignore),
-      async s => {
-        seen.push(s);
-        if (s === 'A') throw new Error('nope');
+      init('SELEC 1', EInitializationErrorMode.Ignore),
+      async () => {
+        throw new Error('nope');
       }
     );
 
-    expect(seen).toEqual(['A', 'B']);
-    expect(warnings).toEqual([
-      { statementIndex: 1, statement: 'A', message: 'nope' },
-    ]);
+    expect(warnings).toEqual([{ message: 'nope' }]);
   });
+});
 
-  it('truncates long statements in the error', async () => {
-    const long = `SET x = '${'a'.repeat(500)}'`;
-    await expect(
-      runInitialization(init([long]), async () => {
-        throw new Error('bad');
-      })
-    ).rejects.toSatisfy(
-      (e: ConnectionInitializationError) => e.statement.length <= 201
-    );
+describe('hasInitialization', () => {
+  it('needs non-blank sql', () => {
+    expect(hasInitialization(undefined)).toBe(false);
+    expect(hasInitialization(init(' '))).toBe(false);
+    expect(
+      hasInitialization({
+        onError: 'stop',
+      } as unknown as IConnectionInitialization)
+    ).toBe(false);
+    expect(hasInitialization(init('SET a = 1'))).toBe(true);
   });
 });
 
 describe('initializationCacheKeyPart', () => {
   it('is empty without initialization', () => {
     expect(initializationCacheKeyPart(undefined)).toBe('');
+    expect(initializationCacheKeyPart(init(''))).toBe('');
   });
 
-  it('changes with statements or mode', () => {
-    const base = initializationCacheKeyPart(init(['A']));
+  it('changes with sql or mode', () => {
+    const base = initializationCacheKeyPart(init('A'));
     expect(base).toMatch(/^#init:[0-9a-f]{64}$/);
-    expect(base).toBe(initializationCacheKeyPart(init(['A'])));
-    expect(base).not.toBe(initializationCacheKeyPart(init(['B'])));
+    expect(base).toBe(initializationCacheKeyPart(init('A')));
+    expect(base).not.toBe(initializationCacheKeyPart(init('B')));
     expect(base).not.toBe(
-      initializationCacheKeyPart(init(['A'], EInitializationErrorMode.Ignore))
+      initializationCacheKeyPart(init('A', EInitializationErrorMode.Ignore))
     );
-  });
-
-  it('ignores the raw text when statements are equal', () => {
-    expect(
-      initializationCacheKeyPart({ ...init(['A']), sql: 'A;  -- c' })
-    ).toBe(initializationCacheKeyPart(init(['A'])));
   });
 });
 
@@ -109,12 +96,12 @@ describe('withInitializationPool', () => {
     ).toBe(pool);
   });
 
-  it('afterCreate runs statements on the raw connection and hands it back', async () => {
+  it('afterCreate runs the sql on the raw connection and hands it back', async () => {
     const conn = { id: 1 };
     const execute = vi.fn().mockResolvedValue(undefined);
     const pool = withInitializationPool(
       { min: 1, max: 1 },
-      init(['A']),
+      init('A'),
       execute,
       vi.fn(),
       vi.fn()
@@ -130,7 +117,7 @@ describe('withInitializationPool', () => {
   it('afterCreate passes the error to done in stop mode', async () => {
     const pool = withInitializationPool(
       { min: 1, max: 1 },
-      init(['A']),
+      init('A'),
       async () => {
         throw new Error('x');
       },
@@ -148,7 +135,7 @@ describe('withInitializationPool', () => {
     const onWarnings = vi.fn();
     const pool = withInitializationPool(
       { min: 1, max: 1 },
-      init(['A'], EInitializationErrorMode.Ignore),
+      init('A', EInitializationErrorMode.Ignore),
       async () => {
         throw new Error('x');
       },
@@ -160,9 +147,7 @@ describe('withInitializationPool', () => {
     await pool.afterCreate!({}, done);
 
     expect(done.mock.calls[0][0]).toBeNull();
-    expect(onWarnings).toHaveBeenCalledWith([
-      { statementIndex: 1, statement: 'A', message: 'x' },
-    ]);
+    expect(onWarnings).toHaveBeenCalledWith([{ message: 'x' }]);
   });
 
   it('closes the raw connection when stop mode fails, so it never leaks', async () => {
@@ -170,7 +155,7 @@ describe('withInitializationPool', () => {
     const close = vi.fn().mockResolvedValue(undefined);
     const pool = withInitializationPool(
       { min: 1, max: 1 },
-      init(['A']),
+      init('A'),
       async () => {
         throw new Error('x');
       },
@@ -188,7 +173,7 @@ describe('withInitializationPool', () => {
   it('still reports the init error when closing fails', async () => {
     const pool = withInitializationPool(
       { min: 1, max: 1 },
-      init(['A']),
+      init('A'),
       async () => {
         throw new Error('x');
       },

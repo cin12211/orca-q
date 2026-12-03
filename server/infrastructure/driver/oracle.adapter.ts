@@ -8,6 +8,17 @@ import { withInitializationPool } from './initialization';
 import { assertMinimumServerVersion } from './server-version';
 import type { DatabaseAdapterOptions, RawQueryResult } from './types';
 
+/**
+ * Oracle runs one statement per call: a PL/SQL block keeps its final `END;`,
+ * a plain SQL statement must lose its trailing `;`. Several statements must
+ * be wrapped in one `BEGIN … END;` block by the user.
+ */
+export function toOracleInitializationSql(sql: string): string {
+  const text = sql.trim();
+  if (/^(DECLARE|BEGIN)\b/i.test(text)) return text;
+  return text.replace(/;\s*$/, '');
+}
+
 const DEFAULT_ORACLE_PORT = 1521;
 
 interface OracleMetadata {
@@ -103,7 +114,7 @@ export class OracleAdapter extends BaseDatabaseAdapter {
         },
         options.initialization,
         (conn: { execute: (sql: string) => Promise<unknown> }, sql) =>
-          conn.execute(sql),
+          conn.execute(toOracleInitializationSql(sql)),
         warnings => {
           initializationState.warnings = warnings;
         },

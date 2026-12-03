@@ -53,7 +53,7 @@ describe('useConnectionForm initialization SQL', () => {
     expect(formData.initOnError).toBe(EInitializationErrorMode.Stop);
   });
 
-  it('saves undefined when sql has no statements', async () => {
+  it('saves undefined when sql holds only comments', async () => {
     const form = createForm();
     fillPostgresString(form);
     await nextTick();
@@ -64,7 +64,7 @@ describe('useConnectionForm initialization SQL', () => {
     expect(form.onAddNew.mock.calls[0][0].initialization).toBeUndefined();
   });
 
-  it('saves sql, statements and mode', async () => {
+  it('saves the sql exactly as typed, with its mode', async () => {
     const form = createForm();
     fillPostgresString(form);
     await nextTick();
@@ -76,7 +76,6 @@ describe('useConnectionForm initialization SQL', () => {
 
     expect(form.onAddNew.mock.calls[0][0].initialization).toEqual({
       sql: "SET app.user_id = '42';\nSET app.tenant_id = 'acme';",
-      statements: ["SET app.user_id = '42'", "SET app.tenant_id = 'acme'"],
       onError: EInitializationErrorMode.Ignore,
     });
   });
@@ -91,15 +90,12 @@ describe('useConnectionForm initialization SQL', () => {
 
     expect(mockHealthCheck.mock.calls[0][0].initialization).toEqual({
       sql: 'SET a = 1',
-      statements: ['SET a = 1'],
       onError: EInitializationErrorMode.Stop,
     });
   });
 
   it('keeps ignore-mode warnings from Test connection', async () => {
-    const warnings = [
-      { statementIndex: 1, statement: 'SELEC 1', message: 'syntax error' },
-    ];
+    const warnings = [{ message: 'syntax error' }];
     mockHealthCheck.mockResolvedValue({
       isConnectedSuccess: true,
       initializationWarnings: warnings,
@@ -126,7 +122,6 @@ describe('useConnectionForm initialization SQL', () => {
       connectionString: 'postgresql://u:p@localhost:5432/db',
       initialization: {
         sql: 'SET a = 1',
-        statements: ['SET a = 1'],
         onError: EInitializationErrorMode.Ignore,
       },
       createdAt: '2026-12-02',

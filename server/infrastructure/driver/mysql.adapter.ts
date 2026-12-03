@@ -4,7 +4,7 @@ import type { Readable } from 'node:stream';
 import { DatabaseClientType } from '~/core/constants/database-client-type';
 import type { DatabaseField } from '~/core/types';
 import { BaseDatabaseAdapter, type InitializationState } from './base.adapter';
-import { withInitializationPool } from './initialization';
+import { hasInitialization, withInitializationPool } from './initialization';
 import type { DatabaseAdapterOptions, RawQueryResult } from './types';
 
 const runMysqlStatement = (connection: any, sql: string) =>
@@ -13,6 +13,34 @@ const runMysqlStatement = (connection: any, sql: string) =>
       error ? reject(error) : resolve()
     );
   });
+
+/**
+ * MySQL refuses a multi-statement text unless the session was opened with
+ * `multipleStatements`, so turn it on for connections that carry
+ * Initialization SQL (it is sent to the server as one block).
+ */
+export function withMultipleStatements(
+  connection: string | Knex.Config['connection']
+): string | Knex.Config['connection'] {
+  if (typeof connection === 'string') {
+    try {
+      const url = new URL(connection);
+      url.searchParams.set('multipleStatements', 'true');
+      return url.toString();
+    } catch {
+      return connection;
+    }
+  }
+
+  if (connection && typeof connection === 'object') {
+    return {
+      ...connection,
+      multipleStatements: true,
+    } as Knex.Config['connection'];
+  }
+
+  return connection;
+}
 
 type MysqlQueryRows<T = unknown> = T[] | ResultSetHeader;
 
@@ -46,7 +74,9 @@ export class MysqlAdapter extends BaseDatabaseAdapter {
     const initializationState: InitializationState = { warnings: [] };
     const knexInstance = knex({
       client: DatabaseClientType.MYSQL2,
-      connection,
+      connection: hasInitialization(options.initialization)
+        ? withMultipleStatements(connection)
+        : connection,
       pool: withInitializationPool(
         {
           min: 1,
