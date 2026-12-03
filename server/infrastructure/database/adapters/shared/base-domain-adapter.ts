@@ -28,6 +28,7 @@ export abstract class BaseDomainAdapter {
       managedSqlite: params.managedSqlite,
       ssl: params.ssl,
       ssh: params.ssh,
+      initialization: params.initialization,
     });
   }
 
