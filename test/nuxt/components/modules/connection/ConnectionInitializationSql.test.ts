@@ -1,4 +1,4 @@
-import { defineComponent, h, reactive } from 'vue';
+import { defineComponent, h, nextTick, reactive } from 'vue';
 import { mount } from '@vue/test-utils';
 import { describe, expect, it } from 'vitest';
 import ConnectionInitializationSql from '~/components/modules/connection/components/ConnectionInitializationSql.vue';
@@ -59,6 +59,15 @@ describe('ConnectionInitializationSql', () => {
     expect(wrapper.text()).not.toContain('BEGIN … END;');
   });
 
+  it('shows an example for the connection database', () => {
+    expect(mountSection().wrapper.text()).toContain(
+      "For example, set the tenant for Row-Level Security: SET app.tenant_id = 'my-tenant-id';"
+    );
+    expect(mountSection('', DatabaseClientType.MYSQL).wrapper.text()).toContain(
+      "SET @tenant_id = 'my-tenant-id';"
+    );
+  });
+
   it('tells Oracle users to wrap several statements in a block', () => {
     const { wrapper } = mountSection('', DatabaseClientType.ORACLE);
 
@@ -67,6 +76,8 @@ describe('ConnectionInitializationSql', () => {
 
   it('writes edited sql back to formData', async () => {
     const { wrapper, formData } = mountSection();
+    // The editor is created once the component knows its dialog.
+    await nextTick();
 
     await wrapper.get('[data-testid="init-sql-editor"]').setValue('SET a = 1');
 
