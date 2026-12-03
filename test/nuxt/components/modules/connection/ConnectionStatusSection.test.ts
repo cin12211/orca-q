@@ -70,3 +70,24 @@ describe('ConnectionStatusSection', () => {
     expect(wrapper.text()).toContain('Connection failed');
   });
 });
+
+describe('ConnectionStatusSection initialization warnings', () => {
+  it('lists ignore-mode warnings after a successful test', () => {
+    const wrapper = mountSection({
+      testStatus: 'success',
+      initializationWarnings: [
+        { statementIndex: 2, statement: 'SELEC 1', message: 'syntax error' },
+      ],
+    });
+
+    expect(wrapper.text()).toContain('Statement 2: syntax error');
+  });
+
+  it('shows no warning list without warnings', () => {
+    const wrapper = mountSection({ testStatus: 'success' });
+
+    expect(
+      wrapper.find('[data-testid="connection-init-warnings"]').exists()
+    ).toBe(false);
+  });
+});

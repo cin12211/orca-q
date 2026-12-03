@@ -7,6 +7,7 @@ import {
   type MaybeRefOrGetter,
 } from 'vue';
 import dayjs from 'dayjs';
+import { buildConnectionInitialization } from '~/components/base/code-editor/utils';
 import { DatabaseClientType } from '~/core/constants/database-client-type';
 import { uuidv4 } from '~/core/helpers';
 import { isElectron } from '~/core/helpers/environment';
@@ -20,10 +21,12 @@ import {
 import {
   EConnectionMethod,
   EConnectionProviderKind,
+  EInitializationErrorMode,
   EManagedSqliteProvider,
   ESSLMode,
   ESSHAuthMethod,
   type IManagedSqliteConfig,
+  type InitializationWarning,
 } from '../types';
 
 type FormHealthCheckBody = Extract<
@@ -40,6 +43,20 @@ type ManagedConnectionProviderKind = Extract<
 >['providerKind'];
 
 const DEFAULT_CONNECTION_NAME = 'my-abc-db';
+
+// SQL engines whose sessions OrcaQ can initialize. D1/Turso (managed SQLite)
+// run over HTTP with no session, so the MANAGED method is excluded below.
+const INITIALIZATION_SQL_TYPES = new Set<DatabaseClientType>([
+  DatabaseClientType.POSTGRES,
+  DatabaseClientType.COCKROACHDB,
+  DatabaseClientType.MYSQL,
+  DatabaseClientType.MYSQL2,
+  DatabaseClientType.MARIADB,
+  DatabaseClientType.MSSQL,
+  DatabaseClientType.ORACLE,
+  DatabaseClientType.SQLITE3,
+  DatabaseClientType.DUCKDB,
+]);
 
 const NETWORK_CONNECTION_METHODS = new Set([
   EConnectionMethod.STRING,
@@ -166,6 +183,9 @@ export function useConnectionForm(props: {
     sshPrivateKey: '',
     sshStoreInKeychain: true,
     sshUseKey: false,
+    // Initialization SQL
+    initSql: '',
+    initOnError: EInitializationErrorMode.Stop,
   });
   const managedSqlite = reactive(createManagedSqliteState());
   const tagIds = ref<string[]>([]);
@@ -173,12 +193,14 @@ export function useConnectionForm(props: {
   const testErrorMessage = ref('');
   const testErrorHint = ref('');
   const testErrorDetail = ref('');
+  const testInitializationWarnings = ref<InitializationWarning[]>([]);
 
   const resetTestState = () => {
     testStatus.value = 'idle';
     testErrorMessage.value = '';
     testErrorHint.value = '';
     testErrorDetail.value = '';
+    testInitializationWarnings.value = [];
   };
 
   const tagStore = useEnvironmentTagStore();
@@ -226,6 +248,20 @@ export function useConnectionForm(props: {
   const structuredTargetPlaceholder = computed(() =>
     usesServiceName.value ? 'ORCLPDB1' : 'my_database'
   );
+  const canUseInitializationSql = computed(
+    () =>
+      !!dbType.value &&
+      INITIALIZATION_SQL_TYPES.has(dbType.value) &&
+      connectionMethod.value !== EConnectionMethod.MANAGED
+  );
+  const buildInitialization = () =>
+    canUseInitializationSql.value
+      ? buildConnectionInitialization(
+          formData.initSql,
+          formData.initOnError,
+          dbType.value ?? undefined
+        )
+      : undefined;
   const canUseNetworkOptions = computed(() =>
     NETWORK_CONNECTION_METHODS.has(connectionMethod.value)
   );
@@ -355,6 +391,7 @@ export function useConnectionForm(props: {
         stringConnection: connectionString.value,
         ssl: buildSSLConfig(),
         ssh: buildSSHConfig(),
+        initialization: buildInitialization(),
       };
     }
 
@@ -365,6 +402,7 @@ export function useConnectionForm(props: {
           : DatabaseClientType.SQLITE3,
         method: EConnectionMethod.FILE,
         filePath: formData.filePath,
+        initialization: buildInitialization(),
       };
     }
 
@@ -381,6 +419,7 @@ export function useConnectionForm(props: {
       type,
       method: EConnectionMethod.FORM,
       ...buildFormConnectionPayload(),
+      initialization: buildInitialization(),
     };
   };
 
@@ -415,6 +454,9 @@ export function useConnectionForm(props: {
     formData.sshPrivateKey = '';
     formData.sshStoreInKeychain = true;
     formData.sshUseKey = false;
+
+    formData.initSql = '';
+    formData.initOnError = EInitializationErrorMode.Stop;
 
     Object.assign(managedSqlite, createManagedSqliteState());
 
@@ -459,6 +501,7 @@ export function useConnectionForm(props: {
       if (result.isConnectedSuccess) {
         resetTestState();
         testStatus.value = 'success';
+        testInitializationWarnings.value = result.initializationWarnings ?? [];
         return true;
       }
 
@@ -532,6 +575,8 @@ export function useConnectionForm(props: {
       connection.ssh = payload.ssh as Connection['ssh'];
       connection.connectionString = buildGeneratedConnectionString();
     }
+
+    connection.initialization = buildInitialization();
 
     if (isCreate) {
       props.onAddNew(connection);
@@ -749,6 +794,10 @@ export function useConnectionForm(props: {
             conn.ssh.useSshKey ?? conn.ssh.authMethod === ESSHAuthMethod.KEY;
         }
 
+        formData.initSql = conn.initialization?.sql ?? '';
+        formData.initOnError =
+          conn.initialization?.onError ?? EInitializationErrorMode.Stop;
+
         tagIds.value = [...(conn.tagIds ?? [])];
         step.value = 2;
       } else {
@@ -771,6 +820,7 @@ export function useConnectionForm(props: {
     testErrorMessage,
     testErrorHint,
     testErrorDetail,
+    testInitializationWarnings,
     handleNext,
     handleBack,
     handleTestConnection,
@@ -781,6 +831,7 @@ export function useConnectionForm(props: {
     structuredTargetLabel,
     structuredTargetPlaceholder,
     canUseNetworkOptions,
+    canUseInitializationSql,
     canCreateDatabaseFile,
     canPickDatabaseFile,
     applyCreatedDatabaseFile,
