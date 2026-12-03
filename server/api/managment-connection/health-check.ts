@@ -10,6 +10,8 @@ import {
   EConnectionMethod,
   type ISSLConfig,
   type ISSHConfig,
+  type IConnectionInitialization,
+  type InitializationWarning,
 } from '~/core/types/entities/connection.entity';
 import type { NormalizedConnectionError } from '~/server/infrastructure/driver/connection-error';
 import { healthCheckConnection } from '~/server/infrastructure/driver/db-connection';
@@ -18,7 +20,10 @@ export default defineEventHandler(
   async (
     event
   ): Promise<
-    { isConnectedSuccess: boolean } & Partial<NormalizedConnectionError>
+    {
+      isConnectedSuccess: boolean;
+      initializationWarnings?: InitializationWarning[];
+    } & Partial<NormalizedConnectionError>
   > => {
     const body: {
       method?: EConnectionMethod;
@@ -37,6 +42,7 @@ export default defineEventHandler(
       broker?: IBrokerConfig;
       ssl?: ISSLConfig;
       ssh?: ISSHConfig;
+      initialization?: IConnectionInitialization;
     } = await readBody(event);
 
     if (!body.type || !body.method) {
@@ -60,6 +66,7 @@ export default defineEventHandler(
       broker: body.broker,
       ssl: body.ssl,
       ssh: body.ssh,
+      initialization: body.initialization,
     });
 
     return result;

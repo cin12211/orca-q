@@ -3,6 +3,7 @@ import { DatabaseClientType } from '~/core/constants/database-client-type';
 import {
   EConnectionMethod,
   type EConnectionFamily,
+  type IConnectionInitialization,
   type EConnectionProviderKind,
   type IManagedSqliteConfig,
   type ISSLConfig,
@@ -11,6 +12,7 @@ import {
 import { assertSupportedConnectionRuntime } from '~/server/infrastructure/nosql';
 import { createSshTunnel } from '~/server/utils/ssh-tunnel';
 import { createDatabaseAdapter } from '../factory';
+import { initializationCacheKeyPart } from '../initialization';
 import {
   createManagedSqliteConnectionString,
   isManagedSqliteProviderKind,
@@ -27,6 +29,9 @@ import {
   sslCacheKeyPart,
 } from './ssl';
 
+// Adapter builds in progress, keyed like `adapterCache`.
+const inflightBuilds = new Map<string, Promise<IDatabaseAdapter>>();
+
 export const getDatabaseSource = async ({
   dbConnectionString,
   type,
@@ -42,6 +47,7 @@ export const getDatabaseSource = async ({
   managedSqlite,
   ssl,
   ssh,
+  initialization: rawInitialization,
 }: {
   dbConnectionString?: string;
   type?: DatabaseClientType;
@@ -57,6 +63,7 @@ export const getDatabaseSource = async ({
   managedSqlite?: IManagedSqliteConfig;
   ssl?: ISSLConfig;
   ssh?: ISSHConfig;
+  initialization?: IConnectionInitialization;
 }): Promise<IDatabaseAdapter> => {
   if (!type) {
     throw new Error('Database type is required to resolve a database adapter.');
@@ -113,6 +120,9 @@ export const getDatabaseSource = async ({
   // --- Stable cache key: independent of any ephemeral local tunnel port and
   // sensitive to the full SSL trust material, so it never collides or pins to a
   // dead tunnel port. ---
+  // Managed SQLite runs over HTTP with no persistent session to initialize.
+  const initialization = isManaged ? undefined : rawInitialization;
+
   let cacheKey: string;
   if (dbConnectionString) {
     cacheKey = `${dbType}://${dbConnectionString}${sshCacheKeyPart(ssh)}${sslCacheKeyPart(ssl)}`;
@@ -125,6 +135,8 @@ export const getDatabaseSource = async ({
   } else {
     cacheKey = `${dbType}://${dbConnectionString}`;
   }
+  // Two connections whose Initialization SQL differs must never share a pool.
+  cacheKey += initializationCacheKeyPart(initialization);
 
   // --- Cache lookup with dead-tunnel self-heal ---
   const cached = adapterCache.get(cacheKey);
@@ -144,85 +156,102 @@ export const getDatabaseSource = async ({
     if (cached.sshTunnelClose) await cached.sshTunnelClose().catch(() => {});
   }
 
-  // --- Build the connection, opening an SSH tunnel only on a cache miss ---
-  let finalConnection: string | any = dbConnectionString;
-  let sshTunnelClose: (() => Promise<void>) | undefined;
-  let sshTunnelAlive: (() => boolean) | undefined;
+  // Parallel cold requests (the UI fires several metadata calls when a
+  // connection opens) share one build instead of each opening a pool and
+  // all but the last one leaking.
+  const inflight = inflightBuilds.get(cacheKey);
+  if (inflight) return inflight;
 
-  if (dbConnectionString && ssh?.enabled) {
-    const resolved = await resolveSshConnectionString({
-      url: dbConnectionString,
-      type: dbType,
-      ssl,
-      ssh,
+  const build = async (): Promise<IDatabaseAdapter> => {
+    // --- Build the connection, opening an SSH tunnel only on a cache miss ---
+    let finalConnection: string | any = dbConnectionString;
+    let sshTunnelClose: (() => Promise<void>) | undefined;
+    let sshTunnelAlive: (() => boolean) | undefined;
+
+    if (dbConnectionString && ssh?.enabled) {
+      const resolved = await resolveSshConnectionString({
+        url: dbConnectionString,
+        type: dbType,
+        ssl,
+        ssh,
+      });
+      finalConnection = resolved.connection;
+      sshTunnelClose = resolved.sshTunnelClose;
+      sshTunnelAlive = resolved.sshTunnelAlive;
+    } else if (dbConnectionString) {
+      finalConnection = applyConnectionStringSsl({
+        connection: dbConnectionString,
+        type: dbType,
+        ssl,
+      });
+    } else if (filePath) {
+      finalConnection = { filename: filePath };
+    } else if (isManaged) {
+      finalConnection = managedConnection;
+    } else if (host) {
+      let finalHost = host;
+      let finalPort = realPort;
+
+      if (ssh?.enabled) {
+        const tunnel = await createSshTunnel(ssh, host, finalPort);
+        finalHost = tunnel.localHost;
+        finalPort = tunnel.localPort;
+        sshTunnelClose = tunnel.close;
+        sshTunnelAlive = tunnel.isAlive;
+      }
+
+      if (dbType === DatabaseClientType.ORACLE) {
+        finalConnection = {
+          user: username,
+          password,
+          connectString: `${finalHost}:${finalPort}/${targetName}`,
+          serviceName: targetName,
+          database: targetName,
+        };
+      } else {
+        finalConnection = {
+          host: finalHost,
+          port: finalPort,
+          user: username,
+          password,
+          database: targetName,
+        };
+      }
+
+      if (isSslEnabled(ssl) && ssl) {
+        finalConnection.ssl = createSslConnectionOptions(ssl);
+      }
+    }
+
+    const newAdapter = createDatabaseAdapter(dbType, finalConnection, {
+      providerKind: runtimeContext.providerKind,
+      managedSqlite,
+      initialization,
     });
-    finalConnection = resolved.connection;
-    sshTunnelClose = resolved.sshTunnelClose;
-    sshTunnelAlive = resolved.sshTunnelAlive;
-  } else if (dbConnectionString) {
-    finalConnection = applyConnectionStringSsl({
-      connection: dbConnectionString,
-      type: dbType,
-      ssl,
+
+    try {
+      await newAdapter.assertSupportedServerVersion?.();
+      // Open one session now so a failing Initialization SQL is reported on this
+      // request and the broken adapter is never cached.
+      if (initialization) await newAdapter.verifyConnection();
+    } catch (error) {
+      await newAdapter.destroy().catch(() => {});
+      if (sshTunnelClose) await sshTunnelClose().catch(() => {});
+      throw error;
+    }
+
+    adapterCache.set(cacheKey, {
+      adapter: newAdapter,
+      lastUsed: Date.now(),
+      sshTunnelClose,
+      sshTunnelAlive,
     });
-  } else if (filePath) {
-    finalConnection = { filename: filePath };
-  } else if (isManaged) {
-    finalConnection = managedConnection;
-  } else if (host) {
-    let finalHost = host;
-    let finalPort = realPort;
 
-    if (ssh?.enabled) {
-      const tunnel = await createSshTunnel(ssh, host, finalPort);
-      finalHost = tunnel.localHost;
-      finalPort = tunnel.localPort;
-      sshTunnelClose = tunnel.close;
-      sshTunnelAlive = tunnel.isAlive;
-    }
+    return newAdapter;
+  };
 
-    if (dbType === DatabaseClientType.ORACLE) {
-      finalConnection = {
-        user: username,
-        password,
-        connectString: `${finalHost}:${finalPort}/${targetName}`,
-        serviceName: targetName,
-        database: targetName,
-      };
-    } else {
-      finalConnection = {
-        host: finalHost,
-        port: finalPort,
-        user: username,
-        password,
-        database: targetName,
-      };
-    }
+  const pending = build().finally(() => inflightBuilds.delete(cacheKey));
+  inflightBuilds.set(cacheKey, pending);
 
-    if (isSslEnabled(ssl) && ssl) {
-      finalConnection.ssl = createSslConnectionOptions(ssl);
-    }
-  }
-
-  const newAdapter = createDatabaseAdapter(dbType, finalConnection, {
-    providerKind: runtimeContext.providerKind,
-    managedSqlite,
-  });
-
-  try {
-    await newAdapter.assertSupportedServerVersion?.();
-  } catch (error) {
-    await newAdapter.destroy().catch(() => {});
-    if (sshTunnelClose) await sshTunnelClose().catch(() => {});
-    throw error;
-  }
-
-  adapterCache.set(cacheKey, {
-    adapter: newAdapter,
-    lastUsed: Date.now(),
-    sshTunnelClose,
-    sshTunnelAlive,
-  });
-
-  return newAdapter;
+  return pending;
 };

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DatabaseClientType } from '~/core/constants/database-client-type';
 import {
   EConnectionMethod,
+  EInitializationErrorMode,
   ESSLMode,
   ESSHAuthMethod,
   type ISSHConfig,
@@ -10,6 +11,7 @@ import {
   getDatabaseSource,
   healthCheckConnection,
 } from '~/server/infrastructure/driver/db-connection';
+import { ConnectionInitializationError } from '~/server/infrastructure/driver/initialization';
 
 const {
   closeTunnelMock,
@@ -355,5 +357,243 @@ describe('db connection adapter cache + tunnel self-heal', () => {
     expect(second).toBe(adapterB);
     expect(destroyMock).toHaveBeenCalled(); // stale adapter torn down
     expect(createSshTunnelMock).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('getDatabaseSource initialization', () => {
+  let hostSeq = 0;
+  const makeAdapter = () => ({
+    verifyConnection: vi.fn().mockResolvedValue(undefined),
+    destroy: vi.fn().mockResolvedValue(undefined),
+    assertSupportedServerVersion: vi.fn().mockResolvedValue(undefined),
+  });
+  const init = (
+    statements: string[],
+    onError = EInitializationErrorMode.Stop
+  ) => ({
+    sql: statements.join(';'),
+    statements,
+    onError,
+  });
+  let pgParams: Parameters<typeof getDatabaseSource>[0];
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    createDatabaseAdapterMock.mockImplementation(() => makeAdapter());
+    hostSeq += 1;
+    pgParams = {
+      type: DatabaseClientType.POSTGRES,
+      host: `pg-init-${hostSeq}.internal`,
+      port: '5432',
+      username: 'app',
+      password: 'secret',
+      database: 'db',
+    };
+  });
+
+  it('uses a new adapter when initialization changes', async () => {
+    const a = await getDatabaseSource({
+      ...pgParams,
+      initialization: init(['SET a = 1']),
+    });
+    const b = await getDatabaseSource({
+      ...pgParams,
+      initialization: init(['SET a = 2']),
+    });
+    const c = await getDatabaseSource({
+      ...pgParams,
+      initialization: init(['SET a = 1']),
+    });
+
+    expect(a).not.toBe(b);
+    expect(c).toBe(a);
+  });
+
+  it('keeps the old cache key when initialization is undefined', async () => {
+    const a = await getDatabaseSource(pgParams);
+    const b = await getDatabaseSource({
+      ...pgParams,
+      initialization: undefined,
+    });
+
+    expect(b).toBe(a);
+  });
+
+  it('passes initialization to createDatabaseAdapter', async () => {
+    const initialization = init(['SET a = 1']);
+    await getDatabaseSource({ ...pgParams, initialization });
+
+    expect(createDatabaseAdapterMock).toHaveBeenCalledWith(
+      DatabaseClientType.POSTGRES,
+      expect.anything(),
+      expect.objectContaining({ initialization })
+    );
+  });
+
+  it('verifies a session before caching when initialization is present', async () => {
+    const adapter = await getDatabaseSource({
+      ...pgParams,
+      initialization: init(['SET a = 1']),
+    });
+
+    expect((adapter as any).verifyConnection).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not verify eagerly without initialization', async () => {
+    const adapter = await getDatabaseSource(pgParams);
+
+    expect((adapter as any).verifyConnection).not.toHaveBeenCalled();
+  });
+
+  it('builds one adapter for parallel cold requests', async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>(resolve => {
+      release = resolve;
+    });
+    createDatabaseAdapterMock.mockImplementation(() => {
+      const adapter = makeAdapter();
+      adapter.verifyConnection.mockImplementation(() => gate);
+      return adapter;
+    });
+    const params = { ...pgParams, initialization: init(['SET a = 1']) };
+
+    const pending = [
+      getDatabaseSource(params),
+      getDatabaseSource(params),
+      getDatabaseSource(params),
+    ];
+    release();
+    const [a, b, c] = await Promise.all(pending);
+
+    expect(createDatabaseAdapterMock).toHaveBeenCalledTimes(1);
+    expect(b).toBe(a);
+    expect(c).toBe(a);
+  });
+
+  it('lets every parallel caller see the failure and retries afterwards', async () => {
+    const broken = makeAdapter();
+    broken.verifyConnection.mockRejectedValue(new Error('init failed'));
+    createDatabaseAdapterMock.mockImplementationOnce(() => broken);
+    const params = { ...pgParams, initialization: init(['SELEC 1']) };
+
+    const results = await Promise.allSettled([
+      getDatabaseSource(params),
+      getDatabaseSource(params),
+    ]);
+
+    expect(results.map(r => r.status)).toEqual(['rejected', 'rejected']);
+    expect(createDatabaseAdapterMock).toHaveBeenCalledTimes(1);
+    await expect(getDatabaseSource(params)).resolves.toBeDefined();
+  });
+
+  it('does not cache an adapter whose initialization fails', async () => {
+    const broken = makeAdapter();
+    broken.verifyConnection.mockRejectedValue(
+      new ConnectionInitializationError({
+        statementIndex: 1,
+        total: 1,
+        statement: 'SELEC 1',
+        cause: new Error('syntax'),
+      })
+    );
+    createDatabaseAdapterMock.mockImplementationOnce(() => broken);
+    const params = { ...pgParams, initialization: init(['SELEC 1']) };
+
+    await expect(getDatabaseSource(params)).rejects.toBeInstanceOf(
+      ConnectionInitializationError
+    );
+    expect(broken.destroy).toHaveBeenCalled();
+
+    const retried = await getDatabaseSource(params);
+    expect(retried).not.toBe(broken);
+  });
+});
+
+describe('healthCheckConnection initialization', () => {
+  const pgCheck = {
+    url: '',
+    type: DatabaseClientType.POSTGRES,
+    method: EConnectionMethod.FORM,
+    host: 'pg-health.internal',
+    port: '5432',
+    username: 'app',
+    password: 'secret',
+    database: 'db',
+  };
+  const init = (
+    statements: string[],
+    onError = EInitializationErrorMode.Stop
+  ) => ({
+    sql: statements.join(';'),
+    statements,
+    onError,
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('passes initialization to the adapter', async () => {
+    const initialization = init(['SET a = 1']);
+    createDatabaseAdapterMock.mockReturnValue({
+      verifyConnection: vi.fn().mockResolvedValue(undefined),
+      destroy: vi.fn().mockResolvedValue(undefined),
+      initializationWarnings: [],
+    });
+
+    const result = await healthCheckConnection({ ...pgCheck, initialization });
+
+    expect(result).toEqual({ isConnectedSuccess: true });
+    expect(createDatabaseAdapterMock).toHaveBeenCalledWith(
+      DatabaseClientType.POSTGRES,
+      expect.anything(),
+      expect.objectContaining({ initialization })
+    );
+  });
+
+  it('fails with the statement message in stop mode', async () => {
+    createDatabaseAdapterMock.mockReturnValue({
+      verifyConnection: vi.fn().mockRejectedValue(
+        new ConnectionInitializationError({
+          statementIndex: 1,
+          total: 1,
+          statement: 'SELEC 1',
+          cause: new Error('syntax error'),
+        })
+      ),
+      destroy: vi.fn().mockResolvedValue(undefined),
+      initializationWarnings: [],
+    });
+
+    const result = await healthCheckConnection({
+      ...pgCheck,
+      initialization: init(['SELEC 1']),
+    });
+
+    expect(result.isConnectedSuccess).toBe(false);
+    expect(result.message).toBe(
+      'Initialization SQL failed at statement 1 of 1: syntax error'
+    );
+  });
+
+  it('reports ignore-mode warnings on success', async () => {
+    const warnings = [
+      { statementIndex: 1, statement: 'SELEC 1', message: 'syntax error' },
+    ];
+    createDatabaseAdapterMock.mockReturnValue({
+      verifyConnection: vi.fn().mockResolvedValue(undefined),
+      destroy: vi.fn().mockResolvedValue(undefined),
+      initializationWarnings: warnings,
+    });
+
+    const result = await healthCheckConnection({
+      ...pgCheck,
+      initialization: init(['SELEC 1'], EInitializationErrorMode.Ignore),
+    });
+
+    expect(result).toEqual({
+      isConnectedSuccess: true,
+      initializationWarnings: warnings,
+    });
   });
 });

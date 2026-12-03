@@ -12,6 +12,7 @@ import {
   vi,
 } from 'vitest';
 import { DatabaseClientType } from '~/core/constants/database-client-type';
+import { EInitializationErrorMode } from '~/core/types/entities/connection.entity';
 import { normalizeConnectionError } from '~/server/infrastructure/driver/connection-error';
 import {
   DUCKDB_UNSUPPORTED_PLATFORM_MESSAGE,
@@ -21,6 +22,7 @@ import {
   createDatabaseAdapter,
   DUCKDB_DESKTOP_ONLY_MESSAGE,
 } from '~/server/infrastructure/driver/factory';
+import { ConnectionInitializationError } from '~/server/infrastructure/driver/initialization';
 import type { RawQueryResult } from '~/server/infrastructure/driver/types';
 
 describe('DuckDbAdapter', () => {
@@ -65,6 +67,53 @@ describe('DuckDbAdapter', () => {
     adapter = new DuckDbAdapter(connection as string);
 
     await expect(adapter.verifyConnection()).resolves.toBeUndefined();
+  });
+
+  describe('initialization SQL', () => {
+    it('runs statements on every session it opens', async () => {
+      adapter = new DuckDbAdapter(':memory:', {
+        initialization: {
+          sql: 'SET threads = 1',
+          statements: ['SET threads = 1'],
+          onError: EInitializationErrorMode.Stop,
+        },
+      });
+
+      const [row] = await adapter.rawQuery<{ t: unknown }>(
+        "SELECT current_setting('threads') AS t"
+      );
+
+      expect(Number(row?.t)).toBe(1);
+    });
+
+    it('stop mode rejects queries with ConnectionInitializationError', async () => {
+      adapter = new DuckDbAdapter(':memory:', {
+        initialization: {
+          sql: 'SELEC broken',
+          statements: ['SELEC broken'],
+          onError: EInitializationErrorMode.Stop,
+        },
+      });
+
+      await expect(adapter.rawQuery('SELECT 1')).rejects.toBeInstanceOf(
+        ConnectionInitializationError
+      );
+    });
+
+    it('ignore mode records warnings and keeps querying', async () => {
+      adapter = new DuckDbAdapter(':memory:', {
+        initialization: {
+          sql: 'SELEC broken',
+          statements: ['SELEC broken'],
+          onError: EInitializationErrorMode.Ignore,
+        },
+      });
+
+      await expect(adapter.rawQuery('SELECT 1 AS v')).resolves.toEqual([
+        { v: 1 },
+      ]);
+      expect(adapter.initializationWarnings).toHaveLength(1);
+    });
   });
 
   it('refuses to open on Intel Macs', async () => {
