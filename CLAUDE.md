@@ -116,6 +116,17 @@ Use `storeToRefs()` for reactive store state: `const { workspaceId } = storeToRe
 - Failed health checks return actionable driver messages but connections are still saved
 - A failed re-test must not delete or mutate an already saved connection record
 
+### Connection Initialization SQL
+
+- A SQL connection can carry `initialization` (`{ sql, onError }`): `sql` runs on every new database session before metadata or queries. It is never split: the server sends the text to the driver as one block, exactly as typed (blank or comment-only text turns the feature off)
+- Per-driver block handling: MySQL/MariaDB sessions of a connection with init SQL are opened with `multipleStatements`, so user queries on that connection accept several statements too. Oracle runs one statement per call: a plain statement loses its trailing `;`, several statements must be wrapped in `BEGIN … END;` (`EXECUTE IMMEDIATE` for `ALTER SESSION`). PostgreSQL runs the block as one implicit transaction, so a failure skips the rest of it
+- Supported: PostgreSQL, CockroachDB, MySQL, MariaDB, SQL Server, Oracle, SQLite file, DuckDB. Not D1/Turso (no session; UI hidden, server ignores), Redis, MongoDB or brokers
+- Knex adapters run it in `pool.afterCreate`; DuckDB runs it in `openConnection()`. A hash of `onError` + `sql` is part of the adapter cache key, so connections with different init SQL never share a pool
+- `onError` is `stop` (default: the session fails with `Initialization SQL failed: <driver message>`, the adapter is verified before caching and never cached broken) or `ignore` (the failure is logged; Test connection returns it in `initializationWarnings`)
+- Init SQL is trusted as written: it is not passed through the MCP SQL guard and runs for read-only MCP sessions too. It is skipped in the DuckDB MCP sandbox (locked configuration)
+- DuckDB shares one instance per file in the process, so instance-wide settings and `ATTACH` from init SQL carry over between connections to the same file
+- Not re-applied per query: a user-run `SET`/`RESET` on a pooled session lasts until that session is recycled. Export/import (native dump tools) do not run it
+
 ### Database Family Gating
 
 - Connection family drives visible tabs, sidebar panels, empty states, and unsupported-feature fallbacks

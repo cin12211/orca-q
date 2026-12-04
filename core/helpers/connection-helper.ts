@@ -22,5 +22,6 @@ export function getConnectionParams(connection?: Connection) {
     broker: connection.broker,
     ssl: connection.ssl,
     ssh: connection.ssh,
+    initialization: connection.initialization,
   };
 }

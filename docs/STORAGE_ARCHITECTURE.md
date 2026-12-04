@@ -79,7 +79,8 @@ normalize on load, so new fields only need a default in `normalize.ts`.
 
 Each SQLite entity extends `SQLite3Storage<T>` (`electron/persist/SQLite3Storage.ts`)
 and maps between the TS object and a row with `toRow()` / `fromRow()`. Nested
-objects (e.g. `connections.ssl`, `ssh`, `broker`, `managedSqlite`, `tagIds`) are
+objects (e.g. `connections.ssl`, `ssh`, `broker`, `managedSqlite`,
+`initialization`, `tagIds`) are
 JSON text columns, booleans are integers. A field that `toRow()` does not map is
 not saved on desktop. Knex converts camelCase identifiers to snake_case.
 
