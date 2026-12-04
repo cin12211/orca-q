@@ -1,6 +1,6 @@
 import { mockNuxtImport } from '@nuxt/test-utils/runtime';
 import { createPinia, setActivePinia } from 'pinia';
-import { ref } from 'vue';
+import { ref, unref } from 'vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NullOrderPreference } from '~/components/modules/settings/types';
 import { useTableQueryBuilder } from '~/core/composables/useTableQueryBuilder';
@@ -262,5 +262,66 @@ describe('useTableQueryBuilder', () => {
     ).toMatchObject({
       composeWith: ComposeOperator.OR,
     });
+  });
+});
+
+describe('useTableQueryBuilder connection params', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    setActivePinia(createPinia());
+    localStorage.clear();
+    useFetchMock.mockReset();
+    useFetchMock.mockReturnValue({
+      data: ref(null),
+      status: ref('idle'),
+      refresh: vi.fn(),
+    });
+  });
+
+  const setup = () => {
+    const connection = ref<any>({
+      id: 'conn-1',
+      type: DatabaseClientType.POSTGRES,
+      method: 'string',
+      connectionString: 'postgresql://u:p@localhost:5432/db',
+    });
+
+    useTableQueryBuilder({
+      connection,
+      tableName: 'users',
+      primaryKeys: ref(['id']),
+      columns: ref(['id', 'name']),
+      schemaName: 'public',
+      workspaceId: ref('ws-1'),
+      connectionId: ref('conn-1'),
+      isPersist: false,
+    });
+
+    const [[, dataOptions], [, countOptions]] = useFetchMock.mock.calls;
+    return { connection, dataOptions, countOptions };
+  };
+
+  it('sends the current connection settings, not a setup-time snapshot', () => {
+    const { connection, dataOptions, countOptions } = setup();
+    const initialization = {
+      sql: "SET app.tenant_id = 'acme'",
+      onError: 'stop',
+    };
+
+    // e.g. Initialization SQL saved after the table was opened
+    connection.value = { ...connection.value, initialization };
+
+    expect(unref(dataOptions.body)).toMatchObject({
+      initialization,
+      query: expect.stringContaining('from "public"."users"'),
+    });
+    expect(unref(countOptions.body)).toMatchObject({ initialization });
+  });
+
+  it('keys requests by connection and schema, so same-named tables never share one', () => {
+    const { dataOptions, countOptions } = setup();
+
+    expect(dataOptions.key).toBe('table-data-conn-1-public.users');
+    expect(countOptions.key).toBe('table-data-conn-1-public.users-count');
   });
 });
