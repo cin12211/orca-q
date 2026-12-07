@@ -11,6 +11,8 @@ import {
   type IManagedSqliteConfig,
   type ISSHConfig,
   type ISSLConfig,
+  type IConnectionInitialization,
+  type InitializationWarning,
 } from '../types';
 
 export type ConnectionHealthCheckBody =
@@ -20,6 +22,7 @@ export type ConnectionHealthCheckBody =
       stringConnection: string;
       ssl?: ISSLConfig;
       ssh?: ISSHConfig;
+      initialization?: IConnectionInitialization;
     }
   | {
       type: DatabaseClientType;
@@ -32,11 +35,13 @@ export type ConnectionHealthCheckBody =
       serviceName?: string;
       ssl?: ISSLConfig;
       ssh?: ISSHConfig;
+      initialization?: IConnectionInitialization;
     }
   | {
       type: DatabaseClientType.SQLITE3 | DatabaseClientType.DUCKDB;
       method: EConnectionMethod.FILE;
       filePath: string;
+      initialization?: IConnectionInitialization;
     }
   | {
       type: DatabaseClientType.SQLITE3;
@@ -105,6 +110,8 @@ export interface ConnectionHealthCheckResult {
   code?: string;
   /** Raw underlying error text, for power users / bug reports. */
   detail?: string;
+  /** The Initialization SQL failure that Ignore mode let through. */
+  initializationWarnings?: InitializationWarning[];
 }
 
 export const connectionService = {

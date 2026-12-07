@@ -3,9 +3,21 @@ import type { Readable } from 'node:stream';
 import oracledb from 'oracledb';
 import { DatabaseClientType } from '~/core/constants/database-client-type';
 import type { DatabaseField } from '~/core/types';
-import { BaseDatabaseAdapter } from './base.adapter';
+import { BaseDatabaseAdapter, type InitializationState } from './base.adapter';
+import { withInitializationPool } from './initialization';
 import { assertMinimumServerVersion } from './server-version';
-import type { RawQueryResult } from './types';
+import type { DatabaseAdapterOptions, RawQueryResult } from './types';
+
+/**
+ * Oracle runs one statement per call: a PL/SQL block keeps its final `END;`,
+ * a plain SQL statement must lose its trailing `;`. Several statements must
+ * be wrapped in one `BEGIN … END;` block by the user.
+ */
+export function toOracleInitializationSql(sql: string): string {
+  const text = sql.trim();
+  if (/^(DECLARE|BEGIN)\b/i.test(text)) return text;
+  return text.replace(/;\s*$/, '');
+}
 
 const DEFAULT_ORACLE_PORT = 1521;
 
@@ -82,19 +94,32 @@ function inferOracleCommand(sql: string) {
 }
 
 export class OracleAdapter extends BaseDatabaseAdapter {
-  constructor(connection: string | Knex.Config['connection']) {
+  constructor(
+    connection: string | Knex.Config['connection'],
+    options: DatabaseAdapterOptions = {}
+  ) {
     const normalizedConnection = normalizeOracleConnection(connection);
+    const initializationState: InitializationState = { warnings: [] };
     const knexInstance = knex({
       client: DatabaseClientType.ORACLE,
       connection: normalizedConnection,
       // LOB columns otherwise arrive as stream objects that cannot be sent as
       // JSON. knex applies this to the driver on every connection.
       fetchAsString: ['clob'],
-      pool: {
-        min: 1,
-        max: 10,
-        idleTimeoutMillis: 5 * 60 * 1000,
-      },
+      pool: withInitializationPool(
+        {
+          min: 1,
+          max: 10,
+          idleTimeoutMillis: 5 * 60 * 1000,
+        },
+        options.initialization,
+        (conn: { execute: (sql: string) => Promise<unknown> }, sql) =>
+          conn.execute(toOracleInitializationSql(sql)),
+        warnings => {
+          initializationState.warnings = warnings;
+        },
+        (conn: { close: () => Promise<void> }) => conn.close()
+      ),
       log: {
         warn(message) {
           console.warn('[OracleAdapter]', message);
@@ -112,6 +137,7 @@ export class OracleAdapter extends BaseDatabaseAdapter {
     });
 
     super(DatabaseClientType.ORACLE, normalizedConnection, knexInstance);
+    this.initializationState = initializationState;
   }
 
   private async execute<T = unknown>(

@@ -168,19 +168,25 @@ export const useTableQueryBuilder = ({
     });
   };
 
+  // Unique per connection and schema: requests sharing a key cancel each
+  // other, so two tables with the same name must not share one.
+  const fetchKey = `table-data-${connectionId.value ?? ''}-${schemaName}.${tableName}`;
+
   const {
     data,
     status: fetchingTableStatus,
     refresh: refreshTableData,
   } = useFetch('/api/query/execute', {
     method: 'POST',
-    body: {
-      query: queryString,
+    // Read the connection on every request: a snapshot taken at setup would
+    // keep sending stale settings (e.g. Initialization SQL added later).
+    body: computed(() => ({
+      query: queryString.value,
       ...getConnectionParams(connection.value),
-    },
+    })),
     watch: false,
     immediate: false,
-    key: tableName,
+    key: fetchKey,
     cache: 'default',
     onResponseError: error => {
       const errorData = error.response?._data?.data;
@@ -205,13 +211,13 @@ export const useTableQueryBuilder = ({
     status: fetchCountStatus,
   } = useFetch('/api/query/execute', {
     method: 'POST',
-    body: {
-      query: queryCountString,
+    body: computed(() => ({
+      query: queryCountString.value,
       ...getConnectionParams(connection.value),
-    },
+    })),
     watch: false,
     immediate: false,
-    key: `${tableName}-count`,
+    key: `${fetchKey}-count`,
     cache: 'default',
     onResponse: ({ response }) => {
       if (response.ok) {

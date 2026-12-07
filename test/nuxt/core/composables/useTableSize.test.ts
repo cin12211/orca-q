@@ -1,11 +1,11 @@
 import { mockNuxtImport } from '@nuxt/test-utils/runtime';
-import { computed, ref } from 'vue';
+import { computed, ref, unref } from 'vue';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useTableSize } from '~/core/composables/useTableSize';
-import { useAppContext } from '~/core/contexts/useAppContext';
+import { useManagementConnectionStore } from '~/core/stores/managementConnectionStore';
 
-vi.mock('~/core/contexts/useAppContext', () => ({
-  useAppContext: vi.fn(),
+vi.mock('~/core/stores/managementConnectionStore', () => ({
+  useManagementConnectionStore: vi.fn(),
 }));
 
 const { useFetchMock } = vi.hoisted(() => ({
@@ -17,11 +17,11 @@ mockNuxtImport('useFetch', () => useFetchMock);
 describe('useTableSize', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    (useAppContext as any).mockReturnValue({
-      connectionStore: {
-        selectedConnection: {
-          connectionString: 'postgres://localhost:5432/db',
-        },
+    (useManagementConnectionStore as any).mockReturnValue({
+      selectedConnection: {
+        id: 'conn-1',
+        method: 'string',
+        connectionString: 'postgres://localhost:5432/db',
       },
     });
   });
@@ -46,30 +46,30 @@ describe('useTableSize', () => {
 
     const [url, options] = useFetchMock.mock.calls[0];
     expect(url).toBe('/api/tables/size');
-    expect(options.body.tableName).toBe('orders');
-    expect(options.body.schema).toBe('sales');
+    expect(unref(options.body).tableName).toBe('orders');
+    expect(unref(options.body).schema).toBe('sales');
   });
 
-  it('includes connection string from app context', () => {
+  it('includes connection string from the selected connection', () => {
     useFetchMock.mockReturnValue({ data: ref({}), status: ref('success') });
 
     useTableSize({ tableName: 'users', schemaName: 'public' });
 
     const [url, options] = useFetchMock.mock.calls[0];
     expect(url).toBe('/api/tables/size');
-    expect(options.body.dbConnectionString).toBe(
+    expect(unref(options.body).dbConnectionString).toBe(
       'postgres://localhost:5432/db'
     );
   });
 
-  it('builds stable query key from table and schema', () => {
+  it('builds stable query key from connection, table and schema', () => {
     useFetchMock.mockReturnValue({ data: ref({}), status: ref('success') });
 
     useTableSize({ tableName: 'users', schemaName: 'public' });
 
     const [url, options] = useFetchMock.mock.calls[0];
     expect(url).toBe('/api/tables/size');
-    expect(options.key).toBe('table-size-users-public');
+    expect(options.key).toBe('table-size-conn-1-users-public');
   });
 
   it('returns computed table size object from fetch data', () => {
@@ -115,10 +115,8 @@ describe('useTableSize', () => {
   });
 
   it('handles missing selected connection safely', () => {
-    (useAppContext as any).mockReturnValue({
-      connectionStore: {
-        selectedConnection: undefined,
-      },
+    (useManagementConnectionStore as any).mockReturnValue({
+      selectedConnection: undefined,
     });
 
     useFetchMock.mockReturnValue({ data: ref({}), status: ref('success') });

@@ -24,6 +24,7 @@ export default defineEventHandler(
         filePath: body.source.filePath,
         ssl: body.source.ssl,
         ssh: body.source.ssh,
+        initialization: body.source.initialization,
       }),
       createMetadataAdapter(body.target.type, {
         dbConnectionString: body.target.connectionString ?? '',
@@ -36,6 +37,7 @@ export default defineEventHandler(
         filePath: body.target.filePath,
         ssl: body.target.ssl,
         ssh: body.target.ssh,
+        initialization: body.target.initialization,
       }),
     ]);
 

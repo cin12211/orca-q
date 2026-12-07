@@ -8,12 +8,14 @@ import {
   TooltipTrigger,
 } from '~/components/ui/tooltip';
 import { useCopyToClipboard } from '~/core/composables/useCopyToClipboard';
+import type { InitializationWarning } from '../types';
 
 const props = defineProps<{
   testStatus: 'idle' | 'testing' | 'success' | 'error';
   errorMessage?: string;
   errorHint?: string;
   errorDetail?: string;
+  initializationWarnings?: InitializationWarning[];
 }>();
 
 const showDetail = ref(true);
@@ -53,6 +55,24 @@ const handleCopyError = () => {
   >
     <Icon name="hugeicons:checkmark-circle-02" class="shrink-0 size-4" />
     <span>Connection successful! Your database is ready to use.</span>
+  </div>
+
+  <div
+    v-if="testStatus === 'success' && initializationWarnings?.length"
+    data-testid="connection-init-warnings"
+    class="flex flex-col gap-1 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-700 dark:border-amber-900 dark:bg-amber-950/50 dark:text-amber-400"
+  >
+    <div class="flex items-center gap-2 font-medium">
+      <Icon name="hugeicons:alert-02" class="shrink-0 size-4" />
+      <span>Initialization SQL failed and was ignored:</span>
+    </div>
+    <p
+      v-for="(warning, index) in initializationWarnings"
+      :key="index"
+      class="ml-6 text-xs break-words"
+    >
+      {{ warning.message }}
+    </p>
   </div>
 
   <div
