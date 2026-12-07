@@ -1,7 +1,6 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { DatabaseClientType } from '~/core/constants/database-client-type';
-import type { McpSession } from '~/core/persist/normalize';
 import {
   getKafkaConsumerGroupDetail,
   listKafkaConsumerGroups,
@@ -15,6 +14,7 @@ import {
   getKafkaTopicDetail,
   listKafkaTopics,
 } from '~/server/infrastructure/nosql/kafka/kafka-topic.service';
+import type { McpConnectionSource } from '../mcp-server';
 import { jsonResult, withToolErrors } from '../mcp-tool-result';
 import {
   brokerConnectionIdSchema,
@@ -26,10 +26,13 @@ import {
 const topicSchema = z.string().min(1).describe('Topic name.');
 const readOnly = { readOnlyHint: true } as const;
 
-export function registerKafkaTools(server: McpServer, session: McpSession) {
+export function registerKafkaTools(
+  server: McpServer,
+  source: McpConnectionSource
+) {
   const connect = (connectionId: string) =>
     getBrokerConnection(
-      session.id,
+      source,
       connectionId,
       DatabaseClientType.KAFKA,
       'Kafka'

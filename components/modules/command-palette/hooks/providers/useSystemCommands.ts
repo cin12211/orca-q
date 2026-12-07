@@ -45,7 +45,7 @@ export function useSystemCommands(): CommandProvider {
     },
     {
       id: 'cmd-settings-agent',
-      label: 'Settings: Agent',
+      label: 'Settings: AI',
       icon: 'hugeicons:chat-bot',
       group: 'Commands',
     },
@@ -91,7 +91,7 @@ export function useSystemCommands(): CommandProvider {
     map.set('cmd-settings-quick-query', () =>
       settingsModal.openSettings('Quick Query')
     );
-    map.set('cmd-settings-agent', () => settingsModal.openSettings('Agent'));
+    map.set('cmd-settings-agent', () => settingsModal.openSettings('AI'));
     map.set('cmd-reload-schema', async () => {
       const connId = connectionId.value;
       const wsId = workspaceId.value;

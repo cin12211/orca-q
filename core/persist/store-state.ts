@@ -11,7 +11,6 @@
 export {
   APP_CONFIG_PERSIST_ID,
   AGENT_STATE_PERSIST_ID,
-  AIProvider,
   SpaceDisplay,
   ErdLayoutAlgorithm,
   EditorTheme,
@@ -32,7 +31,6 @@ export type {
   AgentHistorySession,
   CodeEditorConfigs,
   ChatUiConfigs,
-  AgentApiKeyConfigs,
   TableAppearanceConfigs,
   CustomLayoutSizeEntry,
   CustomLayoutDefinition,

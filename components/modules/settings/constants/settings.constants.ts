@@ -24,9 +24,9 @@ export const SETTINGS_NAV_ITEMS: SettingsNavItem[] = [
     componentKey: SettingsComponentKey.QuickQueryConfig,
   },
   {
-    name: 'Agent',
-    icon: 'hugeicons:chat-bot',
-    componentKey: SettingsComponentKey.AgentConfig,
+    name: 'AI',
+    icon: 'hugeicons:ai-brain-01',
+    componentKey: SettingsComponentKey.AiConfig,
   },
   {
     name: 'Desktop',

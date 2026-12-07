@@ -5,6 +5,7 @@ export enum SettingsComponentKey {
   EditorConfig = 'EditorConfig',
   QuickQueryConfig = 'QuickQueryConfig',
   AgentConfig = 'AgentConfig',
+  AiConfig = 'AiConfig',
   AppearanceConfig = 'AppearanceConfig',
   TableAppearanceConfig = 'TableAppearanceConfig',
   BackupRestoreConfig = 'BackupRestoreConfig',
@@ -41,22 +42,6 @@ export interface ChatUiConfigs {
 export interface CustomLayoutSizeEntry {
   panels: number[];
   innerPanels: number[];
-}
-
-export enum AIProvider {
-  OpenAI = 'openai',
-  Google = 'google',
-  Anthropic = 'anthropic',
-  XAI = 'xai',
-  OpenRouter = 'openrouter',
-}
-
-export interface AgentApiKeyConfigs {
-  openai: string;
-  google: string;
-  anthropic: string;
-  xai: string;
-  openrouter: string;
 }
 
 export enum NullOrderPreference {

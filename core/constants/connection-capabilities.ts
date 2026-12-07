@@ -95,6 +95,7 @@ const RABBITMQ_TAB_TYPES = [
   TabViewType.RabbitConnections,
   TabViewType.RabbitUserDetail,
   TabViewType.RabbitDefinitions,
+  TabViewType.AgentChat,
 ] as const;
 
 const KAFKA_TAB_TYPES = [
@@ -105,12 +106,12 @@ const KAFKA_TAB_TYPES = [
   TabViewType.KafkaConsumerGroupList,
   TabViewType.KafkaConsumerGroupDetail,
   TabViewType.KafkaLive,
+  TabViewType.AgentChat,
 ] as const;
 
 const MESSAGE_BROKER_HIDDEN_REASONS = {
   ERDiagram: 'ER diagrams are not available for message brokers.',
   Explorer: 'Query files are not available for message brokers.',
-  Agent: 'AI Agent is not available for message brokers yet.',
 } as const;
 
 export const CONNECTION_CAPABILITY_REGISTRY: Record<
@@ -161,7 +162,7 @@ export const CONNECTION_CAPABILITY_REGISTRY: Record<
   },
   [EConnectionFamily.MONGODB]: {
     family: EConnectionFamily.MONGODB,
-    visibleActivityItems: ['Schemas'],
+    visibleActivityItems: ['Schemas', 'Agent'],
     allowedTabTypes: [...MONGODB_TAB_TYPES],
     defaultActivityItem: 'Schemas',
     primaryQuerySurface: 'quick-query',
@@ -178,7 +179,7 @@ export const CONNECTION_CAPABILITY_REGISTRY: Record<
   },
   [EConnectionFamily.RABBITMQ]: {
     family: EConnectionFamily.RABBITMQ,
-    visibleActivityItems: ['Schemas', 'UsersRoles', 'DatabaseTools'],
+    visibleActivityItems: ['Schemas', 'UsersRoles', 'DatabaseTools', 'Agent'],
     allowedTabTypes: [...RABBITMQ_TAB_TYPES],
     defaultActivityItem: 'Schemas',
     primaryQuerySurface: 'quick-query',
@@ -192,7 +193,7 @@ export const CONNECTION_CAPABILITY_REGISTRY: Record<
   },
   [EConnectionFamily.KAFKA]: {
     family: EConnectionFamily.KAFKA,
-    visibleActivityItems: ['Schemas', 'DatabaseTools'],
+    visibleActivityItems: ['Schemas', 'DatabaseTools', 'Agent'],
     allowedTabTypes: [...KAFKA_TAB_TYPES],
     defaultActivityItem: 'Schemas',
     primaryQuerySurface: 'quick-query',
