@@ -16,6 +16,8 @@ export enum LocalStorageKey {
   GITHUB_STAR_STATUS = 'orcaq-github-star-status',
   /** App version when the user picked "Later" on the star prompt. Value: version string. */
   GITHUB_STAR_LATER_VERSION = 'orcaq-github-star-later-version',
+  /** Alphabetical order chosen per sidebar panel. Value: JSON Record<panel, 'asc'|'desc'|null>. */
+  SIDEBAR_SORT_ORDER = 'orcaq-sidebar-sort-order',
 }
 
 /** Manages all localStorage interactions with typed keys and dynamic key builders. */
