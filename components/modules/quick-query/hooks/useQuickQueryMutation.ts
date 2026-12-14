@@ -126,9 +126,31 @@ export function useQuickQueryMutation(options: UseQuickQueryMutationOptions) {
   };
 
   /**
+   * Commits a cell that is still open in its editor, so the value the user
+   * typed last is part of the save (issue #173). This happens when they click
+   * Save or press Cmd+S without leaving the cell first.
+   *
+   * AG Grid hands `cellValueChanged` to the Vue listener asynchronously (on a
+   * `setTimeout(0)` it schedules inside `stopEditing()`), so wait one macrotask
+   * before `editedCells` is read.
+   */
+  const commitActiveCellEdit = async () => {
+    const gridApi = quickQueryTableRef.value?.gridApi;
+
+    if (!gridApi?.getEditingCells().length) {
+      return;
+    }
+
+    gridApi.stopEditing();
+    await new Promise<void>(resolve => setTimeout(resolve, 0));
+  };
+
+  /**
    * Saves changes made to table data, performing bulk inserts and/or updates via separate endpoints.
    */
   const onSaveData = async () => {
+    await commitActiveCellEdit();
+
     const editedCells = getPendingEditedRows();
 
     if (!data.value || !editedCells.length) {
