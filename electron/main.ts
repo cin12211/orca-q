@@ -1,16 +1,24 @@
 import {
   app,
   BrowserWindow,
+  dialog,
   Menu,
   shell,
   type MenuItemConstructorOptions,
 } from 'electron';
+import fs from 'node:fs';
 import path from 'node:path';
 import { registerAllIpcHandlers } from './ipc';
 import { createLogger, initializeElectronLogger } from './logger';
+import { appConfigSQLiteStorage } from './persist/entities';
 import { getKnex } from './persist/knex-db';
 import { runMigrations } from './persist/migration/runner';
 import { persistGetAll } from './persist/store';
+import {
+  QUIT_ACCELERATOR,
+  QUIT_PROMPT,
+  createQuitRequester,
+} from './quit-confirm';
 import { buildRecentConnectionTargets } from './recent-connections';
 import { initUpdater } from './updater';
 import { spawnSidecar, killSidecar } from './utils/sidecar';
@@ -32,6 +40,25 @@ const logger = createLogger('main');
 let mainWindow: BrowserWindow | null = null;
 let appServerUrl: string | null = null;
 
+function getSplashPath(): string {
+  const candidate1 = path.join(__dirname, 'splash.html');
+  if (fs.existsSync(candidate1)) {
+    return candidate1;
+  }
+  // Fallback to the source file: out/electron/main.js → <repo>/electron/splash.html
+  const candidate2 = path.join(
+    __dirname,
+    '..',
+    '..',
+    'electron',
+    'splash.html'
+  );
+  if (fs.existsSync(candidate2)) {
+    return candidate2;
+  }
+  return candidate1;
+}
+
 function buildAppUrl(serverUrl: string, routePath = '/'): string {
   const normalizedPath = routePath.startsWith('/')
     ? routePath
@@ -51,7 +78,7 @@ function focusWindow(win: BrowserWindow): void {
   win.focus();
 }
 
-function createWindow(serverUrl: string, routePath = '/'): BrowserWindow {
+function createWindow(serverUrl?: string, routePath = '/'): BrowserWindow {
   const win = new BrowserWindow({
     width: 1440,
     height: 960,
@@ -59,6 +86,7 @@ function createWindow(serverUrl: string, routePath = '/'): BrowserWindow {
     minHeight: MIN_HEIGHT,
     center: true,
     show: false,
+    backgroundColor: '#000000',
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
     trafficLightPosition: { x: 10, y: 10 },
     webPreferences: {
@@ -79,7 +107,12 @@ function createWindow(serverUrl: string, routePath = '/'): BrowserWindow {
     return { action: 'deny' };
   });
 
-  void win.loadURL(buildAppUrl(serverUrl, routePath));
+  if (serverUrl) {
+    void win.loadURL(buildAppUrl(serverUrl, routePath));
+  } else {
+    void win.loadFile(getSplashPath());
+  }
+
   return win;
 }
 
@@ -136,6 +169,54 @@ function sendRendererCommand(channel: string): void {
   }
 
   focusWindow(win);
+}
+
+const requestQuit = createQuitRequester({
+  isConfirmEnabled: async () =>
+    (await appConfigSQLiteStorage.get()).confirmBeforeQuit,
+  disableConfirm: async () => {
+    const config = await appConfigSQLiteStorage.get();
+    await appConfigSQLiteStorage.save({ ...config, confirmBeforeQuit: false });
+
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('window:confirm-before-quit-changed', false);
+    }
+  },
+  showPrompt: async () => {
+    const options = {
+      type: 'question' as const,
+      buttons: [QUIT_PROMPT.confirmLabel, QUIT_PROMPT.cancelLabel],
+      defaultId: 0,
+      cancelId: 1,
+      message: QUIT_PROMPT.message,
+      checkboxLabel: QUIT_PROMPT.checkboxLabel,
+      checkboxChecked: false,
+    };
+    const win =
+      mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible()
+        ? mainWindow
+        : null;
+    const result = win
+      ? await dialog.showMessageBox(win, options)
+      : await dialog.showMessageBox(options);
+
+    return {
+      confirmed: result.response === 0,
+      dontAskAgain: result.checkboxChecked,
+    };
+  },
+  quit: () => app.quit(),
+  onError: error => logger.warn('Quit confirmation failed', error),
+});
+
+function buildQuitMenuItem(): MenuItemConstructorOptions {
+  return {
+    label: process.platform === 'darwin' ? `Quit ${app.name}` : 'Exit',
+    accelerator: QUIT_ACCELERATOR,
+    click: (_item, _window, event) => {
+      void requestQuit({ fromKeyboard: !!event.triggeredByAccelerator });
+    },
+  };
 }
 
 async function getRecentConnectionMenuItems(): Promise<
@@ -199,7 +280,7 @@ async function refreshNativeMenus(): Promise<void> {
               { role: 'hideOthers' as const },
               { role: 'unhide' as const },
               { type: 'separator' as const },
-              { role: 'quit' as const },
+              buildQuitMenuItem(),
             ],
           },
         ]
@@ -227,7 +308,7 @@ async function refreshNativeMenus(): Promise<void> {
         },
         ...(process.platform === 'darwin'
           ? [{ role: 'close' as const }]
-          : [{ role: 'quit' as const }]),
+          : [buildQuitMenuItem()]),
       ],
     },
     {
@@ -332,6 +413,10 @@ async function bootstrap(): Promise<void> {
     logsPath: app.getPath('logs'),
   });
 
+  // Hiện cửa sổ ngay: mở một splash.html cục bộ ngay khi whenReady
+  attachMainWindow(createWindow());
+  logger.info('Main window opened with splash screen');
+
   if (IS_DEV) {
     appServerUrl = DEV_SERVER_URL;
     logger.info('Using Electron dev server URL', { url: appServerUrl });
@@ -356,15 +441,21 @@ async function bootstrap(): Promise<void> {
   );
   logger.info('Electron IPC handlers registered');
 
-  attachMainWindow(createWindow(appServerUrl));
-  logger.info('Main window attached');
   await refreshNativeMenus();
   logger.info('Native application menus refreshed');
+
+  // Chuyển sang URL của sidecar khi nó sẵn sàng
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    logger.info('Transitioning main window from splash to sidecar URL', {
+      url: appServerUrl,
+    });
+    void mainWindow.loadURL(buildAppUrl(appServerUrl, '/'));
+  }
 
   app.on('activate', () => {
     logger.info('App activate event received');
     if (BrowserWindow.getAllWindows().length === 0) {
-      attachMainWindow(createWindow(appServerUrl!));
+      attachMainWindow(createWindow(appServerUrl ?? undefined));
       logger.info('Recreated main window after activate');
     }
 

@@ -1,8 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import { DatabaseClientType } from '~/core/constants/database-client-type';
 import { normalizeConnectionError } from '~/server/infrastructure/driver/connection-error';
+import { ConnectionInitializationError } from '~/server/infrastructure/driver/initialization';
 
 describe('normalizeConnectionError', () => {
+  it('maps ConnectionInitializationError to its own message', () => {
+    const res = normalizeConnectionError(
+      new ConnectionInitializationError(
+        Object.assign(
+          new Error('password authentication failed for user "x"'),
+          { code: '28P01' }
+        )
+      ),
+      { type: DatabaseClientType.POSTGRES }
+    );
+    expect(res.message).toBe(
+      'Initialization SQL failed: password authentication failed for user "x"'
+    );
+    expect(res.hint).toMatch(/Initialization SQL/);
+  });
+
   it('maps ECONNREFUSED to a reachability message', () => {
     const res = normalizeConnectionError(
       Object.assign(new Error('connect ECONNREFUSED 127.0.0.1:5432'), {

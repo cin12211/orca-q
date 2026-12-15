@@ -16,8 +16,10 @@ import { Readable } from 'node:stream';
 import { DatabaseClientType } from '~/core/constants/database-client-type';
 import { isDuckDbUnsupportedPlatform } from '~/core/helpers/environment';
 import type { DatabaseField } from '~/core/types';
+import type { IConnectionInitialization } from '~/core/types/entities/connection.entity';
 import { BaseDatabaseAdapter } from './base.adapter';
-import type { RawQueryResult } from './types';
+import { runInitialization } from './initialization';
+import type { DatabaseAdapterOptions, RawQueryResult } from './types';
 
 export const DUCKDB_IN_MEMORY_PATH = ':memory:';
 export const DUCKDB_UNSUPPORTED_PLATFORM_MESSAGE =
@@ -302,7 +304,12 @@ export class DuckDbAdapter extends BaseDatabaseAdapter {
   );
   private releaseRawSession?: () => void;
 
-  constructor(connection: string | Knex.Config['connection']) {
+  private readonly initialization?: IConnectionInitialization;
+
+  constructor(
+    connection: string | Knex.Config['connection'],
+    options: DatabaseAdapterOptions = {}
+  ) {
     const filename = resolveDuckDbFilename(connection);
     assertReadableDuckDbFile(filename);
 
@@ -314,6 +321,7 @@ export class DuckDbAdapter extends BaseDatabaseAdapter {
       knex({ client: DatabaseClientType.POSTGRES })
     );
     this.filename = filename;
+    this.initialization = options.initialization;
   }
 
   private getInstance(): Promise<DuckDBInstance> {
@@ -330,7 +338,23 @@ export class DuckDbAdapter extends BaseDatabaseAdapter {
   }
 
   private async openConnection(): Promise<DuckDBConnection> {
-    return (await this.getInstance()).connect();
+    const connection = await (await this.getInstance()).connect();
+
+    if (!this.initialization) return connection;
+
+    // DuckDB has no pool: every session this adapter opens runs the
+    // Initialization SQL before serving a query, like knex's afterCreate.
+    try {
+      this.initializationState.warnings = await runInitialization(
+        this.initialization,
+        sql => connection.run(sql)
+      );
+    } catch (error) {
+      connection.closeSync();
+      throw error;
+    }
+
+    return connection;
   }
 
   protected async _rawQuery<T = any>(

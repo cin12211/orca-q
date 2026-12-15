@@ -12,12 +12,12 @@ export const useTableSize = ({
 
   const { data, status } = useFetch('/api/tables/size', {
     method: 'POST',
-    body: {
+    body: computed(() => ({
       tableName,
       schema: schemaName,
       ...getConnectionParams(connectionStore.selectedConnection),
-    },
-    key: `table-size-${tableName}-${schemaName}`,
+    })),
+    key: `table-size-${connectionStore.selectedConnection?.id ?? ''}-${tableName}-${schemaName}`,
   });
 
   const tableSize: ComputedRef<{

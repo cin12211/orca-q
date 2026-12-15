@@ -14,32 +14,44 @@ import { MysqlAdapter } from './mysql.adapter';
 import { OracleAdapter } from './oracle.adapter';
 import { PostgresAdapter } from './postgres.adapter';
 import { SqliteAdapter } from './sqlite.adapter';
-import type { IDatabaseAdapter } from './types';
+import type { DatabaseAdapterOptions, IDatabaseAdapter } from './types';
 
 export const DUCKDB_DESKTOP_ONLY_MESSAGE =
   'DuckDB connections are available only in the desktop app.';
 
 type AdapterFactory = (
-  connection: string | Knex.Config['connection']
+  connection: string | Knex.Config['connection'],
+  options: DatabaseAdapterOptions
 ) => IDatabaseAdapter;
 
 const ADAPTER_FACTORIES: Partial<Record<DatabaseClientType, AdapterFactory>> = {
-  [DatabaseClientType.POSTGRES]: connection => new PostgresAdapter(connection),
-  [DatabaseClientType.MYSQL]: connection => new MysqlAdapter(connection),
-  [DatabaseClientType.MARIADB]: connection =>
-    new MysqlAdapter(connection, DatabaseClientType.MARIADB),
-  [DatabaseClientType.ORACLE]: connection => new OracleAdapter(connection),
-  [DatabaseClientType.SQLITE3]: connection => new SqliteAdapter(connection),
-  [DatabaseClientType.COCKROACHDB]: connection =>
-    new CockroachAdapter(connection),
-  [DatabaseClientType.MSSQL]: connection => new MssqlAdapter(connection),
-  [DatabaseClientType.DUCKDB]: connection => new DuckDbAdapter(connection),
+  [DatabaseClientType.POSTGRES]: (connection, options) =>
+    new PostgresAdapter(
+      connection,
+      undefined,
+      DatabaseClientType.POSTGRES,
+      options
+    ),
+  [DatabaseClientType.MYSQL]: (connection, options) =>
+    new MysqlAdapter(connection, DatabaseClientType.MYSQL, options),
+  [DatabaseClientType.MARIADB]: (connection, options) =>
+    new MysqlAdapter(connection, DatabaseClientType.MARIADB, options),
+  [DatabaseClientType.ORACLE]: (connection, options) =>
+    new OracleAdapter(connection, options),
+  [DatabaseClientType.SQLITE3]: (connection, options) =>
+    new SqliteAdapter(connection, options),
+  [DatabaseClientType.COCKROACHDB]: (connection, options) =>
+    new CockroachAdapter(connection, options),
+  [DatabaseClientType.MSSQL]: (connection, options) =>
+    new MssqlAdapter(connection, options),
+  [DatabaseClientType.DUCKDB]: (connection, options) =>
+    new DuckDbAdapter(connection, options),
 };
 
 export function createDatabaseAdapter(
   type: DatabaseClientType,
   connection: string | Knex.Config['connection'],
-  options: ManagedSqliteAdapterOptions = {}
+  options: ManagedSqliteAdapterOptions & DatabaseAdapterOptions = {}
 ): IDatabaseAdapter {
   if (isNoSqlClientType(type)) {
     throw new Error(
@@ -66,5 +78,5 @@ export function createDatabaseAdapter(
     throw new Error(`Database type '${type}' is not supported yet.`);
   }
 
-  return factory(connection);
+  return factory(connection, { initialization: options.initialization });
 }

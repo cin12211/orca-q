@@ -4,7 +4,9 @@ import {
   EConnectionMethod,
   type EConnectionProviderKind,
   type IBrokerConfig,
+  type IConnectionInitialization,
   type IManagedSqliteConfig,
+  type InitializationWarning,
   type ISSLConfig,
   type ISSHConfig,
 } from '~/core/types/entities/connection.entity';
@@ -40,6 +42,7 @@ export async function healthCheckConnection({
   broker,
   ssl,
   ssh,
+  initialization,
 }: {
   url: string;
   type: DatabaseClientType;
@@ -57,8 +60,12 @@ export async function healthCheckConnection({
   broker?: IBrokerConfig;
   ssl?: ISSLConfig;
   ssh?: ISSHConfig;
+  initialization?: IConnectionInitialization;
 }): Promise<
-  { isConnectedSuccess: boolean } & Partial<NormalizedConnectionError>
+  {
+    isConnectedSuccess: boolean;
+    initializationWarnings?: InitializationWarning[];
+  } & Partial<NormalizedConnectionError>
 > {
   let sshTunnelClose: (() => Promise<void>) | undefined;
   let adapter: IDatabaseAdapter | undefined;
@@ -200,15 +207,18 @@ export async function healthCheckConnection({
     adapter = createDatabaseAdapter(type, connection, {
       providerKind: runtimeContext.providerKind,
       managedSqlite,
+      initialization,
     });
     // verifyConnection throws the real driver error (unlike healthCheck, which
     // returns a bare boolean) so failures can be reported with detail.
     await adapter.verifyConnection();
+    const initializationWarnings = [...(adapter.initializationWarnings ?? [])];
     await adapter.destroy();
     if (sshTunnelClose) await sshTunnelClose();
 
     return {
       isConnectedSuccess: true,
+      ...(initializationWarnings.length ? { initializationWarnings } : {}),
     };
   } catch (error: unknown) {
     console.error('Database connection failed:', error);

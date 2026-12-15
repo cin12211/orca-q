@@ -13,3 +13,4 @@ export * from './redisLanguage';
 export * from './shortCutExplainCurrentStatement';
 export * from './shortCutFormatOnSave';
 export * from './mongoQueryLanguage';
+export * from './sqlLanguageSupport';

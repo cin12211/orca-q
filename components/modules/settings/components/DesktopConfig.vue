@@ -2,7 +2,7 @@
 import { Switch } from '#components';
 import { toast } from 'vue-sonner';
 import { useElectronUpdater } from '~/core/composables/useElectronUpdater';
-import { formatBytes, isElectron } from '~/core/helpers';
+import { formatBytes, isElectron, isMacOS } from '~/core/helpers';
 import { useAppConfigStore } from '~/core/stores/appConfigStore';
 
 interface StoragePaths {
@@ -29,6 +29,7 @@ const {
 const appConfigStore = useAppConfigStore();
 const isDevBuild = import.meta.dev;
 const isElectronRuntime = isElectron();
+const quitShortcutLabel = isMacOS() ? '⌘Q' : 'Ctrl+Q';
 const storagePaths = shallowRef<StoragePaths | null>(null);
 const storageError = ref<string | null>(null);
 const isLoadingStoragePaths = ref(false);
@@ -185,6 +186,31 @@ onMounted(() => {
 
 <template>
   <div class="h-full flex flex-col overflow-y-auto gap-4">
+    <div>
+      <h4
+        class="text-sm font-medium leading-7 text-primary flex items-center gap-1 mb-2"
+      >
+        <Icon name="hugeicons:logout-03" class="size-5!" /> Quit
+      </h4>
+
+      <div class="rounded-xl border p-4 flex flex-col gap-4">
+        <div class="flex items-center justify-between gap-4">
+          <div class="flex flex-col gap-0.5">
+            <p class="text-sm">Confirm before quitting</p>
+            <p class="text-xs text-muted-foreground">
+              Ask before {{ quitShortcutLabel }} quits the app. Quitting from
+              the menu or the Dock never asks.
+            </p>
+          </div>
+          <Switch
+            v-model="appConfigStore.confirmBeforeQuit"
+            id="confirm-before-quit-toggle"
+            class="cursor-pointer"
+          />
+        </div>
+      </div>
+    </div>
+
     <div>
       <h4
         class="text-sm font-medium leading-7 text-primary flex items-center gap-1 mb-2"

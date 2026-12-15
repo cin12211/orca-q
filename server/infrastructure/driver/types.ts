@@ -1,6 +1,15 @@
 import { Knex } from 'knex';
 import type { Readable } from 'node:stream';
 import { DatabaseClientType } from '~/core/constants/database-client-type';
+import type {
+  IConnectionInitialization,
+  InitializationWarning,
+} from '~/core/types/entities/connection.entity';
+
+/** Options every SQL adapter constructor accepts. */
+export interface DatabaseAdapterOptions {
+  initialization?: IConnectionInitialization;
+}
 
 export interface RawQueryResult<T = object> {
   rows: T[];
@@ -13,6 +22,8 @@ export interface IDatabaseAdapter {
   readonly knex: Knex;
   readonly dbType: DatabaseClientType;
   readonly connection: string | Knex.Config['connection'];
+  /** Ignore-mode failures from the most recent session's Initialization SQL. */
+  readonly initializationWarnings: InitializationWarning[];
 
   rawQuery<T = any>(sql: string, bindings?: any[]): Promise<T[]>;
   rawOut<T = any>(sql: string, bindings?: any[]): Promise<RawQueryResult<T>>;

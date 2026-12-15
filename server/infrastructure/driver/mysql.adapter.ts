@@ -3,8 +3,44 @@ import type { FieldPacket, ResultSetHeader } from 'mysql2';
 import type { Readable } from 'node:stream';
 import { DatabaseClientType } from '~/core/constants/database-client-type';
 import type { DatabaseField } from '~/core/types';
-import { BaseDatabaseAdapter } from './base.adapter';
-import type { RawQueryResult } from './types';
+import { BaseDatabaseAdapter, type InitializationState } from './base.adapter';
+import { hasInitialization, withInitializationPool } from './initialization';
+import type { DatabaseAdapterOptions, RawQueryResult } from './types';
+
+const runMysqlStatement = (connection: any, sql: string) =>
+  new Promise<void>((resolve, reject) => {
+    connection.query(sql, (error: Error | null) =>
+      error ? reject(error) : resolve()
+    );
+  });
+
+/**
+ * MySQL refuses a multi-statement text unless the session was opened with
+ * `multipleStatements`, so turn it on for connections that carry
+ * Initialization SQL (it is sent to the server as one block).
+ */
+export function withMultipleStatements(
+  connection: string | Knex.Config['connection']
+): string | Knex.Config['connection'] {
+  if (typeof connection === 'string') {
+    try {
+      const url = new URL(connection);
+      url.searchParams.set('multipleStatements', 'true');
+      return url.toString();
+    } catch {
+      return connection;
+    }
+  }
+
+  if (connection && typeof connection === 'object') {
+    return {
+      ...connection,
+      multipleStatements: true,
+    } as Knex.Config['connection'];
+  }
+
+  return connection;
+}
 
 type MysqlQueryRows<T = unknown> = T[] | ResultSetHeader;
 
@@ -64,16 +100,30 @@ function inferMysqlCommand(sql: string) {
 export class MysqlAdapter extends BaseDatabaseAdapter {
   constructor(
     connection: string | Knex.Config['connection'],
-    dbType: DatabaseClientType = DatabaseClientType.MYSQL
+    dbType: DatabaseClientType = DatabaseClientType.MYSQL,
+    options: DatabaseAdapterOptions = {}
   ) {
+    const initializationState: InitializationState = { warnings: [] };
     const knexInstance = knex({
       client: DatabaseClientType.MYSQL2,
-      connection: withMysqlTypeOptions(connection),
-      pool: {
-        min: 1,
-        max: 10,
-        idleTimeoutMillis: 5 * 60 * 1000,
-      },
+      connection: withMysqlTypeOptions(
+        hasInitialization(options.initialization)
+          ? withMultipleStatements(connection)
+          : connection
+      ),
+      pool: withInitializationPool(
+        {
+          min: 1,
+          max: 10,
+          idleTimeoutMillis: 5 * 60 * 1000,
+        },
+        options.initialization,
+        runMysqlStatement,
+        warnings => {
+          initializationState.warnings = warnings;
+        },
+        (connection: { destroy: () => void }) => connection.destroy()
+      ),
       log: {
         warn(message) {
           console.warn('[MysqlAdapter]', message);
@@ -91,6 +141,7 @@ export class MysqlAdapter extends BaseDatabaseAdapter {
     });
 
     super(dbType, connection, knexInstance);
+    this.initializationState = initializationState;
   }
 
   private async queryWithMetadata<T = unknown>(

@@ -2,6 +2,7 @@ import type { ISSHConfig, ISSLConfig } from '~/components/modules/connection';
 import { DatabaseClientType } from '~/core/constants/database-client-type';
 import type {
   EConnectionProviderKind,
+  IConnectionInitialization,
   IManagedSqliteConfig,
 } from '~/core/types/entities/connection.entity';
 
@@ -31,4 +32,5 @@ export interface BaseDatabaseAdapterParams {
   managedSqlite?: IManagedSqliteConfig;
   ssl?: ISSLConfig;
   ssh?: ISSHConfig;
+  initialization?: IConnectionInitialization;
 }

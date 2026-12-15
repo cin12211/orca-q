@@ -2,7 +2,7 @@
 
 **Document Type:** Business Analysis - Requirements  
 **Product:** OrcaQ  
-**Last Updated:** 2026-04-23
+**Last Updated:** 2026-11-29
 
 ---
 
@@ -11,186 +11,124 @@
 - [Overview](./OVERVIEW.md)
 - [Product Brief](./PRODUCT_BRIEF.md)
 - [User Flows](./USER_FLOWS.md)
-- [Module Detail Index](./README.md#module-detail-documents)
+- [Module index](./README.md#module-detail-documents)
 
 ## 1. Business Goals
 
-| ID    | Goal                                                                                   |
-| ----- | -------------------------------------------------------------------------------------- |
-| BG-01 | Provide a friendly database editor for technical and non-technical users               |
-| BG-02 | Support multiple database engines through a consistent product experience              |
-| BG-03 | Support multiple platform delivery models: web, npx, Docker, and desktop app           |
-| BG-04 | Organize database work by workspace so each workspace can represent a project          |
-| BG-05 | Allow each workspace to contain multiple connections representing project environments |
-| BG-06 | Make environment context visible by assigning tags to connections                      |
-| BG-07 | Reduce production mistakes by making high-risk environments clear before user actions  |
+| ID    | Goal                                                                               |
+| ----- | ---------------------------------------------------------------------------------- |
+| BG-01 | Friendly client for technical and non-technical users                              |
+| BG-02 | Many engines (SQL, Redis, MongoDB, RabbitMQ, Kafka) with one consistent experience |
+| BG-03 | Web, npx, Docker and desktop delivery                                              |
+| BG-04 | Organize work by workspace                                                         |
+| BG-05 | Make environment context visible through tags                                      |
+| BG-06 | Reduce production mistakes through Strict Mode and Safe Mode                       |
+| BG-07 | Let AI clients use saved connections safely (MCP, desktop)                         |
 
-## 2. Personas
+## 2. Functional Requirements
 
-| Persona             | Description                                                             | Success Outcome                                                                  |
-| ------------------- | ----------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| Technical user      | Developer, DBA, DevOps engineer, or analyst with SQL/database knowledge | Can connect, query, inspect schemas, and manage data efficiently                 |
-| Semi-technical user | QA, support, implementation, or operations user                         | Can identify the right environment and inspect data safely                       |
-| Non-technical user  | Product, business, or internal user with limited database knowledge     | Can navigate approved workflows without needing backend-specific knowledge       |
-| Admin user          | Person responsible for organizing workspaces and connections            | Can set up project workspaces, assign environment tags, and manage safe defaults |
+Each module document holds the detailed rules; this list is the summary.
 
-## 3. Functional Requirements
+### 2.1 Workspace — [Workspace](./modules/WORKSPACE.md)
 
-### 3.1 Workspace Management
+| ID       | Requirement                                                                     |
+| -------- | ------------------------------------------------------------------------------- |
+| FR-WS-01 | Create, edit (name, icon, description), search and delete workspaces            |
+| FR-WS-02 | Deleting a workspace removes its connections, tabs, query files, state and logs |
+| FR-WS-03 | Opening a workspace requires choosing a connection                              |
 
-| ID       | Requirement                                                                             | Priority |
-| -------- | --------------------------------------------------------------------------------------- | -------- |
-| FR-WS-01 | Users can create a workspace to represent a project or business context                 | Must     |
-| FR-WS-02 | Users can view all workspaces from a workspace selection screen                         | Must     |
-| FR-WS-03 | Users can update workspace name, icon, and description                                  | Should   |
-| FR-WS-04 | Users can delete a workspace when it is no longer needed                                | Should   |
-| FR-WS-05 | Deleting a workspace removes or invalidates its related connections and workspace state | Must     |
+### 2.2 Connection — [Connection](./modules/CONNECTION.md), [Families](./modules/DATABASE_FAMILIES.md)
 
-### 3.2 Connection Management
+| ID        | Requirement                                                                              |
+| --------- | ---------------------------------------------------------------------------------------- |
+| FR-CON-01 | Create connections by `string`, `form`, `file` (SQLite, DuckDB) or `managed` (D1, Turso) |
+| FR-CON-02 | A new connection is saved only after a successful health check                           |
+| FR-CON-03 | Failed tests show driver message, hint and detail, and keep the form                     |
+| FR-CON-04 | SSL and SSH tunnel for network engines (no SSH for Kafka)                                |
+| FR-CON-05 | Create an empty SQLite or DuckDB file with creation options, never overwriting           |
+| FR-CON-06 | Enforce minimum versions for SQL Server, CockroachDB, Oracle                             |
 
-| ID        | Requirement                                                                                                      | Priority |
-| --------- | ---------------------------------------------------------------------------------------------------------------- | -------- |
-| FR-CON-01 | Users can create multiple connections inside a workspace                                                         | Must     |
-| FR-CON-02 | Each connection belongs to exactly one workspace                                                                 | Must     |
-| FR-CON-03 | Users can name a connection based on its environment or purpose                                                  | Must     |
-| FR-CON-04 | Users can test a connection before or after saving it                                                            | Must     |
-| FR-CON-05 | Users can create connections through supported methods such as connection string, form, or file where applicable | Must     |
-| FR-CON-06 | Failed connection tests show actionable error messages without deleting saved connection data                    | Must     |
-| FR-CON-07 | Users can edit or delete connections when project access changes                                                 | Should   |
+### 2.3 Environment Tags & Strict Mode — [Env Tags](./modules/ENV_TAGS.md)
 
-### 3.3 Environment Tag Management
+| ID        | Requirement                                                                         |
+| --------- | ----------------------------------------------------------------------------------- |
+| FR-TAG-01 | Seed `prod` (strict), `uat`, `test`, `dev`, `local`                                 |
+| FR-TAG-02 | Create, edit and delete custom tags (unique name, ≤10 chars, 14 colors)             |
+| FR-TAG-03 | Opening a strict connection requires typing `this is prod`                          |
+| FR-TAG-04 | Strict connections force Safe Mode for Quick Query and Schemas context-menu changes |
+| FR-TAG-05 | Broker writes on strict connections ask for confirmation                            |
 
-| ID        | Requirement                                                                                           | Priority |
-| --------- | ----------------------------------------------------------------------------------------------------- | -------- |
-| FR-TAG-01 | The app provides default environment tags: local, dev, test, uat, and prod                            | Must     |
-| FR-TAG-02 | Users can assign one or more environment tags to a connection                                         | Must     |
-| FR-TAG-03 | Users can visually identify connection tags in connection lists and relevant connection context areas | Must     |
-| FR-TAG-04 | System tags cannot be deleted by users                                                                | Must     |
-| FR-TAG-05 | Users can create custom environment tags for organization-specific environments                       | Should   |
-| FR-TAG-06 | Users can configure tag color and strict-mode behavior                                                | Should   |
-| FR-TAG-07 | Deleting a custom tag removes it from assigned connections                                            | Must     |
-| FR-TAG-08 | Connections tagged with strict-mode tags require additional confirmation for risky actions            | Must     |
+### 2.4 SQL Workflows
 
-### 3.4 Multi-Database Support
+| ID        | Requirement                                                                                                             |
+| --------- | ----------------------------------------------------------------------------------------------------------------------- |
+| FR-SQL-01 | Browse schemas (incl. system schemas for PostgreSQL, MySQL, MariaDB), tables, views, functions; DuckDB macros read-only |
+| FR-SQL-02 | Quick Query: filter, sort, paginate, edit, delete, export, structure view — [Quick Query](./modules/QUICK_QUERY.md)     |
+| FR-SQL-03 | Raw Query: run one or several statements, stream, chart, export, edit results — [Raw Query](./modules/RAW_QUERY.md)     |
+| FR-SQL-04 | ERD with five auto layouts — [ERD](./modules/ERD.md)                                                                    |
+| FR-SQL-05 | PostgreSQL roles and permissions — [Role & Permission](./modules/ROLE_PERMISSION.md)                                    |
 
-| ID       | Requirement                                                                                            | Priority |
-| -------- | ------------------------------------------------------------------------------------------------------ | -------- |
-| FR-DB-01 | The app supports PostgreSQL connections                                                                | Must     |
-| FR-DB-02 | The app supports MySQL connections                                                                     | Must     |
-| FR-DB-03 | The app supports MariaDB connections                                                                   | Must     |
-| FR-DB-04 | The app supports Oracle connections                                                                    | Must     |
-| FR-DB-05 | The desktop app supports SQLite file connections                                                       | Must     |
-| FR-DB-06 | Feature availability can vary by database engine when the database adapter does not support a workflow | Must     |
-| FR-DB-07 | Unsupported workflows should be communicated clearly instead of failing silently                       | Should   |
+### 2.5 NoSQL and Brokers
 
-### 3.5 Schema and Structure Exploration
+| ID        | Requirement                                                                                          |
+| --------- | ---------------------------------------------------------------------------------------------------- |
+| FR-NSQ-01 | MongoDB: browse, filter, edit, insert, export documents — [MongoDB](./modules/MONGODB.md)            |
+| FR-NSQ-02 | Redis: key browser, TTL, delete, commands, Pub/Sub — [Redis](./modules/REDIS.md)                     |
+| FR-BRK-01 | RabbitMQ: browse, peek (requeue), publish, users, administration — [RabbitMQ](./modules/RABBITMQ.md) |
+| FR-BRK-02 | Kafka: topics, read without commit, live tail, consumer lag, produce — [Kafka](./modules/KAFKA.md)   |
+| FR-BRK-03 | Never delete messages, purge queues or reset offsets                                                 |
 
-| ID        | Requirement                                                                   | Priority |
-| --------- | ----------------------------------------------------------------------------- | -------- |
-| FR-SCH-01 | Users can browse database schemas and objects after selecting a connection    | Must     |
-| FR-SCH-02 | Users can inspect tables, columns, views, and functions where supported       | Must     |
-| FR-SCH-03 | Users can open object details in tabs                                         | Must     |
-| FR-SCH-04 | Users can refresh schema metadata manually                                    | Should   |
-| FR-SCH-05 | Users can understand database relationships through ERD views where supported | Should   |
+### 2.6 Operations
 
-### 3.6 Query Workflows
+| ID        | Requirement                                                                                     |
+| --------- | ----------------------------------------------------------------------------------------------- |
+| FR-OPS-01 | Instance Insights for every family — [Instance Insights](./modules/INSTANCE_INSIGHTS.md)        |
+| FR-OPS-02 | Backup & Restore with native tools; Schema Diff — [Database Tools](./modules/DATABASE_TOOLS.md) |
 
-| ID        | Requirement                                                              | Priority |
-| --------- | ------------------------------------------------------------------------ | -------- |
-| FR-QRY-01 | Users can run raw SQL queries against a selected connection              | Must     |
-| FR-QRY-02 | Users can inspect query results in a table format                        | Must     |
-| FR-QRY-03 | Users can browse and edit table data through Quick Query where supported | Must     |
-| FR-QRY-04 | Data mutations show confirmation when safe mode or strict mode applies   | Must     |
-| FR-QRY-05 | Query errors are shown in a user-understandable way                      | Must     |
-| FR-QRY-06 | Query history is available for traceability where supported              | Should   |
+### 2.7 App
 
-### 3.7 Platform Distribution
+| ID        | Requirement                                                                               |
+| --------- | ----------------------------------------------------------------------------------------- |
+| FR-APP-01 | Global settings, app backup, restore and reset — [Settings](./modules/GLOBAL_SETTINGS.md) |
+| FR-APP-02 | Built-in MCP server with per-session access — [MCP Server](./modules/MCP_SERVER.md)       |
+| FR-APP-03 | Command Palette — [Command Palette](./modules/COMMAND_PALETTE.md)                         |
 
-| ID         | Requirement                                                                                     | Priority |
-| ---------- | ----------------------------------------------------------------------------------------------- | -------- |
-| FR-PLAT-01 | Users can run OrcaQ as a web app                                                                | Must     |
-| FR-PLAT-02 | Users can start OrcaQ through npx for quick local use                                           | Must     |
-| FR-PLAT-03 | Users can run OrcaQ through Docker for self-hosted use                                          | Must     |
-| FR-PLAT-04 | Users can run OrcaQ as a desktop app                                                            | Must     |
-| FR-PLAT-05 | Platform-specific limitations must be documented, such as SQLite file access being desktop-only | Must     |
+## 3. Business Rules
 
-### 3.8 Role and Permission Management
+| ID    | Rule                                                                                        |
+| ----- | ------------------------------------------------------------------------------------------- |
+| BR-01 | A connection belongs to exactly one workspace; `workspaceId` never changes                  |
+| BR-02 | Family decides visible panels, tabs and tools; hidden features carry a reason               |
+| BR-03 | Users & Roles (SQL) and AI Agent are shown only for PostgreSQL                              |
+| BR-04 | A failed re-test never deletes or changes a saved connection                                |
+| BR-05 | SQLite file and DuckDB need the desktop app; DuckDB unavailable on Intel Mac                |
+| BR-06 | System tags cannot be deleted; `prod` is strict by default                                  |
+| BR-07 | Strict connections: typed phrase to open, forced Safe Mode, confirmation for broker writes  |
+| BR-08 | Broker features stay non-destructive, except RabbitMQ administration guarded by Strict Mode |
+| BR-09 | MCP read-only sessions cannot change data; DuckDB and broker MCP tools are always read-only |
+| BR-10 | Multi-statement Raw Query runs stop at the first error and use no transaction               |
 
-| ID        | Requirement                                                                                  | Priority |
-| --------- | -------------------------------------------------------------------------------------------- | -------- |
-| FR-RLP-01 | Users can view database roles and users for the active connection                            | Should   |
-| FR-RLP-02 | Roles are categorized as superusers, login users, and role-only entries                      | Should   |
-| FR-RLP-03 | Users can search roles by role name                                                          | Should   |
-| FR-RLP-04 | Users can open a role detail view from the role tree                                         | Should   |
-| FR-RLP-05 | Role detail shows role attributes, inheritance, database permissions, and object permissions | Should   |
-| FR-RLP-06 | Authorized users can create a role/user where the database adapter supports it               | Should   |
-| FR-RLP-07 | Authorized users can delete a role/user where the database adapter supports it               | Should   |
-| FR-RLP-08 | Authorized users can grant and revoke object permissions                                     | Should   |
-| FR-RLP-09 | Role creation can include optional database, schema, and object grants                       | Could    |
-| FR-RLP-10 | Unsupported role/permission workflows are clearly communicated                               | Must     |
+## 4. Non-Functional Requirements
 
-## 4. Business Rules
+| ID     | Requirement                                                                                         |
+| ------ | --------------------------------------------------------------------------------------------------- |
+| NFR-01 | Friendly UI for non-specialists                                                                     |
+| NFR-02 | Environment context visible near risky actions                                                      |
+| NFR-03 | Actionable errors (driver message, hint, detail)                                                    |
+| NFR-04 | Large data stays responsive: streaming results, lazy schema metadata, ERD draws only visible tables |
+| NFR-05 | MCP endpoint accepts only local requests                                                            |
 
-| ID    | Rule                                                                           |
-| ----- | ------------------------------------------------------------------------------ |
-| BR-01 | A workspace is the top-level container for project database work               |
-| BR-02 | A connection cannot exist without a workspace                                  |
-| BR-03 | A workspace can have zero, one, or many connections                            |
-| BR-04 | A connection can have zero, one, or many environment tags                      |
-| BR-05 | Default system environment tags are seeded for first-time use                  |
-| BR-06 | System environment tags cannot be deleted                                      |
-| BR-07 | The `prod` tag uses strict mode by default                                     |
-| BR-08 | Strict-mode tags should trigger extra confirmation before high-risk operations |
-| BR-09 | A failed connection test must not remove a saved connection                    |
-| BR-10 | SQLite file connections are available only in desktop runtime                  |
-| BR-11 | Role and permission actions require an active connection                       |
-| BR-12 | Create role/user requires adequate database privileges                         |
-| BR-13 | Permission mutations should refresh displayed permission data after success    |
+## 5. Acceptance Criteria (cross-module)
 
-## 5. Non-Functional Requirements
+- Given a project has dev, uat and prod, when connections are created, then each can be tagged and the prod one asks for `this is prod` on open.
+- Given a Kafka connection, when the activity bar renders, then only Schemas and Database Tools appear.
+- Given Safe Mode is off and the connection is strict, when the user saves rows, then the SQL preview appears.
+- Given an MCP read-only session, when the client runs `DELETE`, then it is rejected.
 
-| ID     | Requirement                                                                                     | Priority |
-| ------ | ----------------------------------------------------------------------------------------------- | -------- |
-| NFR-01 | The interface must be friendly and understandable for users who are not backend specialists     | Must     |
-| NFR-02 | Environment context must remain visible enough to reduce accidental work in the wrong database  | Must     |
-| NFR-03 | User-facing errors must be actionable and avoid raw driver-only language when possible          | Must     |
-| NFR-04 | The app should feel fast when switching workspaces, connections, and tabs                       | Should   |
-| NFR-05 | The product should use consistent terminology across web, desktop, Docker, and npx experiences  | Should   |
-| NFR-06 | Workflows that are unavailable for a database engine or platform should provide clear messaging | Should   |
+## 6. Open Questions
 
-## 6. Acceptance Criteria
-
-### Workspace and Connection Model
-
-- Given a user creates a workspace, when they open it, then they can add multiple database connections inside it.
-- Given a project has dev, test, uat, and prod databases, when the user creates connections, then each connection can be named and tagged by environment.
-- Given a connection belongs to a workspace, when another workspace is opened, then the original connection is not mixed into the new workspace.
-
-### Environment Tags
-
-- Given a user opens tag management for the first time, when the app has no custom tags, then the default local, dev, test, uat, and prod tags are available.
-- Given a connection is tagged as prod, when the user performs a risky action, then the app shows additional production-aware confirmation.
-- Given a custom tag is deleted, when connections used that tag, then the tag is removed from those connections.
-
-### Friendly User Experience
-
-- Given a non-technical user opens a workspace, when they view connections, then they can identify the project and environment without reading technical connection details.
-- Given a query fails, when the error is shown, then the message helps the user understand what went wrong or what to check next.
-- Given a workflow is unsupported for a database type or platform, when the user attempts it, then the app explains the limitation.
-
-### Role and Permission Management
-
-- Given a user opens Users & Roles with an active connection, when roles load, then the app shows roles in categorized groups.
-- Given a user lacks permission to create roles, when they inspect the create action, then the app explains why the action is disabled.
-- Given a user grants or revokes privileges for a role, when the operation succeeds, then the role permissions are refreshed.
-- Given a role is selected, when the detail tab opens, then the user can inspect attributes, inheritance, database permissions, and object permissions.
-
-## 7. Open BA Questions
-
-| ID    | Question                                                                                 |
-| ----- | ---------------------------------------------------------------------------------------- |
-| OQ-01 | Should non-technical users have a simplified read-only mode by workspace or connection?  |
-| OQ-02 | Should environment tags map to permissions, or are they only visual and safety metadata? |
-| OQ-03 | Should prod strict mode be mandatory, or can admins disable it?                          |
-| OQ-04 | Should workspaces support team sharing and role assignment in future releases?           |
-| OQ-05 | Should OrcaQ provide predefined workspace templates for common project setups?           |
+| ID    | Question                                                                             |
+| ----- | ------------------------------------------------------------------------------------ |
+| OQ-01 | Should Raw Query, Redis and MongoDB changes on strict connections need confirmation? |
+| OQ-02 | Should workspaces support sharing and roles?                                         |
+| OQ-03 | Should credentials move to platform secure storage?                                  |

@@ -27,6 +27,7 @@ import {
 import { CreateDatabaseFileDialog } from '../create-database-file';
 import { useConnectionForm } from '../hooks/useConnectionForm';
 import { EConnectionMethod, EManagedSqliteProvider } from '../types';
+import ConnectionInitializationSql from './ConnectionInitializationSql.vue';
 import ConnectionSSHTunnel from './ConnectionSSHTunnel.vue';
 import ConnectionSSLConfig from './ConnectionSSLConfig.vue';
 import ConnectionStatusSection from './ConnectionStatusSection.vue';
@@ -70,6 +71,7 @@ const {
   testErrorMessage,
   testErrorHint,
   testErrorDetail,
+  testInitializationWarnings,
   handleNext,
   handleBack,
   handleTestConnection,
@@ -80,6 +82,7 @@ const {
   structuredTargetLabel,
   structuredTargetPlaceholder,
   canUseNetworkOptions,
+  canUseInitializationSql,
   canCreateDatabaseFile,
   canPickDatabaseFile,
   applyCreatedDatabaseFile,
@@ -636,12 +639,26 @@ watch(testStatus, status => {
               <ConnectionSSHTunnel :form-data="formData" />
             </Accordion>
 
+            <Accordion
+              v-if="canUseInitializationSql"
+              type="single"
+              collapsible
+              :default-value="formData.initSql.trim() ? 'init-sql' : undefined"
+              class="w-full border px-4 rounded-lg shadow"
+            >
+              <ConnectionInitializationSql
+                :form-data="formData"
+                :db-type="dbType"
+              />
+            </Accordion>
+
             <div ref="statusSectionRef">
               <ConnectionStatusSection
                 :test-status="testStatus"
                 :error-message="testErrorMessage"
                 :error-hint="testErrorHint"
                 :error-detail="testErrorDetail"
+                :initialization-warnings="testInitializationWarnings"
               />
             </div>
           </div>

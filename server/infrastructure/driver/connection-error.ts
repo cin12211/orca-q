@@ -1,4 +1,5 @@
 import { DatabaseClientType } from '~/core/constants/database-client-type';
+import { INITIALIZATION_ERROR_CODE } from './initialization';
 import { UNSUPPORTED_SERVER_VERSION_CODE } from './server-version';
 
 /**
@@ -271,6 +272,17 @@ export function normalizeConnectionError(
   const code = getErrorCode(error);
   const text = getErrorText(error);
   const lower = text.toLowerCase();
+
+  // Initialization SQL failures name the failing statement; keep them as-is
+  // instead of matching the driver text (e.g. a permission error) below.
+  if (code === INITIALIZATION_ERROR_CODE) {
+    return {
+      message: text,
+      hint: 'Fix or remove the failing statement in Initialization SQL, or switch its error handling to Ignore.',
+      code,
+      detail: text,
+    };
+  }
 
   // Our own version gate already carries a user-facing message.
   if (code === UNSUPPORTED_SERVER_VERSION_CODE) {

@@ -2,8 +2,9 @@ import knex, { type Knex } from 'knex';
 import type { Readable } from 'node:stream';
 import pg from 'pg';
 import { DatabaseClientType } from '~/core/constants/database-client-type';
-import { BaseDatabaseAdapter } from './base.adapter';
-import type { RawQueryResult } from './types';
+import { BaseDatabaseAdapter, type InitializationState } from './base.adapter';
+import { withInitializationPool } from './initialization';
+import type { DatabaseAdapterOptions, RawQueryResult } from './types';
 
 // Disable pg's automatic type conversions for temporal and precision-sensitive types.
 const RAW = (val: string) => val;
@@ -44,8 +45,10 @@ export class PostgresAdapter extends BaseDatabaseAdapter {
     applicationName: string = 'OrcaQ',
     // Postgres-compatible engines (CockroachDB) reuse this adapter with their
     // own knex client, which shares the `pg` driver and result shape.
-    dbType: DatabaseClientType = DatabaseClientType.POSTGRES
+    dbType: DatabaseClientType = DatabaseClientType.POSTGRES,
+    options: DatabaseAdapterOptions = {}
   ) {
+    const initializationState: InitializationState = { warnings: [] };
     let connectionConfig: string | Knex.Config['connection'] = connection;
 
     if (typeof connectionConfig === 'string') {
@@ -65,11 +68,19 @@ export class PostgresAdapter extends BaseDatabaseAdapter {
     const knexInstance = knex({
       client: dbType,
       connection: connectionConfig,
-      pool: {
-        min: 1,
-        max: 10,
-        idleTimeoutMillis: 5 * 60 * 1000,
-      },
+      pool: withInitializationPool(
+        {
+          min: 1,
+          max: 10,
+          idleTimeoutMillis: 5 * 60 * 1000,
+        },
+        options.initialization,
+        (client: pg.Client, sql) => client.query(sql),
+        warnings => {
+          initializationState.warnings = warnings;
+        },
+        (client: pg.Client) => client.end()
+      ),
       useNullAsDefault: true,
       log: {
         warn(message) {
@@ -88,6 +99,7 @@ export class PostgresAdapter extends BaseDatabaseAdapter {
     });
 
     super(dbType, connection, knexInstance);
+    this.initializationState = initializationState;
   }
 
   protected async _rawQuery<T = any>(

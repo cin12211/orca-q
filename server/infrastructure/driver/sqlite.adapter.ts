@@ -4,8 +4,16 @@ import { Readable } from 'node:stream';
 import type { RunResult } from 'sqlite3';
 import { DatabaseClientType } from '~/core/constants/database-client-type';
 import type { DatabaseField } from '~/core/types';
-import { BaseDatabaseAdapter } from './base.adapter';
-import type { RawQueryResult } from './types';
+import { BaseDatabaseAdapter, type InitializationState } from './base.adapter';
+import { withInitializationPool } from './initialization';
+import type { DatabaseAdapterOptions, RawQueryResult } from './types';
+
+const runSqliteStatement = (connection: any, sql: string) =>
+  new Promise<void>((resolve, reject) => {
+    connection.exec(sql, (error: Error | null) =>
+      error ? reject(error) : resolve()
+    );
+  });
 
 function assertReadableSqliteFile(filename: string) {
   if (filename === ':memory:') {
@@ -94,17 +102,30 @@ function inferSqliteCommand(sql: string) {
 }
 
 export class SqliteAdapter extends BaseDatabaseAdapter {
-  constructor(connection: string | Knex.Config['connection']) {
+  constructor(
+    connection: string | Knex.Config['connection'],
+    options: DatabaseAdapterOptions = {}
+  ) {
     const normalizedConnection = normalizeSqliteConnection(connection);
+    const initializationState: InitializationState = { warnings: [] };
     const knexInstance = knex({
       client: DatabaseClientType.SQLITE3,
       connection: normalizedConnection,
       useNullAsDefault: true,
-      pool: {
-        min: 1,
-        max: 1,
-        idleTimeoutMillis: 5 * 60 * 1000,
-      },
+      pool: withInitializationPool(
+        {
+          min: 1,
+          max: 1,
+          idleTimeoutMillis: 5 * 60 * 1000,
+        },
+        options.initialization,
+        runSqliteStatement,
+        warnings => {
+          initializationState.warnings = warnings;
+        },
+        (connection: any) =>
+          new Promise<void>(resolve => connection.close(() => resolve()))
+      ),
       log: {
         warn(message) {
           console.warn('[SqliteAdapter]', message);
@@ -122,6 +143,7 @@ export class SqliteAdapter extends BaseDatabaseAdapter {
     });
 
     super(DatabaseClientType.SQLITE3, normalizedConnection, knexInstance);
+    this.initializationState = initializationState;
   }
 
   private async all<T = Record<string, unknown>>(

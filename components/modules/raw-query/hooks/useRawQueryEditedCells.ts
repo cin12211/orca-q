@@ -4,7 +4,7 @@ import {
   isObjectCell,
   normalizeEditedCellChange,
 } from '~/core/helpers/cell-value';
-import type { MappedRawColumn } from '../interfaces';
+import type { MappedRawColumn } from '../types';
 import type { RawQueryEditedCell } from '../utils/buildRawQueryUpdates';
 
 interface UseRawQueryEditedCellsOptions {

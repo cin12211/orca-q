@@ -14,7 +14,7 @@ import {
   useRawQueryMutation,
   useRawQueryRelationPreview,
 } from '../../hooks';
-import type { ExecutedResultItem, MappedRawColumn } from '../../interfaces';
+import type { ExecutedResultItem, MappedRawColumn } from '../../types';
 import {
   buildRawQueryColumnDefs,
   type RawQueryDirtyTracker,
@@ -32,6 +32,8 @@ const props = defineProps<{
   formattedData: Record<string, any>[];
   executeLoading: boolean;
   isStreaming: boolean;
+  /** Turns off cell editing (multi-statement results are view only). */
+  readOnly?: boolean;
 }>();
 
 const rawQueryTableRef = ref<InstanceType<typeof BaseDataGrid>>();
@@ -85,6 +87,16 @@ const showNoResultsEmptyState = computed(
     !props.isStreaming
 );
 
+// While a query runs (streaming, or a non-streamed EXPLAIN) and no row has
+// arrived yet, show a running state. Otherwise the grid renders its own
+// empty overlay and reads "No Results" before the first batch lands.
+const showWaitingForRows = computed(
+  () =>
+    (props.isStreaming || props.executeLoading) &&
+    props.formattedData.length === 0 &&
+    !props.activeTab.metadata.executeErrors
+);
+
 const reservedTables = computed(() => {
   const connectionId = props.activeTab.metadata.connection?.id;
   if (!connectionId) return [];
@@ -99,7 +111,7 @@ const reservedTables = computed(() => {
 const tableGroups = computed(() => groupColumnsByTable(props.activeTabColumns));
 
 const isEditingEnabled = computed(() => {
-  if (props.isStreaming) return false;
+  if (props.readOnly || props.isStreaming) return false;
   for (const [, group] of tableGroups.value) {
     if (group.primaryKeyFields.length > 0) return true;
   }
@@ -367,6 +379,15 @@ useHotkeys(
       desc="The query returned no records."
       class="h-full"
     />
+
+    <div
+      v-else-if="showWaitingForRows"
+      data-testid="raw-query-waiting-for-rows"
+      class="flex h-full flex-col items-center justify-center gap-2 text-muted-foreground"
+    >
+      <Icon name="hugeicons:loading-03" class="size-6! animate-spin" />
+      <p class="text-sm">Running query…</p>
+    </div>
 
     <template v-else>
       <RawQueryResultControlBar

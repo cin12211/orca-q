@@ -72,7 +72,7 @@ function toOptionalString(value: unknown): string | undefined {
   return value === null || value === undefined ? undefined : String(value);
 }
 
-function fromConnectionRow(row: Record<string, unknown>): Connection {
+export function fromConnectionRow(row: Record<string, unknown>): Connection {
   return {
     id: String(row.id),
     workspaceId: String(row.workspace_id ?? ''),
@@ -94,6 +94,7 @@ function fromConnectionRow(row: Record<string, unknown>): Connection {
     broker: parseJson(row.broker),
     ssl: parseJson(row.ssl),
     ssh: parseJson(row.ssh),
+    initialization: parseJson(row.initialization),
     tagIds: parseJson(row.tag_ids),
     createdAt: String(row.created_at ?? ''),
     updatedAt: toOptionalString(row.updated_at),
