@@ -3,6 +3,7 @@ import { EConnectionMethod } from '~/core/types/entities/connection.entity';
 import {
   deleteRedisKeys,
   getRedisKeyDetail,
+  listRedisKeyPage,
   listRedisKeys,
   updateRedisKeyValue,
 } from '~/server/infrastructure/nosql/redis/redis-browser.service';
@@ -26,7 +27,31 @@ const { clientMock, closeMock, createRedisRuntimeClientMock } = vi.hoisted(
       rPush: vi.fn(),
       sAdd: vi.fn(),
       zAdd: vi.fn(),
+      dbSize: vi.fn(),
+      multi: vi.fn(),
     };
+
+    // Pipelines run the same mocked commands, in order, as one batch.
+    clientMock.multi.mockImplementation(() => {
+      const calls: Array<() => Promise<unknown>> = [];
+      const pipeline = {
+        type: (key: string) => {
+          calls.push(() => clientMock.type(key));
+          return pipeline;
+        },
+        ttl: (key: string) => {
+          calls.push(() => clientMock.ttl(key));
+          return pipeline;
+        },
+        sendCommand: (args: string[]) => {
+          calls.push(() => clientMock.sendCommand(args));
+          return pipeline;
+        },
+        execAsPipeline: () => Promise.all(calls.map(call => call())),
+      };
+
+      return pipeline;
+    });
 
     const closeMock = vi.fn().mockResolvedValue(undefined);
     const createRedisRuntimeClientMock = vi.fn().mockResolvedValue({
@@ -346,5 +371,110 @@ describe('deleteRedisKeys', () => {
     expect(clientMock.unlink).toHaveBeenNthCalledWith(2, keys.slice(500, 1000));
     expect(clientMock.unlink).toHaveBeenNthCalledWith(3, keys.slice(1000));
     expect(result).toEqual({ deletedCount: 1200 });
+  });
+});
+
+describe('listRedisKeyPage', () => {
+  const input = {
+    method: EConnectionMethod.STRING,
+    url: 'redis://127.0.0.1:6379/0',
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    clientMock.select.mockResolvedValue('OK');
+    clientMock.type.mockResolvedValue('string');
+    clientMock.ttl.mockResolvedValue(-1);
+    clientMock.sendCommand.mockResolvedValue(null);
+    clientMock.dbSize.mockResolvedValue(1234);
+  });
+
+  it('lists one folder level: direct keys with type and TTL, child folders with counts', async () => {
+    clientMock.scan.mockResolvedValueOnce({
+      cursor: 0,
+      keys: ['orders:1', 'orders:eu:1', 'orders:eu:2', 'orders:us:1'],
+    });
+    clientMock.ttl.mockImplementation(async (key: string) =>
+      key === 'orders:1' ? 60 : -1
+    );
+
+    const page = await listRedisKeyPage(input, {
+      prefix: 'orders:',
+      mode: 'tree',
+    });
+
+    expect(clientMock.scan).toHaveBeenCalledWith('0', {
+      MATCH: 'orders:*',
+      COUNT: 1000,
+    });
+    expect(page).toEqual({
+      cursor: '0',
+      done: true,
+      keys: [
+        {
+          key: 'orders:1',
+          type: 'string',
+          ttl: 60,
+          memoryUsage: null,
+          memoryUsageHuman: null,
+        },
+      ],
+      folders: [
+        { path: 'orders:eu', name: 'eu', keyCount: 2 },
+        { path: 'orders:us', name: 'us', keyCount: 1 },
+      ],
+      scanned: 4,
+      totalKeys: 1234,
+    });
+    // The list does not ask for per-key memory any more.
+    expect(clientMock.sendCommand).not.toHaveBeenCalled();
+  });
+
+  it('searches on the server, case-insensitively, as one flat list', async () => {
+    clientMock.scan.mockResolvedValueOnce({
+      cursor: 7,
+      keys: ['app:User:1', 'cache:user'],
+    });
+
+    const page = await listRedisKeyPage(input, {
+      search: 'user',
+      mode: 'tree',
+    });
+
+    expect(clientMock.scan).toHaveBeenCalledWith('0', {
+      MATCH: '*[uU][sS][eE][rR]*',
+      COUNT: 1000,
+    });
+    expect(page.keys.map(item => item.key)).toEqual([
+      'app:User:1',
+      'cache:user',
+    ]);
+    expect(page.folders).toEqual([]);
+  });
+
+  it('drops keys that expired between SCAN and the TYPE read', async () => {
+    clientMock.scan.mockResolvedValueOnce({
+      cursor: 0,
+      keys: ['session:1', 'session:2'],
+    });
+    clientMock.type.mockImplementation(async (key: string) =>
+      key === 'session:1' ? 'none' : 'hash'
+    );
+
+    const page = await listRedisKeyPage(input, { mode: 'flat' });
+
+    expect(page.keys.map(item => item.key)).toEqual(['session:2']);
+  });
+
+  it('returns an unfinished empty page when the request was cancelled', async () => {
+    const page = await listRedisKeyPage(input, {
+      mode: 'flat',
+      isAborted: () => true,
+    });
+
+    expect(clientMock.scan).not.toHaveBeenCalled();
+    expect(page).toEqual(
+      expect.objectContaining({ done: false, keys: [], folders: [] })
+    );
   });
 });

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { toast } from 'vue-sonner';
 import { useRedisWorkspace } from '~/components/modules/redis-workspace/hooks/useRedisWorkspace';
 import { DatabaseClientType } from '~/core/constants/database-client-type';
+import { useRedisWorkspaceStore } from '~/core/stores/useRedisWorkspaceStore';
 import { TabViewType } from '~/core/stores/useTabViewsStore';
 import { EConnectionMethod } from '~/core/types/entities/connection.entity';
 
@@ -374,7 +375,7 @@ describe('useRedisWorkspace', () => {
     );
   });
 
-  it('deletes a single key, reloads the sidebar from the server, clears the selection, and shows a success toast', async () => {
+  it('deletes a single key, removes it from the sidebar without a rescan, clears the selection, and shows a success toast', async () => {
     let currentKeys = [
       { key: 'orders:1', type: 'string', ttl: -1 },
       { key: 'orders:2', type: 'string', ttl: -1 },
@@ -409,14 +410,8 @@ describe('useRedisWorkspace', () => {
     });
 
     await flushReactive();
-    await workspace.refreshKeys();
     workspace.session.value!.selectedKey = 'orders:1';
     await flushReactive();
-
-    expect(workspace.keys.value.map(item => item.key)).toEqual([
-      'orders:1',
-      'orders:2',
-    ]);
 
     const callCountBeforeDelete = browserCallCount;
 
@@ -429,8 +424,17 @@ describe('useRedisWorkspace', () => {
         body: expect.objectContaining({ key: 'orders:1' }),
       })
     );
-    expect(browserCallCount).toBe(callCountBeforeDelete + 1);
-    expect(workspace.keys.value.map(item => item.key)).toEqual(['orders:2']);
+    // The sidebar drops the key from what it already loaded: no full rescan.
+    expect(browserCallCount).toBe(callCountBeforeDelete);
+    expect(useRedisWorkspaceStore().keysChange).toEqual(
+      expect.objectContaining({
+        connectionId: 'redis-conn',
+        databaseIndex: 0,
+        kind: 'deleted',
+        keys: ['orders:1'],
+      })
+    );
+    expect(currentKeys.map(item => item.key)).toEqual(['orders:2']);
     expect(workspace.session.value!.selectedKey).toBeNull();
     expect(toast.success).toHaveBeenCalledWith(
       'Redis key deleted',
@@ -478,7 +482,7 @@ describe('useRedisWorkspace', () => {
     expect(workspace.session.value!.selectedKey).toBe('orders:2');
   });
 
-  it('deletes multiple keys in bulk, reloads the sidebar from the server, and shows a success toast', async () => {
+  it('deletes multiple keys in bulk, removes them from the sidebar without a rescan, and shows a success toast', async () => {
     let currentKeys = [
       { key: 'orders:1', type: 'string', ttl: -1 },
       { key: 'orders:2', type: 'string', ttl: -1 },
@@ -513,7 +517,6 @@ describe('useRedisWorkspace', () => {
     });
 
     await flushReactive();
-    await workspace.refreshKeys();
     workspace.session.value!.selectedKey = 'inventory:1';
     await flushReactive();
 
@@ -528,8 +531,14 @@ describe('useRedisWorkspace', () => {
         body: expect.objectContaining({ keys: ['orders:1', 'orders:2'] }),
       })
     );
-    expect(browserCallCount).toBe(callCountBeforeDelete + 1);
-    expect(workspace.keys.value.map(item => item.key)).toEqual(['inventory:1']);
+    expect(browserCallCount).toBe(callCountBeforeDelete);
+    expect(useRedisWorkspaceStore().keysChange).toEqual(
+      expect.objectContaining({
+        kind: 'deleted',
+        keys: ['orders:1', 'orders:2'],
+      })
+    );
+    expect(currentKeys.map(item => item.key)).toEqual(['inventory:1']);
     expect(workspace.session.value!.selectedKey).toBe('inventory:1');
     expect(toast.success).toHaveBeenCalledWith(
       'Redis keys deleted',
@@ -614,5 +623,33 @@ describe('useRedisWorkspace', () => {
     const preview = await workspace.previewGroupKeys('orders');
 
     expect(preview).toEqual(['orders:1', 'orders:2']);
+  });
+
+  it('asks the sidebar to reload on refresh instead of scanning every key itself', async () => {
+    mockFetch.mockImplementation(async url => {
+      if (url === '/api/redis/browser/databases') {
+        return [
+          { index: 0, label: 'DB 0', keyCount: 2, expires: 0, avgTtl: null },
+        ];
+      }
+
+      return {};
+    });
+
+    const workspace = useRedisWorkspace({
+      connection: ref(makeConnection()),
+    });
+
+    await flushReactive();
+    await workspace.refreshKeys();
+
+    expect(useRedisWorkspaceStore().keysChange).toEqual(
+      expect.objectContaining({ kind: 'reload', connectionId: 'redis-conn' })
+    );
+    expect(workspace.databases.value).toHaveLength(1);
+    expect(mockFetch).not.toHaveBeenCalledWith(
+      '/api/redis/browser',
+      expect.anything()
+    );
   });
 });

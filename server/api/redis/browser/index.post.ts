@@ -11,6 +11,7 @@ export default defineEventHandler(async event => {
     keyPattern?: string;
     cursor?: string;
     selectedKey?: string;
+    includeMetadata?: boolean;
   } = await readBody(event);
 
   const payload = parseConnectionBody(body);
@@ -19,6 +20,7 @@ export default defineEventHandler(async event => {
     listRedisKeys(payload, {
       cursor: body.cursor,
       keyPattern: body.keyPattern,
+      ...(body.includeMetadata === false ? { includeMetadata: false } : {}),
     }),
     listRedisDatabases(payload, body.databaseIndex),
   ]);

@@ -3,11 +3,21 @@ import type {
   RedisKeyDetail,
   RedisKeyInfo,
   RedisKeyListItem,
+  RedisKeyPageRequest,
+  RedisKeyPageResponse,
   RedisKeyTableColumn,
   RedisKeyTableRow,
   RedisTableKind,
   RedisValueUpdatePayload,
 } from '~/core/types/redis-workspace.types';
+import {
+  buildRedisPrefixPattern,
+  buildRedisSearchPattern,
+  clampKeyPageSize,
+  DEFAULT_SCAN_COUNT,
+  scanRedisKeyPage,
+  type RedisScanClient,
+} from './redis-key-scan';
 import {
   createRedisRuntimeClient,
   parseRedisDatabaseIndex,
@@ -421,50 +431,152 @@ const applyRedisTtl = async (
   await client.expire(key, Math.max(1, Math.floor(ttlSeconds)));
 };
 
-// Safety ceiling only — not a normal-case limit. Fetching "all matching keys"
-// is the correct MVP behavior; this just stops an unbounded request against a
-// pathologically huge keyspace from hanging.
+// Safety ceiling for whole-prefix reads (group overview, delete-group
+// preview). The sidebar browser never uses it: it pages with
+// listRedisKeyPage instead.
 const DEFAULT_KEY_SCAN_LIMIT = 20_000;
+const METADATA_PIPELINE_CHUNK = 500;
 
+type PipelineReply = unknown;
+
+const runPipeline = async (
+  client: RedisClient,
+  keys: string[],
+  addCommands: (multi: ReturnType<RedisClient['multi']>, key: string) => void
+): Promise<PipelineReply[]> => {
+  const replies: PipelineReply[] = [];
+
+  for (
+    let offset = 0;
+    offset < keys.length;
+    offset += METADATA_PIPELINE_CHUNK
+  ) {
+    const multi = client.multi();
+
+    for (const key of keys.slice(offset, offset + METADATA_PIPELINE_CHUNK)) {
+      addCommands(multi, key);
+    }
+
+    try {
+      replies.push(...((await multi.execAsPipeline()) as PipelineReply[]));
+    } catch (error) {
+      // One failed command (e.g. MEMORY USAGE renamed or denied on a managed
+      // Redis) fails the whole pipeline; keep the other replies, with the
+      // failed ones as Error values.
+      const partial = (error as { replies?: unknown }).replies;
+
+      if (!Array.isArray(partial)) {
+        throw error;
+      }
+
+      replies.push(...(partial as PipelineReply[]));
+    }
+  }
+
+  return replies;
+};
+
+const toNumberOrNull = (value: unknown) => {
+  if (value === null || value === undefined || value instanceof Error) {
+    return null;
+  }
+
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+};
+
+/**
+ * TYPE + TTL (and optionally an approximate MEMORY USAGE) for many keys in
+ * one round trip per chunk. Keys that expired or were deleted between SCAN
+ * and this read come back as type `none` and are dropped.
+ */
+const readKeyListMetadata = async (
+  client: RedisClient,
+  keys: string[],
+  options: { memoryUsage: boolean }
+): Promise<RedisKeyListItem[]> => {
+  if (keys.length === 0) {
+    return [];
+  }
+
+  const commandsPerKey = options.memoryUsage ? 3 : 2;
+  const replies = await runPipeline(client, keys, (multi, key) => {
+    multi.type(key).ttl(key);
+
+    if (options.memoryUsage) {
+      // Default sampling (5 elements): a list of thousands of keys must not
+      // walk every element of every value. The key detail view still asks
+      // for an exact figure with SAMPLES 0.
+      multi.sendCommand(['MEMORY', 'USAGE', key]);
+    }
+  });
+
+  const items: RedisKeyListItem[] = [];
+
+  keys.forEach((key, index) => {
+    const base = index * commandsPerKey;
+    const type = replies[base];
+
+    if (typeof type !== 'string' || type === 'none') {
+      return;
+    }
+
+    const ttl = toNumberOrNull(replies[base + 1]) ?? -1;
+    const memoryUsage = options.memoryUsage
+      ? toNumberOrNull(replies[base + 2])
+      : null;
+
+    items.push({
+      key,
+      type,
+      ttl,
+      memoryUsage,
+      memoryUsageHuman: formatBytes(memoryUsage),
+    });
+  });
+
+  return items;
+};
+
+/**
+ * Reads every key matching a pattern, up to a safety ceiling. Used for the
+ * group overview and the delete-group preview, which need the whole group.
+ */
 export async function listRedisKeys(
   input: RedisBrowserInput,
   options?: {
     cursor?: string;
     keyPattern?: string;
     count?: number;
+    includeMetadata?: boolean;
   }
 ) {
   return withSelectedDatabase(input, async client => {
     const scanPattern = options?.keyPattern || '*';
     const keyLimit = options?.count ?? DEFAULT_KEY_SCAN_LIMIT;
-    const scanBatchCount = Math.min(keyLimit, 200);
     const collectedKeys: string[] = [];
     const seenKeys = new Set<string>();
     let cursor = options?.cursor || '0';
-    let truncated = false;
 
     do {
       const scanResult = await client.scan(cursor, {
         MATCH: scanPattern,
-        COUNT: scanBatchCount,
+        COUNT: DEFAULT_SCAN_COUNT,
       });
 
       cursor = `${scanResult.cursor}`;
 
+      // Keep the whole batch: the cursor has already moved past it, so
+      // stopping halfway would drop keys for good.
       for (const key of scanResult.keys) {
-        if (seenKeys.has(key)) {
-          continue;
-        }
-
-        seenKeys.add(key);
-        collectedKeys.push(key);
-
-        if (collectedKeys.length >= keyLimit) {
-          truncated = cursor !== '0';
-          break;
+        if (!seenKeys.has(key)) {
+          seenKeys.add(key);
+          collectedKeys.push(key);
         }
       }
     } while (cursor !== '0' && collectedKeys.length < keyLimit);
+
+    const truncated = cursor !== '0';
 
     if (truncated) {
       console.warn(
@@ -472,28 +584,85 @@ export async function listRedisKeys(
       );
     }
 
-    const keys = await Promise.all(
-      collectedKeys.map(async key => {
-        const [type, ttl, memoryUsage] = await Promise.all([
-          client.type(key),
-          client.ttl(key),
-          getRedisMemoryUsage(client, key),
-        ]);
-
-        return {
-          key,
-          type,
-          ttl,
-          memoryUsage,
-          memoryUsageHuman: formatBytes(memoryUsage),
-        };
-      })
-    );
+    const keys =
+      options?.includeMetadata === false
+        ? collectedKeys.map(key => ({
+            key,
+            type: 'unknown',
+            ttl: -1,
+            memoryUsage: null,
+            memoryUsageHuman: null,
+          }))
+        : await readKeyListMetadata(client, collectedKeys, {
+            memoryUsage: true,
+          });
 
     return {
       cursor,
       truncated,
       keys: keys as RedisKeyListItem[],
+    };
+  });
+}
+
+/**
+ * One page of the sidebar key browser.
+ *
+ * - Tree mode without search: lists the direct keys and child folders of
+ *   `prefix` (lazy, one folder at a time).
+ * - Flat mode, or any search: lists matching keys.
+ * Either way only the returned keys get TYPE/TTL, in a pipeline.
+ */
+export async function listRedisKeyPage(
+  input: RedisBrowserInput,
+  options: RedisKeyPageRequest & { isAborted?: () => boolean } = {}
+): Promise<RedisKeyPageResponse> {
+  return withSelectedDatabase(input, async client => {
+    const search = options.search?.trim() ?? '';
+    const grouped = options.mode !== 'flat' && !search;
+    const prefix = grouped ? (options.prefix ?? '') : '';
+    const match = search
+      ? buildRedisSearchPattern(search)
+      : buildRedisPrefixPattern(prefix);
+
+    const page = await scanRedisKeyPage(client as unknown as RedisScanClient, {
+      cursor: options.cursor,
+      match,
+      pageSize: clampKeyPageSize(options.pageSize),
+      groupPrefix: grouped ? prefix : null,
+      isAborted: options.isAborted,
+    });
+
+    if (page.aborted) {
+      return {
+        cursor: page.cursor,
+        done: false,
+        keys: [],
+        folders: [],
+        scanned: page.scanned,
+        totalKeys: null,
+      };
+    }
+
+    const [keys, totalKeys] = await Promise.all([
+      readKeyListMetadata(client, page.keys, { memoryUsage: false }),
+      safeCommand<number | null>(
+        async () => Number(await client.dbSize()),
+        null
+      ),
+    ]);
+
+    return {
+      cursor: page.cursor,
+      done: page.done,
+      keys,
+      folders: [...page.folders.entries()].map(([path, keyCount]) => ({
+        path,
+        name: path.slice(prefix.length),
+        keyCount,
+      })),
+      scanned: page.scanned,
+      totalKeys,
     };
   });
 }

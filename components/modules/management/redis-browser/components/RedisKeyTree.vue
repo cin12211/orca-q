@@ -4,16 +4,30 @@ import FileTree from '~/components/base/tree-folder/FileTree.vue';
 import type { FileNode } from '~/components/base/tree-folder/types';
 import { formatBytes } from '~/core/helpers/bytes-formatter';
 import { RedisBrowserViewMode } from '~/core/stores/useRedisWorkspaceStore';
-import type { RedisKeyListItem } from '~/core/types/redis-workspace.types';
+import type { useRedisKeyListing } from '../hooks/useRedisKeyListing';
 import { useRedisTreeContextMenu } from '../hooks/useRedisTreeContextMenu';
 import {
+  GROUP_NODE_PREFIX,
+  getKeyNodeId,
   useRedisTreeData,
+  type RedisMoreLoadState,
   type RedisTreeNodeData,
 } from '../hooks/useRedisTreeData';
+import RedisKeyTreeLoadMore from './RedisKeyTreeLoadMore.vue';
+
+type RedisKeyListingState = Pick<
+  ReturnType<typeof useRedisKeyListing>,
+  | 'kind'
+  | 'version'
+  | 'activeListingId'
+  | 'activeListing'
+  | 'totalKeys'
+  | 'getListings'
+>;
 
 const props = withDefaults(
   defineProps<{
-    keys: RedisKeyListItem[];
+    listing: RedisKeyListingState;
     selectedKey?: string | null;
     loading?: boolean;
     searchQuery?: string;
@@ -36,16 +50,52 @@ const emit = defineEmits<{
     prefix: string,
     stats: { keyCount?: number; memoryUsage?: number | null }
   ): void;
+  (e: 'load-more', listingId: string, options: { manual: boolean }): void;
 }>();
 
 const fileTreeRef = useTemplateRef<typeof FileTree | null>('fileTreeRef');
 const flatTreeRef = useTemplateRef<typeof FileTree | null>('flatTreeRef');
 
-const searchQueryRef = toRef(props, 'searchQuery');
-const keysRef = toRef(props, 'keys');
+const viewModeRef = toRef(props, 'viewMode');
 
-const { fileTreeData, flatFileTreeData, defaultFolderOpenIds, visibleKeys } =
-  useRedisTreeData(keysRef, searchQueryRef);
+const { fileTreeData, flatFileTreeData, hasRows, visibleKeyCount } =
+  useRedisTreeData(props.listing, viewModeRef);
+
+const isSearching = computed(() => props.listing.kind.value === 'search');
+
+const activeListing = computed(() => props.listing.activeListing.value);
+
+const formatCount = (value: number) => value.toLocaleString('en-US');
+
+const summary = computed(() => {
+  const listing = activeListing.value;
+
+  if (!listing?.started) {
+    return '';
+  }
+
+  const totalKeys = props.listing.totalKeys.value;
+  const loaded = formatCount(visibleKeyCount.value);
+
+  if (isSearching.value) {
+    const scanned =
+      totalKeys !== null
+        ? `${formatCount(Math.min(listing.scanned, totalKeys))} of ${formatCount(totalKeys)}`
+        : formatCount(listing.scanned);
+
+    return listing.done
+      ? `${formatCount(listing.keys.size)} matches · searched all keys`
+      : `${formatCount(listing.keys.size)} matches so far · scanned ${scanned}`;
+  }
+
+  return totalKeys !== null
+    ? `${loaded} of ${formatCount(totalKeys)} keys loaded`
+    : `${loaded} keys loaded`;
+});
+
+const isEmpty = computed(
+  () => !!activeListing.value?.done && !hasRows.value && !props.loading
+);
 
 const formatTtl = (ttl: number | undefined) => {
   if (ttl === undefined || ttl < 0) {
@@ -82,7 +132,7 @@ const getNodeMeta = (
 ): Array<{ label: string; title: string }> => {
   const data = getRedisNodeData(node);
 
-  if (!data) {
+  if (!data || data.kind === 'more') {
     return [];
   }
 
@@ -90,9 +140,13 @@ const getNodeMeta = (
     const labels: Array<{ label: string; title: string }> = [];
 
     if (typeof data.keyCount === 'number') {
+      const count = `${formatCount(data.keyCount)}${data.keyCountComplete ? '' : '+'}`;
+
       labels.push({
-        label: `${data.keyCount} keys`,
-        title: `Total keys: ${data.keyCount}`,
+        label: `${count} keys`,
+        title: data.keyCountComplete
+          ? `Total keys: ${count}`
+          : `At least ${formatCount(data.keyCount)} keys (still counting)`,
       });
     }
 
@@ -148,9 +202,27 @@ const { contextMenuItems, onRightClickItem, onClearContextMenu } =
   });
 
 const getGroupPrefix = (nodeId: string) =>
-  nodeId.startsWith('redis-group:')
-    ? nodeId.slice('redis-group:'.length)
+  nodeId.startsWith(GROUP_NODE_PREFIX)
+    ? nodeId.slice(GROUP_NODE_PREFIX.length)
     : nodeId;
+
+const getMoreLoadState = (
+  node: FileNode<Record<string, unknown>> | undefined
+): RedisMoreLoadState => getRedisNodeData(node)?.loadState ?? 'idle';
+
+const onAutoLoadMore = (listingId: string) => {
+  emit('load-more', listingId, { manual: false });
+};
+
+/** A click on a "load more" row retries after an error or a pause. */
+const handleMoreClick = (data: RedisTreeNodeData | null) => {
+  if (data?.kind === 'more' && data.listingId) {
+    emit('load-more', data.listingId, { manual: true });
+    return true;
+  }
+
+  return false;
+};
 
 const handleTreeDelete = (nodeId: string, event: KeyboardEvent) => {
   const data = resolveNode(nodeId);
@@ -177,6 +249,10 @@ const handleListClick = (nodeId: string) => {
   const node = flatFileTreeData.value[nodeId];
   const redisKey = node?.data?.redisKey;
 
+  if (handleMoreClick(getRedisNodeData(node))) {
+    return;
+  }
+
   if (node?.data?.kind === 'key' && redisKey) {
     isLocalSelection.value = true;
     emit('select', redisKey);
@@ -187,6 +263,10 @@ const handleTreeClick = (nodeId: string) => {
   const node = fileTreeData.value[nodeId];
   const data = getRedisNodeData(node);
 
+  if (handleMoreClick(data)) {
+    return;
+  }
+
   if (data?.kind === 'key' && data.redisKey) {
     isLocalSelection.value = true;
     emit('select', data.redisKey);
@@ -195,7 +275,8 @@ const handleTreeClick = (nodeId: string) => {
 
   if (data?.kind === 'group') {
     emit('open-group', getGroupPrefix(nodeId), {
-      keyCount: data.keyCount,
+      // A count that is still growing would be shown as the total.
+      keyCount: data.keyCountComplete ? data.keyCount : undefined,
       memoryUsage: data.memoryUsage,
     });
   }
@@ -216,7 +297,7 @@ const focusSelectedKey = (selectedKey: string | null) => {
     return;
   }
 
-  activeRef.focusItem(`redis-key:${selectedKey}`);
+  activeRef.focusItem(getKeyNodeId(selectedKey));
 };
 
 watch(
@@ -256,16 +337,17 @@ defineExpose({
 </script>
 
 <template>
-  <div class="relative h-full flex-1 overflow-hidden">
+  <div class="relative flex h-full flex-1 flex-col overflow-hidden">
     <LoadingOverlay :visible="loading" />
 
-    <div
-      v-if="visibleKeys.length === 0"
-      class="flex h-full items-center justify-center"
-    >
+    <div v-if="isEmpty" class="flex min-h-0 flex-1 items-center justify-center">
       <BaseEmpty
         title="No keys found"
-        desc="No keys matched the current filter. Try adjusting the search or key pattern."
+        :desc="
+          isSearching
+            ? 'No keys match this search in the selected database.'
+            : 'This database has no keys.'
+        "
       />
     </div>
 
@@ -274,19 +356,31 @@ defineExpose({
       :context-menu-items="contextMenuItems"
       @on-clear-context-menu="onClearContextMenu"
     >
-      <div v-if="props.viewMode === RedisBrowserViewMode.Tree" class="h-full">
+      <div
+        v-if="props.viewMode === RedisBrowserViewMode.Tree"
+        class="min-h-0 flex-1"
+      >
         <FileTree
           ref="fileTreeRef"
-          :init-expanded-ids="defaultFolderOpenIds"
+          class="h-full"
           :initial-data="fileTreeData"
           storage-key="redis-key-tree"
-          :search-query="props.searchQuery"
+          :search-query="isSearching ? props.searchQuery : ''"
           :allow-drag-and-drop="false"
           :delay-focus="0"
           @click="handleTreeClick"
           @contextmenu="onRightClickItem"
           @delete="handleTreeDelete"
         >
+          <template #meta="{ node }">
+            <RedisKeyTreeLoadMore
+              v-if="node.data?.kind === 'more'"
+              :key="node.id"
+              :listing-id="String(node.data.listingId)"
+              :load-state="getMoreLoadState(node)"
+              @load="onAutoLoadMore"
+            />
+          </template>
           <template #actions="{ node }">
             <div
               class="flex items-center gap-1.5 text-xxs text-muted-foreground"
@@ -304,9 +398,10 @@ defineExpose({
         </FileTree>
       </div>
 
-      <div v-else class="h-full">
+      <div v-else class="min-h-0 flex-1">
         <FileTree
           ref="flatTreeRef"
+          class="h-full"
           :init-expanded-ids="[]"
           :initial-data="flatFileTreeData"
           storage-key="redis-key-list"
@@ -316,6 +411,15 @@ defineExpose({
           @contextmenu="onRightClickItem"
           @delete="handleTreeDelete"
         >
+          <template #meta="{ node }">
+            <RedisKeyTreeLoadMore
+              v-if="node.data?.kind === 'more'"
+              :key="node.id"
+              :listing-id="String(node.data.listingId)"
+              :load-state="getMoreLoadState(node)"
+              @load="onAutoLoadMore"
+            />
+          </template>
           <template #actions="{ node }">
             <div
               class="flex items-center gap-1.5 text-xxs text-muted-foreground"
@@ -333,5 +437,13 @@ defineExpose({
         </FileTree>
       </div>
     </BaseContextMenu>
+
+    <div
+      v-if="summary"
+      class="shrink-0 truncate border-t px-2 pt-1 text-xxs text-muted-foreground"
+      :title="summary"
+    >
+      {{ summary }}
+    </div>
   </div>
 </template>

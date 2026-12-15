@@ -4,6 +4,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ManagementRedisBrowser from '~/components/modules/management/redis-browser/ManagementRedisBrowser.vue';
 import { TabViewType } from '~/core/stores/useTabViewsStore';
 
+// App start-up may call $fetch before the tests set their own responses.
+const fetchMock = vi.fn().mockResolvedValue({});
+vi.stubGlobal('$fetch', fetchMock);
+
 const openRedisTabMock = vi.fn();
 const openKeyMock = vi.fn();
 const updateTabNameMock = vi.fn();
@@ -20,9 +24,12 @@ const workspaceMock = {
     { index: 2, label: 'DB 2', keyCount: 4, expires: 0, avgTtl: null },
   ]),
   loadingKeys: ref(false),
-  keys: ref([{ key: 'orders:1', type: 'string', ttl: -1 }]),
-  session: ref({ selectedKey: null, viewMode: 'tree' }),
+  session: ref<{ selectedKey: string | null; viewMode?: string }>({
+    selectedKey: null,
+    viewMode: 'tree',
+  }),
   refreshKeys: vi.fn(),
+  refreshDatabases: vi.fn().mockResolvedValue(undefined),
   openKey: openKeyMock,
   focusKey: vi.fn(),
   deleteKey: deleteKeyMock,
@@ -97,6 +104,14 @@ describe('ManagementRedisBrowser', () => {
     workspaceMock.selectedDatabaseIndex.value = 2;
     workspaceMock.keyPattern.value = 'orders:*';
     workspaceMock.session.value = { selectedKey: null, viewMode: 'tree' };
+    fetchMock.mockResolvedValue({
+      cursor: '0',
+      done: true,
+      keys: [{ key: 'orders:1', type: 'string', ttl: -1 }],
+      folders: [],
+      scanned: 1,
+      totalKeys: 1,
+    });
   });
 
   const mountComponent = () =>
@@ -136,16 +151,57 @@ describe('ManagementRedisBrowser', () => {
       },
     });
 
-  it('updates the selected database and refreshes the key list', async () => {
-    const wrapper = mountComponent();
+  it('loads the first page of keys for the selected database', async () => {
+    mountComponent();
+    await flushPromises();
 
-    workspaceMock.session.value = { selectedKey: 'orders:1' };
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/redis/browser/keys',
+      expect.objectContaining({
+        method: 'POST',
+        body: expect.objectContaining({
+          databaseIndex: 2,
+          cursor: '0',
+          mode: 'tree',
+          prefix: '',
+        }),
+      })
+    );
+  });
+
+  it('updates the selected database and starts its key list over', async () => {
+    const wrapper = mountComponent();
+    await flushPromises();
+    fetchMock.mockClear();
+
+    workspaceMock.session.value = { selectedKey: 'orders:1', viewMode: 'tree' };
 
     await (wrapper.vm as any).updateDatabaseIndex(5);
+    await flushPromises();
 
     expect(workspaceMock.selectedDatabaseIndex.value).toBe(5);
     expect(workspaceMock.session.value?.selectedKey).toBeNull();
-    expect(workspaceMock.refreshKeys).toHaveBeenCalledTimes(1);
+    expect(workspaceMock.refreshDatabases).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/redis/browser/keys',
+      expect.objectContaining({
+        body: expect.objectContaining({ databaseIndex: 5, cursor: '0' }),
+      })
+    );
+  });
+
+  it('lists keys flat in list view', async () => {
+    workspaceMock.session.value = { selectedKey: null, viewMode: 'list' };
+    mountComponent();
+    await flushPromises();
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/redis/browser/keys',
+      expect.objectContaining({
+        body: expect.objectContaining({ mode: 'flat' }),
+      })
+    );
+    expect(fetchMock.mock.calls[0][1].body).not.toHaveProperty('prefix');
   });
 
   it('opens the selected Redis key in a browser tab', async () => {

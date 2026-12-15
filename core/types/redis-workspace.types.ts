@@ -70,6 +70,41 @@ export interface RedisBrowserResponse {
   selectedKeyDetail: RedisKeyDetail | null;
 }
 
+export type RedisKeyListingMode = 'tree' | 'flat';
+
+export interface RedisKeyFolderItem {
+  /** Folder path without the trailing delimiter, e.g. `orders:2024`. */
+  path: string;
+  /** Last segment of the path (may be empty for keys like `a::b`). */
+  name: string;
+  /** Keys seen below this folder in the returned page. */
+  keyCount: number;
+}
+
+export interface RedisKeyPageRequest {
+  cursor?: string;
+  /** Tree mode: folder prefix to list, with trailing delimiter ('' = root). */
+  prefix?: string;
+  /** Search box text, matched on the server with SCAN MATCH. */
+  search?: string;
+  mode?: RedisKeyListingMode;
+  pageSize?: number;
+}
+
+export interface RedisKeyPageResponse {
+  cursor: string;
+  /** True once SCAN has walked the whole keyspace for this listing. */
+  done: boolean;
+  /** Tree mode: direct keys of the folder. Flat/search: matching keys. */
+  keys: RedisKeyListItem[];
+  /** Child folders found in this page (tree mode without search only). */
+  folders: RedisKeyFolderItem[];
+  /** Keys SCAN walked for this page, for progress against `totalKeys`. */
+  scanned: number;
+  /** DBSIZE of the selected database, or null when it can't be read. */
+  totalKeys: number | null;
+}
+
 export interface RedisValueUpdatePayload {
   previewKind?: RedisPreviewKind;
   stringFormat?: 'plain' | 'json';
