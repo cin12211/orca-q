@@ -1,8 +1,15 @@
-import { defineComponent, h, KeepAlive, ref } from 'vue';
+import { computed, defineComponent, h, KeepAlive, ref } from 'vue';
 import { mount } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import RedisKeyTree from '~/components/modules/management/redis-browser/components/RedisKeyTree.vue';
-import { useRedisTreeData } from '~/components/modules/management/redis-browser/hooks/useRedisTreeData';
+import {
+  createListing,
+  folderListingId,
+  mergeRedisKeyPage,
+  ROOT_LISTING_ID,
+  type RedisKeyListing,
+  type RedisListingKind,
+} from '~/components/modules/management/redis-browser/utils/redisKeyListing';
 
 const redisKeys = [
   {
@@ -28,77 +35,183 @@ const redisKeys = [
   },
 ];
 
-describe('useRedisTreeData', () => {
-  it('groups redis keys by prefix into FileTree nodes', () => {
-    const { fileTreeData, defaultFolderOpenIds } = useRedisTreeData(
-      ref(redisKeys),
-      ref('')
-    );
+/**
+ * The listing state RedisKeyTree reads, filled the way useRedisKeyListing
+ * fills it: tree mode lists the root and each opened folder, list and search
+ * modes one flat listing.
+ */
+const makeListingState = (
+  kind: RedisListingKind,
+  options: { done?: boolean; paused?: boolean } = {}
+) => {
+  const done = options.done ?? true;
+  const listings = new Map<string, RedisKeyListing>();
+  const activeId = kind === 'tree' ? ROOT_LISTING_ID : kind;
 
-    expect(fileTreeData.value['redis-group:orders']).toMatchObject({
-      name: 'orders',
-      type: 'folder',
-      parentId: null,
-      children: ['redis-key:orders:1', 'redis-key:orders:2'],
+  if (kind === 'tree') {
+    const root = createListing(ROOT_LISTING_ID);
+    mergeRedisKeyPage(root, {
+      cursor: '0',
+      done: true,
+      keys: [],
+      folders: [
+        { path: 'inventory', name: 'inventory', keyCount: 1 },
+        { path: 'orders', name: 'orders', keyCount: 2 },
+      ],
     });
-    expect(fileTreeData.value['redis-key:orders:1']).toMatchObject({
-      name: '1',
-      type: 'file',
-      parentId: 'redis-group:orders',
-      data: {
-        kind: 'key',
-        memoryUsageHuman: '1.0 KB',
-        ttl: 120,
-      },
+    const orders = createListing(folderListingId('orders'), 'orders:');
+    mergeRedisKeyPage(orders, {
+      cursor: '0',
+      done: true,
+      keys: redisKeys.filter(item => item.key.startsWith('orders:')),
+      folders: [],
     });
-    expect(fileTreeData.value['redis-key:inventory:1']).toMatchObject({
-      name: '1',
-      type: 'file',
-      parentId: 'redis-group:inventory',
-      data: {
-        kind: 'key',
-        memoryUsageHuman: '512 B',
-        ttl: -1,
-      },
+    listings.set(root.id, root);
+    listings.set(orders.id, orders);
+  } else {
+    const flat = createListing(activeId);
+    mergeRedisKeyPage(flat, {
+      cursor: done ? '0' : '9',
+      done,
+      keys: redisKeys,
+      folders: [],
+      scanned: redisKeys.length,
     });
-    expect(fileTreeData.value['redis-group:orders']).toMatchObject({
-      data: {
-        kind: 'group',
-        keyCount: 2,
-        memoryUsage: 1280,
-      },
+    flat.paused = !!options.paused;
+    listings.set(flat.id, flat);
+  }
+
+  return {
+    kind: computed(() => kind),
+    version: ref(0),
+    activeListingId: computed(() => activeId),
+    activeListing: computed(() => listings.get(activeId) ?? null),
+    totalKeys: ref<number | null>(10),
+    getListings: () => listings,
+  };
+};
+
+/**
+ * FileTree draws rows through a virtual list, which renders nothing in
+ * happy-dom (no layout). This stand-in draws every row with its meta slot,
+ * which is where the "load more" row starts the next page.
+ */
+const RowsFileTreeStub = defineComponent({
+  name: 'FileTree',
+  props: {
+    initialData: { type: Object, default: () => ({}) },
+  },
+  emits: ['click', 'contextmenu', 'delete'],
+  setup(props, { emit, expose, slots }) {
+    expose({
+      focusItem: vi.fn(),
+      clearSelection: vi.fn(),
+      collapseAll: vi.fn(),
+      expandAll: vi.fn(),
+      isExpandedAll: false,
     });
-    expect(defaultFolderOpenIds.value).toEqual([
-      'redis-group:inventory',
-      'redis-group:orders',
-    ]);
+
+    return () =>
+      h(
+        'div',
+        Object.values(
+          props.initialData as Record<string, { id: string; name: string }>
+        ).map(node =>
+          h('button', { key: node.id, onClick: () => emit('click', node.id) }, [
+            node.name,
+            slots.meta?.({ node }),
+          ])
+        )
+      );
+  },
+});
+
+const mountWithRows = (props: Record<string, unknown>) =>
+  mount(RedisKeyTree, {
+    props: props as never,
+    global: { stubs: { FileTree: RowsFileTreeStub } },
   });
 
-  it('filters key tree data with client-side search while preserving ancestors', () => {
-    const { fileTreeData } = useRedisTreeData(ref(redisKeys), ref('orders:2'));
-
-    expect(Object.keys(fileTreeData.value)).toEqual([
-      'redis-group:orders',
-      'redis-key:orders:2',
-    ]);
-  });
-
+describe('RedisKeyTree lazy listing', () => {
   it('renders full keys in list mode and emits the selected key', async () => {
-    const wrapper = mount(RedisKeyTree, {
-      props: {
-        keys: redisKeys,
-        viewMode: 'list',
-      },
+    const wrapper = mountWithRows({
+      listing: makeListingState('flat'),
+      viewMode: 'list',
     });
 
     const items = wrapper.findAll('button');
 
     expect(wrapper.text()).toContain('inventory:1');
     expect(wrapper.text()).toContain('orders:1');
+    expect(wrapper.text()).toContain('3 of 10 keys loaded');
 
     await items[0]?.trigger('click');
 
     expect(wrapper.emitted('select')).toEqual([['inventory:1']]);
+  });
+
+  it('starts loading a folder when its placeholder row comes on screen', async () => {
+    const listing = makeListingState('tree');
+    listing.getListings().delete(folderListingId('orders'));
+
+    const wrapper = mountWithRows({ listing, viewMode: 'tree' });
+    await wrapper.vm.$nextTick();
+
+    // The stand-in draws every row, closed folders' children included.
+    expect(wrapper.emitted('load-more')).toEqual(
+      expect.arrayContaining([
+        [folderListingId('inventory'), { manual: false }],
+        [folderListingId('orders'), { manual: false }],
+      ])
+    );
+  });
+
+  it('loads the next page as soon as the end of the list is on screen', async () => {
+    const wrapper = mountWithRows({
+      listing: makeListingState('flat', { done: false }),
+      viewMode: 'list',
+    });
+
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.emitted('load-more')?.[0]).toEqual([
+      'flat',
+      { manual: false },
+    ]);
+  });
+
+  it('waits for a click once automatic loading has paused', async () => {
+    const wrapper = mountWithRows({
+      listing: makeListingState('search', { done: false, paused: true }),
+      viewMode: 'list',
+      searchQuery: 'order',
+    });
+
+    await wrapper.vm.$nextTick();
+    expect(wrapper.emitted('load-more')).toBeUndefined();
+    expect(wrapper.text()).toContain('Click to keep searching');
+    expect(wrapper.text()).toContain('3 matches so far');
+
+    const moreRow = wrapper
+      .findAll('button')
+      .find(button => button.text().includes('Click to keep searching'));
+    await moreRow?.trigger('click');
+
+    expect(wrapper.emitted('load-more')?.[0]).toEqual([
+      'search',
+      { manual: true },
+    ]);
+  });
+
+  it('shows the empty state only once the listing is complete and empty', () => {
+    const listing = makeListingState('flat');
+    const flat = listing.getListings().get('flat')!;
+    flat.keys.clear();
+    flat.keyOrder = [];
+
+    const wrapper = mountWithRows({ listing, viewMode: 'list' });
+
+    expect(wrapper.text()).toContain('No keys found');
   });
 });
 
@@ -135,7 +248,7 @@ describe('RedisKeyTree focus behavior', () => {
   it('does not re-focus the row on a direct click (already highlighted by FileTree itself)', async () => {
     const { stub, focusItem } = createFileTreeStub();
     const wrapper = mount(RedisKeyTree, {
-      props: { keys: redisKeys, viewMode: 'list' },
+      props: { listing: makeListingState('flat'), viewMode: 'list' },
       global: { stubs: { FileTree: stub } },
     });
 
@@ -163,7 +276,7 @@ describe('RedisKeyTree focus behavior', () => {
           default: () =>
             this.show
               ? h(RedisKeyTree, {
-                  keys: redisKeys,
+                  listing: makeListingState('flat'),
                   selectedKey: 'inventory:1',
                   viewMode: 'list',
                 })
@@ -212,7 +325,7 @@ describe('RedisKeyTree group click', () => {
   it('emits open-group with the prefix and stats when a folder node is clicked in tree view', async () => {
     const { stub } = createFileTreeStub();
     const wrapper = mount(RedisKeyTree, {
-      props: { keys: redisKeys, viewMode: 'tree' },
+      props: { listing: makeListingState('tree'), viewMode: 'tree' },
       global: { stubs: { FileTree: stub } },
     });
 
@@ -222,7 +335,7 @@ describe('RedisKeyTree group click', () => {
 
     expect(wrapper.emitted('open-group')?.[0]).toEqual([
       'orders',
-      { keyCount: 2, memoryUsage: 1280 },
+      { keyCount: 2, memoryUsage: undefined },
     ]);
     expect(wrapper.emitted('select')).toBeUndefined();
   });
@@ -230,7 +343,7 @@ describe('RedisKeyTree group click', () => {
   it('does not emit select when a folder node is clicked', async () => {
     const { stub } = createFileTreeStub();
     const wrapper = mount(RedisKeyTree, {
-      props: { keys: redisKeys, viewMode: 'tree' },
+      props: { listing: makeListingState('tree'), viewMode: 'tree' },
       global: { stubs: { FileTree: stub } },
     });
 
@@ -247,7 +360,7 @@ describe('RedisKeyTree delete', () => {
   it('emits delete-key with immediate:false on a plain Delete keypress for a focused key', async () => {
     const { stub } = createFileTreeStub();
     const wrapper = mount(RedisKeyTree, {
-      props: { keys: redisKeys, viewMode: 'list' },
+      props: { listing: makeListingState('flat'), viewMode: 'list' },
       global: { stubs: { FileTree: stub } },
     });
 
@@ -267,7 +380,7 @@ describe('RedisKeyTree delete', () => {
   it('emits delete-key with immediate:true when Cmd/Ctrl+Delete is pressed on a focused key', async () => {
     const { stub } = createFileTreeStub();
     const wrapper = mount(RedisKeyTree, {
-      props: { keys: redisKeys, viewMode: 'list' },
+      props: { listing: makeListingState('flat'), viewMode: 'list' },
       global: { stubs: { FileTree: stub } },
     });
 
@@ -287,7 +400,7 @@ describe('RedisKeyTree delete', () => {
   it('emits delete-group with the group prefix when a folder node is deleted via keyboard', async () => {
     const { stub } = createFileTreeStub();
     const wrapper = mount(RedisKeyTree, {
-      props: { keys: redisKeys, viewMode: 'tree' },
+      props: { listing: makeListingState('tree'), viewMode: 'tree' },
       global: { stubs: { FileTree: stub } },
     });
 
@@ -306,7 +419,7 @@ describe('RedisKeyTree delete', () => {
     const { stub: contextMenuStub, getLastItems } = createBaseContextMenuStub();
 
     const wrapper = mount(RedisKeyTree, {
-      props: { keys: redisKeys, viewMode: 'list' },
+      props: { listing: makeListingState('flat'), viewMode: 'list' },
       global: {
         stubs: { FileTree: fileTreeStub, BaseContextMenu: contextMenuStub },
       },

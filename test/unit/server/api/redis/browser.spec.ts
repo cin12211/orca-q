@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { EConnectionMethod } from '~/core/types/entities/connection.entity';
 import browserHandler from '~/server/api/redis/browser/index.post';
 import keysDeleteHandler from '~/server/api/redis/browser/keys.delete';
+import keysPageHandler from '~/server/api/redis/browser/keys.post';
 import valueDeleteHandler from '~/server/api/redis/browser/value.delete';
 import valueHandler from '~/server/api/redis/browser/value.patch';
 
@@ -9,11 +10,13 @@ const {
   readBodyMock,
   readValidatedBodyMock,
   listRedisKeysMock,
+  listRedisKeyPageMock,
   listRedisDatabasesMock,
   getRedisKeyDetailMock,
   updateRedisKeyValueMock,
   deleteRedisKeysMock,
 } = vi.hoisted(() => ({
+  listRedisKeyPageMock: vi.fn(),
   readBodyMock: vi.fn(),
   readValidatedBodyMock: vi.fn(),
   listRedisKeysMock: vi.fn(),
@@ -39,6 +42,7 @@ vi.mock('h3', async importOriginal => {
 
 vi.mock('~/server/infrastructure/nosql/redis/redis-browser.service', () => ({
   listRedisKeys: listRedisKeysMock,
+  listRedisKeyPage: listRedisKeyPageMock,
   listRedisDatabases: listRedisDatabasesMock,
   getRedisKeyDetail: getRedisKeyDetailMock,
   updateRedisKeyValue: updateRedisKeyValueMock,
@@ -218,5 +222,60 @@ describe('Redis browser routes', () => {
       'Validation error: keys must contain at least 1 item'
     );
     expect(deleteRedisKeysMock).not.toHaveBeenCalled();
+  });
+
+  it('forwards a key page request and stops scanning when the client goes away', async () => {
+    readValidatedBodyMock.mockResolvedValue({
+      method: EConnectionMethod.STRING,
+      stringConnection: 'redis://127.0.0.1:6379/0',
+      databaseIndex: 3,
+      cursor: '42',
+      prefix: 'orders:',
+      mode: 'tree',
+      pageSize: 200,
+    });
+    listRedisKeyPageMock.mockResolvedValue({
+      cursor: '0',
+      done: true,
+      keys: [],
+      folders: [],
+      scanned: 0,
+      totalKeys: 10,
+    });
+
+    let onClose: (() => void) | undefined;
+    const event = {
+      node: {
+        req: {
+          once: (name: string, listener: () => void) => {
+            if (name === 'close') {
+              onClose = listener;
+            }
+          },
+        },
+        res: { writableEnded: false },
+      },
+    };
+
+    const result = await keysPageHandler(event as never);
+
+    expect(result).toEqual(expect.objectContaining({ done: true }));
+    expect(listRedisKeyPageMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        url: 'redis://127.0.0.1:6379/0',
+        databaseIndex: 3,
+      }),
+      expect.objectContaining({
+        cursor: '42',
+        prefix: 'orders:',
+        mode: 'tree',
+        pageSize: 200,
+      })
+    );
+
+    const { isAborted } = listRedisKeyPageMock.mock.calls[0][1];
+    expect(isAborted()).toBe(false);
+    onClose?.();
+    expect(isAborted()).toBe(true);
   });
 });

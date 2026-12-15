@@ -1,16 +1,27 @@
 <script setup lang="ts">
+import { refDebounced } from '@vueuse/core';
 import RedisDeleteKeyDialog from '~/components/modules/redis-workspace/components/RedisDeleteKeyDialog.vue';
 import { useRedisWorkspace } from '~/components/modules/redis-workspace/hooks/useRedisWorkspace';
 import RedisDBSelector from '~/components/modules/selectors/RedisDBSelector.vue';
 import { useTabManagement } from '~/core/composables/useTabManagement';
 import { useWorkspaceConnectionRoute } from '~/core/composables/useWorkspaceConnectionRoute';
 import { useManagementConnectionStore } from '~/core/stores';
-import { RedisBrowserViewMode } from '~/core/stores/useRedisWorkspaceStore';
+import {
+  RedisBrowserViewMode,
+  useRedisWorkspaceStore,
+} from '~/core/stores/useRedisWorkspaceStore';
 import { TabViewType, useTabViewsStore } from '~/core/stores/useTabViewsStore';
 import { ManagementSidebarHeader } from '../shared';
 import RedisKeyTree from './components/RedisKeyTree.vue';
+import {
+  isFolderListingId,
+  useRedisKeyListing,
+} from './hooks/useRedisKeyListing';
+
+const SEARCH_DEBOUNCE_MS = 300;
 
 const connectionStore = useManagementConnectionStore();
+const redisWorkspaceStore = useRedisWorkspaceStore();
 const tabViewStore = useTabViewsStore();
 const { openRedisTab } = useTabManagement();
 const { workspaceId } = useWorkspaceConnectionRoute();
@@ -21,7 +32,6 @@ const workspace = useRedisWorkspace({
 });
 const {
   session,
-  keys,
   databases,
   loadingKeys,
   selectedDatabaseIndex,
@@ -51,6 +61,19 @@ const redisBrowserViewModes = [
   },
 ] as const;
 const searchQuery = ref('');
+const debouncedSearch = refDebounced(searchQuery, SEARCH_DEBOUNCE_MS);
+// Clearing the search box applies at once; only typing is debounced.
+const effectiveSearch = computed(() =>
+  searchQuery.value.trim() ? debouncedSearch.value : ''
+);
+
+const keyListing = useRedisKeyListing({
+  connection,
+  databaseIndex: selectedDatabaseIndex,
+  viewMode,
+  search: effectiveSearch,
+});
+const isInitialKeyLoad = computed(() => keyListing.initialLoading.value);
 const treePanelRef = useTemplateRef<InstanceType<typeof RedisKeyTree> | null>(
   'treePanelRef'
 );
@@ -66,7 +89,8 @@ const updateDatabaseIndex = async (value: number) => {
     session.value.selectedKey = null;
   }
 
-  await workspace.refreshKeys();
+  // The key list follows the database index by itself.
+  await workspace.refreshDatabases();
 };
 
 const isRedisBrowserViewMode = (
@@ -99,8 +123,37 @@ const onToggleCollapse = () => {
 };
 
 const onRefreshKeys = async () => {
+  // Tells this list (and any other open view of this database) to start over.
   await workspace.refreshKeys();
 };
+
+const onLoadMore = (listingId: string, options: { manual: boolean }) => {
+  if (isFolderListingId(listingId) && keyListing.kind.value !== 'tree') {
+    return;
+  }
+
+  void keyListing.loadMore(listingId, options);
+};
+
+watch(
+  () => redisWorkspaceStore.keysChange,
+  change => {
+    if (
+      !change ||
+      change.connectionId !== connection.value?.id ||
+      change.databaseIndex !== selectedDatabaseIndex.value
+    ) {
+      return;
+    }
+
+    if (change.kind === 'deleted') {
+      keyListing.removeKeys(change.keys);
+      return;
+    }
+
+    keyListing.reload();
+  }
+);
 
 const openSelectedKey = async (key: string) => {
   await workspace.openKey(key);
@@ -293,7 +346,10 @@ const deleteDialogTargetKeys = computed(() =>
             <Button size="iconSm" variant="ghost" @click="onRefreshKeys">
               <Icon
                 name="hugeicons:redo"
-                :class="['size-4! min-w-4', loadingKeys && 'animate-spin']"
+                :class="[
+                  'size-4! min-w-4',
+                  (loadingKeys || isInitialKeyLoad) && 'animate-spin',
+                ]"
               />
             </Button>
           </TooltipTrigger>
@@ -305,11 +361,12 @@ const deleteDialogTargetKeys = computed(() =>
     <div class="flex min-h-0 flex-1 flex-col overflow-hidden px-2 pb-3">
       <RedisKeyTree
         ref="treePanelRef"
-        :keys="keys"
+        :listing="keyListing"
         :selected-key="selectedKey"
-        :loading="loadingKeys"
-        :search-query="searchQuery"
+        :loading="isInitialKeyLoad"
+        :search-query="effectiveSearch"
         :view-mode="viewMode"
+        @load-more="onLoadMore"
         @select="openSelectedKey"
         @delete-key="onDeleteKeyRequest"
         @delete-group="onDeleteGroupRequest"

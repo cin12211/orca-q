@@ -1,5 +1,6 @@
 import type { ComputedRef, Ref } from 'vue';
 import { toast } from 'vue-sonner';
+import { escapeRedisGlob } from '~/core/helpers/redis-key-pattern';
 import type { Connection } from '~/core/stores';
 import { useRedisWorkspaceStore } from '~/core/stores/useRedisWorkspaceStore';
 import type { RedisWorkspaceSession } from '~/core/stores/useRedisWorkspaceStore';
@@ -29,7 +30,6 @@ export function useRedisWorkspaceBrowser({
   session,
   store,
 }: UseRedisWorkspaceBrowserParams) {
-  const keys = ref<RedisKeyListItem[]>([]);
   const databases = ref<RedisDatabaseOption[]>([]);
   const selectedKeyDetail = shallowRef<RedisKeyDetail | null>(null);
   const selectedKeyInfo = shallowRef<RedisKeyInfo | null>(null);
@@ -51,34 +51,6 @@ export function useRedisWorkspaceBrowser({
   const getDetailCacheKey = (databaseIndex: number, key: string) =>
     `${connection.value?.id}:${databaseIndex}:${key}`;
 
-  const refreshKeys = async () => {
-    if (!connection.value || !session.value) {
-      keys.value = [];
-      databases.value = [];
-      selectedKeyDetail.value = null;
-      return;
-    }
-
-    loadingKeys.value = true;
-
-    try {
-      const result = await $fetch<RedisBrowserResponse>('/api/redis/browser', {
-        method: 'POST',
-        body: {
-          ...buildConnectionBody(connection.value),
-          databaseIndex: session.value.selectedDatabaseIndex,
-          keyPattern: session.value.keyPattern,
-        },
-      });
-
-      keys.value = result.keys;
-      databases.value = result.databases;
-      editUnavailableReason.value = '';
-    } finally {
-      loadingKeys.value = false;
-    }
-  };
-
   const refreshDatabases = async () => {
     if (!connection.value || !session.value) {
       databases.value = [];
@@ -95,6 +67,42 @@ export function useRedisWorkspaceBrowser({
         },
       }
     );
+  };
+
+  const notifyKeysChanged = (kind: 'reload' | 'deleted', changed: string[]) => {
+    if (!session.value) {
+      return;
+    }
+
+    store.notifyKeysChanged({
+      connectionId: session.value.connectionId,
+      databaseIndex: session.value.selectedDatabaseIndex,
+      kind,
+      keys: changed,
+    });
+  };
+
+  /**
+   * The key list itself is paged and lives in the sidebar browser
+   * (useRedisKeyListing). This refreshes the database list (key counts) and
+   * asks the sidebar to reload its pages.
+   */
+  const refreshKeys = async () => {
+    if (!connection.value || !session.value) {
+      databases.value = [];
+      selectedKeyDetail.value = null;
+      return;
+    }
+
+    loadingKeys.value = true;
+
+    try {
+      notifyKeysChanged('reload', []);
+      await refreshDatabases();
+      editUnavailableReason.value = '';
+    } finally {
+      loadingKeys.value = false;
+    }
   };
 
   const refreshSelectedKeyInfo = async (
@@ -327,7 +335,8 @@ export function useRedisWorkspaceBrowser({
       detailCache.delete(deletedCacheKey);
       infoCache.delete(deletedCacheKey);
       await handleDeletedKeySelection([key]);
-      await refreshKeys();
+      notifyKeysChanged('deleted', [key]);
+      void refreshDatabases().catch(() => undefined);
       toast.success('Redis key deleted', {
         description: `Deleted ${key}`,
       });
@@ -362,7 +371,8 @@ export function useRedisWorkspaceBrowser({
         infoCache.delete(cacheKey);
       });
       await handleDeletedKeySelection(keysToDelete);
-      await refreshKeys();
+      notifyKeysChanged('deleted', keysToDelete);
+      void refreshDatabases().catch(() => undefined);
       toast.success('Redis keys deleted', {
         description: `Deleted ${keysToDelete.length} keys`,
       });
@@ -371,7 +381,10 @@ export function useRedisWorkspaceBrowser({
     }
   };
 
-  const listGroupKeys = async (prefix: string): Promise<RedisKeyListItem[]> => {
+  const fetchGroupKeys = async (
+    prefix: string,
+    includeMetadata: boolean
+  ): Promise<RedisKeyListItem[]> => {
     if (!connection.value || !session.value) {
       return [];
     }
@@ -381,20 +394,23 @@ export function useRedisWorkspaceBrowser({
       body: {
         ...buildConnectionBody(connection.value),
         databaseIndex: session.value.selectedDatabaseIndex,
-        keyPattern: `${prefix}:*`,
+        // Escape the prefix so keys containing *, ? or [ match literally.
+        keyPattern: `${escapeRedisGlob(prefix)}:*`,
+        ...(includeMetadata ? {} : { includeMetadata: false }),
       },
     });
 
     return result.keys;
   };
 
+  const listGroupKeys = (prefix: string) => fetchGroupKeys(prefix, true);
+
   const previewGroupKeys = async (prefix: string): Promise<string[]> => {
-    const items = await listGroupKeys(prefix);
+    const items = await fetchGroupKeys(prefix, false);
     return items.map(item => item.key);
   };
 
   return {
-    keys,
     databases,
     selectedKeyDetail,
     selectedKeyInfo,
