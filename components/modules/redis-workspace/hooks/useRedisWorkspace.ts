@@ -104,7 +104,9 @@ export function useRedisWorkspace(options: {
               ? value.metadata.selectedKey
               : session.value.selectedKey,
         });
-        await browser.refreshKeys();
+        // The key list lives in the sidebar and loads itself page by page;
+        // opening a tab only needs the database list (key counts).
+        await browser.refreshDatabases();
         void browser.refreshSelectedKeyDetail();
       } finally {
         isSyncingBrowserTabState.value = false;
@@ -133,7 +135,7 @@ export function useRedisWorkspace(options: {
         return;
       }
 
-      browser.refreshKeys();
+      void browser.refreshDatabases();
     }
   );
 
@@ -186,14 +188,15 @@ export function useRedisWorkspace(options: {
         return;
       }
 
-      void browser.refreshKeys();
+      // Browser mode (the sidebar): its key list loads itself, so only the
+      // database list is fetched here.
+      void browser.refreshDatabases();
     },
     { immediate: true }
   );
 
   return {
     session,
-    keys: browser.keys,
     databases: browser.databases,
     selectedKeyDetail: browser.selectedKeyDetail,
     selectedKeyInfo: browser.selectedKeyInfo,
@@ -207,6 +210,7 @@ export function useRedisWorkspace(options: {
     canEditSelectedValue: browser.canEditSelectedValue,
     editUnavailableReason: browser.editUnavailableReason,
     refreshKeys: browser.refreshKeys,
+    refreshDatabases: browser.refreshDatabases,
     openKey: browser.openKey,
     focusKey: browser.focusKey,
     saveSelectedValue: browser.saveSelectedValue,

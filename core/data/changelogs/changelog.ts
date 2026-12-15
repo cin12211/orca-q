@@ -11,6 +11,7 @@ export interface ChangelogEntry {
 // The markdown content will be imported at build time
 export const changelogMeta: Array<{ version: string; date: string }> = [
   { version: '1.1.22', date: '2026-12-15' },
+  { version: '1.1.21', date: '2026-12-15' },
   { version: '1.1.20', date: '2026-12-14' },
   { version: '1.1.19', date: '2026-12-07' },
   { version: '1.1.18', date: '2026-11-28' },
