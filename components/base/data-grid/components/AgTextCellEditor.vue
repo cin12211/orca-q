@@ -116,12 +116,21 @@ const onDraftInput = () => {
   switchError.value = undefined;
 };
 
-/** Re-render the same bytes in another encoding; refuses lossy switches. */
+/**
+ * Re-render the same bytes in another encoding; refuses lossy switches.
+ * An invalid draft keeps its text and is read in the new encoding.
+ */
 const onSelectEncoding = (next: BinaryTextEncoding) => {
   if (next === encoding.value) return;
 
   const bytes = isNull.value ? undefined : encodedBinary.value;
-  if (!isNull.value && !bytes) return;
+  if (!isNull.value && !bytes) {
+    // The draft is not valid in the current view (e.g. text typed while Hex
+    // was on): keep what was typed and read it in the chosen view instead.
+    switchError.value = undefined;
+    encoding.value = next;
+    return;
+  }
 
   const nextText = bytes ? decodeBinaryText(bytes, next) : '';
   if (nextText === undefined) {

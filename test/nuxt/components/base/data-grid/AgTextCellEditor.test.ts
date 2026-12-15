@@ -193,6 +193,24 @@ describe('AgTextCellEditor - binary values are decoded for editing', () => {
     expect(byTest('text-editor-set-null').attributes('disabled')).toBeDefined();
   });
 
+  it('text typed in the wrong view is kept and read in the view picked next', async () => {
+    const { vm, textarea, draft, byTest, selectEncoding, confirm } =
+      mountEditor(null, 'binary');
+
+    await textarea().setValue('hi');
+    expect(byTest('text-editor-error').text()).toContain('Invalid hex');
+
+    await selectEncoding('utf8');
+    expect(draft()).toBe('hi');
+    expect(byTest('text-editor-error').exists()).toBe(false);
+    expect(byTest('text-editor-encoding-utf8').attributes('data-variant')).toBe(
+      'secondary'
+    );
+    await confirm();
+
+    expect(confirmedBytes(vm)).toEqual(bytes(0x68, 0x69));
+  });
+
   it('keeps the original value when closed without confirming', async () => {
     const { vm, textarea, cancel, stopEditing } = mountEditor(
       textBlob,
