@@ -91,12 +91,15 @@ export interface RedisKeyPageRequest {
   pageSize?: number;
 }
 
+/** A key as the sidebar list shows it: no per-key size, to keep pages light. */
+export type RedisKeyPageItem = Pick<RedisKeyListItem, 'key' | 'type' | 'ttl'>;
+
 export interface RedisKeyPageResponse {
   cursor: string;
   /** True once SCAN has walked the whole keyspace for this listing. */
   done: boolean;
   /** Tree mode: direct keys of the folder. Flat/search: matching keys. */
-  keys: RedisKeyListItem[];
+  keys: RedisKeyPageItem[];
   /** Child folders found in this page (tree mode without search only). */
   folders: RedisKeyFolderItem[];
   /** Keys SCAN walked for this page, for progress against `totalKeys`. */

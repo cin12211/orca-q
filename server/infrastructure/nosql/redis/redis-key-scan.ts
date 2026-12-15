@@ -20,7 +20,14 @@ export {
 export const DEFAULT_KEY_PAGE_SIZE = 500;
 export const MIN_KEY_PAGE_SIZE = 50;
 export const MAX_KEY_PAGE_SIZE = 2_000;
+// SCAN COUNT starts at about one page and grows while rounds bring little
+// (a folder whose keys sit in a few subfolders, or a sparse search), so a
+// remote Redis needs few round trips either way. Batches are never split, so
+// starting small keeps dense listings close to the page size.
 export const DEFAULT_SCAN_COUNT = 1_000;
+export const MIN_SCAN_COUNT = 100;
+export const MAX_SCAN_COUNT = 10_000;
+const SCAN_COUNT_GROWTH = 4;
 // Upper bound for one page request. A sparse match on a huge keyspace can
 // need many SCAN rounds; the page returns what it found so far with the cursor
 // so the client can continue instead of the request hanging.
@@ -51,6 +58,7 @@ export interface ScanRedisKeyPageOptions {
   /** Group by delimiter below this prefix; omit for a flat page. */
   groupPrefix?: string | null;
   delimiter?: string;
+  /** Fixed SCAN COUNT; by default it adapts (see MIN/MAX_SCAN_COUNT). */
   scanCount?: number;
   timeBudgetMs?: number;
   isAborted?: () => boolean;
@@ -84,7 +92,9 @@ export async function scanRedisKeyPage(
 ): Promise<RedisScanPage> {
   const now = options.now ?? Date.now;
   const startedAt = now();
-  const scanCount = options.scanCount ?? DEFAULT_SCAN_COUNT;
+  let scanCount =
+    options.scanCount ??
+    Math.min(MAX_SCAN_COUNT, Math.max(MIN_SCAN_COUNT, options.pageSize));
   const timeBudgetMs = options.timeBudgetMs ?? DEFAULT_SCAN_TIME_BUDGET_MS;
   const grouped =
     options.groupPrefix !== undefined && options.groupPrefix !== null;
@@ -124,10 +134,21 @@ export async function scanRedisKeyPage(
       freshKeys.push(key);
     }
 
+    const entriesBefore = entryCount();
+
     if (grouped) {
       groupRedisKeys(freshKeys, options.groupPrefix ?? '', delimiter, groups);
     } else {
       flatKeys.push(...freshKeys);
+    }
+
+    const stillNeeded = options.pageSize - entriesBefore;
+
+    if (
+      options.scanCount === undefined &&
+      entryCount() - entriesBefore < stillNeeded / 2
+    ) {
+      scanCount = Math.min(MAX_SCAN_COUNT, scanCount * SCAN_COUNT_GROWTH);
     }
   } while (
     cursor !== '0' &&

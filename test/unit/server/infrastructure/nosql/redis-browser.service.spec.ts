@@ -405,7 +405,7 @@ describe('listRedisKeyPage', () => {
 
     expect(clientMock.scan).toHaveBeenCalledWith('0', {
       MATCH: 'orders:*',
-      COUNT: 1000,
+      COUNT: 500,
     });
     expect(page).toEqual({
       cursor: '0',
@@ -415,8 +415,6 @@ describe('listRedisKeyPage', () => {
           key: 'orders:1',
           type: 'string',
           ttl: 60,
-          memoryUsage: null,
-          memoryUsageHuman: null,
         },
       ],
       folders: [
@@ -443,7 +441,7 @@ describe('listRedisKeyPage', () => {
 
     expect(clientMock.scan).toHaveBeenCalledWith('0', {
       MATCH: '*[uU][sS][eE][rR]*',
-      COUNT: 1000,
+      COUNT: 500,
     });
     expect(page.keys.map(item => item.key)).toEqual([
       'app:User:1',
@@ -464,6 +462,17 @@ describe('listRedisKeyPage', () => {
     const page = await listRedisKeyPage(input, { mode: 'flat' });
 
     expect(page.keys.map(item => item.key)).toEqual(['session:2']);
+  });
+
+  it('asks SCAN for about one page at a time in the flat list', async () => {
+    clientMock.scan.mockResolvedValueOnce({ cursor: 0, keys: ['a', 'b'] });
+
+    await listRedisKeyPage(input, { mode: 'flat', pageSize: 200 });
+
+    expect(clientMock.scan).toHaveBeenCalledWith('0', {
+      MATCH: '*',
+      COUNT: 200,
+    });
   });
 
   it('returns an unfinished empty page when the request was cancelled', async () => {

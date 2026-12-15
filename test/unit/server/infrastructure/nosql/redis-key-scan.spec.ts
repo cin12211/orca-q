@@ -56,6 +56,32 @@ describe('scanRedisKeyPage', () => {
     expect(page.cursor).toBe('0');
   });
 
+  it('starts SCAN COUNT at about a page and grows it while rounds bring little', async () => {
+    const { client, scan } = createClient([
+      { cursor: 1, keys: [] },
+      { cursor: 2, keys: ['a'] },
+      { cursor: 3, keys: [] },
+      { cursor: 0, keys: [] },
+    ]);
+
+    await scanRedisKeyPage(client, { match: '*a*', pageSize: 200 });
+
+    expect(scan.mock.calls.map(call => call[1].COUNT)).toEqual([
+      200, 800, 3200, 10000,
+    ]);
+  });
+
+  it('keeps SCAN COUNT steady while a dense listing fills the page', async () => {
+    const { client, scan } = createClient([
+      { cursor: 1, keys: Array.from({ length: 150 }, (_, i) => `k${i}`) },
+      { cursor: 0, keys: Array.from({ length: 150 }, (_, i) => `m${i}`) },
+    ]);
+
+    await scanRedisKeyPage(client, { match: '*', pageSize: 200 });
+
+    expect(scan.mock.calls.map(call => call[1].COUNT)).toEqual([200, 200]);
+  });
+
   it('keeps scanning through empty batches of a sparse match', async () => {
     const { client, scan } = createClient([
       { cursor: 1, keys: [] },

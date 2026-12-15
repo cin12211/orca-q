@@ -364,7 +364,7 @@ defineExpose({
           ref="fileTreeRef"
           class="h-full"
           :initial-data="fileTreeData"
-          storage-key="redis-key-tree"
+          storage-key="redis-key-tree-lazy"
           :search-query="isSearching ? props.searchQuery : ''"
           :allow-drag-and-drop="false"
           :delay-focus="0"

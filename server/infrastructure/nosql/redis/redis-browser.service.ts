@@ -625,10 +625,11 @@ export async function listRedisKeyPage(
       ? buildRedisSearchPattern(search)
       : buildRedisPrefixPattern(prefix);
 
+    const pageSize = clampKeyPageSize(options.pageSize);
     const page = await scanRedisKeyPage(client as unknown as RedisScanClient, {
       cursor: options.cursor,
       match,
-      pageSize: clampKeyPageSize(options.pageSize),
+      pageSize,
       groupPrefix: grouped ? prefix : null,
       isAborted: options.isAborted,
     });
@@ -655,7 +656,7 @@ export async function listRedisKeyPage(
     return {
       cursor: page.cursor,
       done: page.done,
-      keys,
+      keys: keys.map(({ key, type, ttl }) => ({ key, type, ttl })),
       folders: [...page.folders.entries()].map(([path, keyCount]) => ({
         path,
         name: path.slice(prefix.length),

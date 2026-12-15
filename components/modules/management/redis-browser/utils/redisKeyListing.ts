@@ -10,11 +10,16 @@ export const FLAT_LISTING_ID = 'flat';
 export const SEARCH_LISTING_ID = 'search';
 const FOLDER_LISTING_PREFIX = 'folder:';
 
-export const DEFAULT_LISTING_PAGE_SIZE = 500;
-// Pages in a row that brought nothing new (a sparse search, or a root whose
-// keys all sit in folders already shown) before automatic loading pauses and
+// Small pages: the first screen needs a few dozen rows, and the next page
+// loads when the end of the list comes into view.
+export const DEFAULT_LISTING_PAGE_SIZE = 200;
+// Pages in a row that brought nothing new before automatic loading pauses and
 // waits for a click. Each page is bounded on the server (~1.5s of SCAN).
-export const MAX_IDLE_ROUNDS = 15;
+// Browsing (a root whose keys all sit in folders already shown) stops soon, so
+// a big keyspace is never walked just to refine folder counts; a sparse search
+// keeps going longer, since its matches may be far in.
+export const MAX_IDLE_ROUNDS = 2;
+export const MAX_SEARCH_IDLE_ROUNDS = 15;
 
 export const folderListingId = (path: string) =>
   `${FOLDER_LISTING_PREFIX}${path}`;
@@ -86,7 +91,13 @@ export function mergeRedisKeyPage(
       newKeys.push(item.key);
     }
 
-    listing.keys.set(item.key, item);
+    listing.keys.set(item.key, {
+      key: item.key,
+      type: item.type,
+      ttl: item.ttl,
+      memoryUsage: null,
+      memoryUsageHuman: null,
+    });
   }
 
   for (const folder of page.folders) {

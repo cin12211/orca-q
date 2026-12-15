@@ -14,6 +14,7 @@ import {
   folderListingId,
   isFolderListingId,
   MAX_IDLE_ROUNDS,
+  MAX_SEARCH_IDLE_ROUNDS,
   mergeRedisKeyPage,
   removeKeysFromListing,
   ROOT_LISTING_ID,
@@ -28,6 +29,7 @@ export {
   folderListingId,
   isFolderListingId,
   MAX_IDLE_ROUNDS,
+  MAX_SEARCH_IDLE_ROUNDS,
   mergeRedisKeyPage,
   removeKeysFromListing,
   ROOT_LISTING_ID,
@@ -280,7 +282,11 @@ export function useRedisKeyListing(params: UseRedisKeyListingParams) {
         listing.idleRounds = 0;
       } else if (!listing.done) {
         listing.idleRounds += 1;
-        listing.paused = listing.idleRounds >= MAX_IDLE_ROUNDS;
+        listing.paused =
+          listing.idleRounds >=
+          (context.kind === 'search'
+            ? MAX_SEARCH_IDLE_ROUNDS
+            : MAX_IDLE_ROUNDS);
       }
     } catch (error) {
       if (controller.signal.aborted || isAbortError(error)) {
@@ -412,17 +418,23 @@ export function useRedisKeyListing(params: UseRedisKeyListingParams) {
     contexts.get(contextKey.value)?.listings ??
     new Map<string, RedisKeyListing>();
 
-  const activeListing = computed(() => {
+  /**
+   * A snapshot of the listing on screen, new on every change. (The listing
+   * object itself is mutated in place: a computed returning it would keep the
+   * same value, and anything reading its fields, like the loading overlay,
+   * would never update.)
+   */
+  const activeListing = computed<Readonly<RedisKeyListing> | null>(() => {
     void version.value;
-    return getListings().get(activeListingId.value) ?? null;
+    const listing = getListings().get(activeListingId.value);
+    return listing ? { ...listing } : null;
   });
 
-  const initialLoading = computed(
-    () =>
-      !!activeListing.value &&
-      activeListing.value.loading &&
-      !activeListing.value.started
-  );
+  const initialLoading = computed(() => {
+    void version.value;
+    const listing = getListings().get(activeListingId.value);
+    return !!listing && listing.loading && !listing.started;
+  });
 
   watch(
     () => [baseKey.value, kind.value, params.search.value.trim()],
