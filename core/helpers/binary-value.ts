@@ -27,15 +27,28 @@ export const isSerializedBinaryValue = (
     return false;
   }
 
+  // Checks the shape and the first byte only: this runs on every grid
+  // render, and scanning every byte of a large BLOB makes the grid lag.
   const candidate = value as { type?: unknown; data?: unknown };
+  if (candidate.type !== 'Buffer' || !Array.isArray(candidate.data)) {
+    return false;
+  }
+
+  const firstByte: unknown = candidate.data[0];
   return (
-    candidate.type === 'Buffer' &&
-    Array.isArray(candidate.data) &&
-    candidate.data.every(
-      byte => Number.isInteger(byte) && byte >= 0 && byte <= MAX_BYTE
-    )
+    firstByte === undefined ||
+    (Number.isInteger(firstByte) &&
+      (firstByte as number) >= 0 &&
+      (firstByte as number) <= MAX_BYTE)
   );
 };
+
+/**
+ * Text form of a cell value for copy and export: binary values become their
+ * `0x…` hex string, anything else is returned unchanged.
+ */
+export const toCopyableBinaryValue = (value: unknown): unknown =>
+  isSerializedBinaryValue(value) ? formatBinaryValue(value) : value;
 
 /** Lower-case hex digits of the bytes, without a prefix. */
 export const binaryValueToHex = (value: SerializedBinaryValue): string =>

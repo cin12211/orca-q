@@ -6,6 +6,10 @@ import {
   type ContextMenuItem,
 } from '~/components/base/context-menu/menuContext.type';
 import {
+  formatBinaryValue,
+  isSerializedBinaryValue,
+} from '~/core/helpers/binary-value';
+import {
   copyColumnData,
   copyRowsData,
   copyToClipboard,
@@ -58,6 +62,10 @@ const copyCurrentCell = () => {
 
   if (value === undefined) {
     return;
+  }
+
+  if (isSerializedBinaryValue(value)) {
+    return copyToClipboard(formatBinaryValue(value));
   }
 
   if (typeof value === 'object' && value !== null) {

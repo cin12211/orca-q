@@ -1,4 +1,5 @@
 import * as oracledb from 'oracledb';
+import pg from 'pg';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   MysqlAdapter,
@@ -9,6 +10,7 @@ import {
   ORACLE_SET_SESSION_DATE_FORMATS_SQL,
   OracleAdapter,
 } from '~/server/infrastructure/driver/oracle.adapter';
+import '~/server/infrastructure/driver/postgres.adapter';
 
 const adapters: { knex: { destroy: () => Promise<void> } }[] = [];
 
@@ -28,6 +30,10 @@ describe('MySQL / MariaDB date handling', () => {
     expect(url.searchParams.get('ssl')).toBe('{}');
     expect(url.username).toBe('u');
     expect(url.pathname).toBe('/app');
+  });
+
+  it('leaves a connection string the URL parser rejects unchanged', () => {
+    expect(withMysqlTypeOptions('not a url')).toBe('not a url');
   });
 
   it('overrides dateStrings=false given in the URL', () => {
@@ -108,5 +114,19 @@ describe('Oracle date handling', () => {
     await vi.waitFor(() => expect(done).toHaveBeenCalled());
 
     expect(done).toHaveBeenCalledWith(error, connection);
+  });
+});
+
+describe('Postgres point / interval handling', () => {
+  it.each([
+    [600, '(1,2)'],
+    [718, '<(1,2),3>'],
+    [1186, '1 day 02:03:04'],
+    [1017, '{"(1,2)"}'],
+    [719, '{"<(1,2),3>"}'],
+    [1187, '{"1 day"}'],
+  ])('keeps oid %i as Postgres text so it saves back', (oid, text) => {
+    const parse = pg.types.getTypeParser(oid as never, 'text');
+    expect(parse(text)).toBe(text);
   });
 });

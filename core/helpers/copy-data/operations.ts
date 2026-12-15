@@ -1,5 +1,6 @@
 import { saveAs } from 'file-saver';
 import Papa from 'papaparse';
+import { toCopyableBinaryValue } from '~/core/helpers/binary-value';
 import { cleanRows, generateSqlInsert } from './formatters';
 import { type ExportFormat, type ColumnCopyFormat } from './types';
 
@@ -43,7 +44,7 @@ export const copyRowsData = (
   }
 
   if (format === 'json') {
-    const cleaned = cleanRows(rows);
+    const cleaned = cleanRows(rows, false, true);
     copyToClipboard(JSON.stringify(cleaned));
     return;
   }
@@ -73,7 +74,7 @@ export const exportData = (
     format === 'csv-with-header' ||
     format === 'csv-no-header' ||
     format === 'tsv';
-  const clean = cleanRows(rows, isCsvOrTsvFormat);
+  const clean = cleanRows(rows, isCsvOrTsvFormat, format !== 'sql');
   const count = clean.length;
   const prefix =
     type === 'selected' ? `selected_${count}_rows` : `all_${count}_rows`;
@@ -125,7 +126,8 @@ export const copyColumnData = (
 
   const rawValues = rows.map(r => r[colId]);
 
-  const displayValues = rawValues.map(v => {
+  const displayValues = rawValues.map(rawValue => {
+    const v = toCopyableBinaryValue(rawValue);
     if (v === null || v === undefined) return '';
     if (typeof v === 'object' && !(v instanceof Date)) return JSON.stringify(v);
     return v;

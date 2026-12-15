@@ -76,11 +76,16 @@ export function withMysqlTypeOptions(
 ): string | Knex.Config['connection'] {
   if (typeof connection === 'string') {
     // knex JSON-parses URL query params into the mysql2 connection options.
-    const url = new URL(connection);
-    for (const [key, value] of Object.entries(MYSQL_TYPE_OPTIONS)) {
-      url.searchParams.set(key, String(value));
+    try {
+      const url = new URL(connection);
+      for (const [key, value] of Object.entries(MYSQL_TYPE_OPTIONS)) {
+        url.searchParams.set(key, String(value));
+      }
+      return url.toString();
+    } catch {
+      // Leave a string the URL parser rejects to the driver, as before.
+      return connection;
     }
-    return url.toString();
   }
 
   if (typeof connection === 'object' && connection !== null) {

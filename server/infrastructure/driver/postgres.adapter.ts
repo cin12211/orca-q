@@ -22,6 +22,18 @@ const TEMPORAL_OIDS = [
   1270, // timetz[]
 ] as const;
 
+// pg decodes these into objects (`{ x, y }`, `{ hours, minutes }`), which the
+// grid can only edit as JSON, and Postgres rejects JSON text for them. Keep
+// Postgres' own text form, which it accepts back on save.
+const OBJECT_DECODED_OIDS = [
+  600, // point
+  718, // circle
+  1186, // interval
+  1017, // point[]
+  719, // circle[]
+  1187, // interval[]
+] as const;
+
 // const PRECISION_OIDS = [
 //   1700, // numeric
 //   1231, // numeric[]
@@ -31,6 +43,7 @@ const TEMPORAL_OIDS = [
 
 [
   ...TEMPORAL_OIDS,
+  ...OBJECT_DECODED_OIDS,
   //...PRECISION_OIDS
 ].forEach(oid =>
   pg.types.setTypeParser(

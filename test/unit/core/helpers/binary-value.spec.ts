@@ -4,6 +4,7 @@ import {
   formatBinarySummary,
   formatBinaryValue,
   isSerializedBinaryValue,
+  toCopyableBinaryValue,
   parseBinaryInput,
 } from '~/core/helpers/binary-value';
 
@@ -21,6 +22,7 @@ describe('binary-value', () => {
     expect(isSerializedBinaryValue({ type: 'Buffer', data: ['1'] })).toBe(
       false
     );
+    expect(isSerializedBinaryValue({ type: 'Buffer', data: [] })).toBe(true);
     expect(isSerializedBinaryValue([1, 2])).toBe(false);
     expect(isSerializedBinaryValue(null)).toBe(false);
   });
@@ -62,5 +64,22 @@ describe('binary-value', () => {
     expect(formatBinarySummary({ type: 'Buffer', data: [1, 2, 3] })).toBe(
       'BINARY - 3 bytes'
     );
+  });
+
+  it('recognises a large binary value quickly', () => {
+    const data = new Array(5_000_000).fill(171);
+    const startedAt = performance.now();
+    for (let index = 0; index < 100; index += 1) {
+      isSerializedBinaryValue({ type: 'Buffer', data });
+    }
+    expect(performance.now() - startedAt).toBeLessThan(50);
+  });
+
+  it('turns binary values into hex for copying and leaves others alone', () => {
+    expect(toCopyableBinaryValue({ type: 'Buffer', data: [0, 171] })).toBe(
+      '0x00ab'
+    );
+    expect(toCopyableBinaryValue('text')).toBe('text');
+    expect(toCopyableBinaryValue(null)).toBeNull();
   });
 });
