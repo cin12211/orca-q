@@ -91,6 +91,8 @@ interface BuildRawQueryColumnDefsOptions {
    */
   dirtyTracker: RawQueryDirtyTracker;
   onOpenRelationPreview: (column: MappedRawColumn, value: unknown) => void;
+  /** Connection type: decides whether `bit` columns hold bytes (MySQL). */
+  dbType?: string;
 }
 
 /**
@@ -110,6 +112,7 @@ export const buildRawQueryColumnDefs = ({
   isEditingEnabled,
   dirtyTracker,
   onOpenRelationPreview,
+  dbType,
 }: BuildRawQueryColumnDefsOptions): ColDef[] => {
   if (!columns.length) return [];
 
@@ -132,8 +135,8 @@ export const buildRawQueryColumnDefs = ({
 
     const fieldType = column.short_type_name || column.type || '';
     const isBinaryColumn =
-      isBinaryColumnType(fieldType) ||
-      isBinaryColumnType(column.type || '') ||
+      isBinaryColumnType(fieldType, dbType) ||
+      isBinaryColumnType(column.type || '', dbType) ||
       sampleRows.some(row =>
         isSerializedBinaryValue(row[column.aliasFieldName])
       );

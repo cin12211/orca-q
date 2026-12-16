@@ -17,7 +17,12 @@ import type {
 const STREAM_BATCH_SIZE = 10_000;
 
 function isPlainObject(value: unknown) {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value) &&
+    !(value instanceof Uint8Array)
+  );
 }
 
 /**

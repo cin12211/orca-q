@@ -397,6 +397,7 @@ const { columns } = useQuickQueryTableColumns(quickQueryTableRef);
           :selected-rows="selectedRows"
           :data="data || []"
           :orderBy="orderBy"
+          :dbType="currentDbType"
           @on-selected-rows="onSelectedRowsChange"
           @update:order-by="onUpdateOrderBy"
           @onOpenBackReferencedTableModal="onOpenBackReferencedTableModal"

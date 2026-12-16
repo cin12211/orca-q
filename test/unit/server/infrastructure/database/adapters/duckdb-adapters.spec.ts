@@ -299,6 +299,19 @@ describe('DuckDB domain adapters', () => {
       ]);
     });
 
+    it('passes BLOBs on as Buffers rather than JSON text', async () => {
+      const { result } = await query().execute(
+        `SELECT '\\xDE\\xAD'::BLOB AS b`
+      );
+      const { rows } = await query().rawExecute(
+        `SELECT '\\xDE\\xAD'::BLOB AS b`
+      );
+
+      expect(Buffer.isBuffer(result[0].b)).toBe(true);
+      expect((result[0].b as Buffer).toString('hex')).toBe('dead');
+      expect((rows[0].b as Buffer).toString('hex')).toBe('dead');
+    });
+
     it('returns row objects with fields', async () => {
       const result = await query().rawExecute(
         'SELECT id, amount FROM sales.orders ORDER BY id LIMIT 1'

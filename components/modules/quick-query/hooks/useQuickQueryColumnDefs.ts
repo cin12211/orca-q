@@ -39,6 +39,7 @@ interface UseQuickQueryColumnDefsOptions {
   isViewOnly: Ref<boolean | undefined>;
   currentTableName: Ref<string>;
   currentSchemaName: Ref<string>;
+  dbType?: Ref<string | undefined>;
   isHaveRelationByFieldName: (columnName: string) => boolean | undefined;
   onUpdateOrderBy: (value: OrderBy) => void;
   onOpenBackReferencedTableModal: (value: RelationModalPayload) => void;
@@ -54,6 +55,7 @@ export const useQuickQueryColumnDefs = ({
   isViewOnly,
   currentTableName,
   currentSchemaName,
+  dbType,
   isHaveRelationByFieldName,
   onUpdateOrderBy,
   onOpenBackReferencedTableModal,
@@ -103,7 +105,7 @@ export const useQuickQueryColumnDefs = ({
       // non-structured column still need the JSON editor/formatter/parser.
       const isObjectFieldValue = (value: unknown) =>
         isObjectCell({ fieldType: type, value });
-      const isBinaryColumn = isBinaryColumnType(type);
+      const isBinaryColumn = isBinaryColumnType(type, dbType?.value);
 
       columns.push({
         headerName: fieldId,

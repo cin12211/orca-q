@@ -601,3 +601,53 @@ sharedGridSuite('raw query grid', () => {
       )?.newValue,
   };
 });
+
+describe('quick query grid - NULL BIT cell picks its editor by engine', () => {
+  const mountBitGrid = (dbType: string) => {
+    const columnTypes = ref([
+      { name: 'id', type: 'int4' },
+      { name: 'flags', type: 'bit(8)' },
+    ]);
+    const { columnDefs } = useQuickQueryColumnDefs({
+      columnTypes,
+      primaryKeyColumns: ref(['id']),
+      foreignKeyColumns: ref([]),
+      foreignKeys: ref([]),
+      orderBy: ref({ columnName: undefined, order: undefined }),
+      isViewOnly: ref(false),
+      currentTableName: ref('items'),
+      currentSchemaName: ref('public'),
+      dbType: ref(dbType),
+      isHaveRelationByFieldName: () => false,
+      onUpdateOrderBy: vi.fn(),
+      onOpenBackReferencedTableModal: vi.fn(),
+      onOpenForwardReferencedTableModal: vi.fn(),
+    });
+
+    return mountGrid({
+      columnDefs: columnDefs.value,
+      rowData: [{ id: 1, flags: null }],
+    });
+  };
+
+  it.each([DatabaseClientType.MYSQL, DatabaseClientType.MARIADB])(
+    'opens the binary popup on %s',
+    dbType => {
+      const gridApi = mountBitGrid(dbType);
+      startEditing(gridApi, 'flags');
+      expect(gridApi.getCellEditorInstances()[0]).toBeInstanceOf(
+        TextPopupEditorStub
+      );
+      gridApi.stopEditing(true);
+    }
+  );
+
+  it('keeps the plain text editor on PostgreSQL, where BIT is text', () => {
+    const gridApi = mountBitGrid(DatabaseClientType.POSTGRES);
+    startEditing(gridApi, 'flags');
+    expect(gridApi.getCellEditorInstances()[0]).not.toBeInstanceOf(
+      TextPopupEditorStub
+    );
+    gridApi.stopEditing(true);
+  });
+});

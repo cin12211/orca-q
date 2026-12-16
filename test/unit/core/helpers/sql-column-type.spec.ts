@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { DatabaseClientType } from '~/core/constants/database-client-type';
 import { isBinaryColumnType } from '~/core/helpers/sql-column-type';
 
 describe('isBinaryColumnType', () => {
@@ -26,4 +27,34 @@ describe('isBinaryColumnType', () => {
       expect(isBinaryColumnType(type)).toBe(false);
     }
   );
+
+  describe('BIT', () => {
+    it.each([
+      DatabaseClientType.MYSQL,
+      DatabaseClientType.MYSQL2,
+      DatabaseClientType.MARIADB,
+    ])('is binary on %s, whose driver returns it as bytes', dbType => {
+      expect(isBinaryColumnType('bit(8)', dbType)).toBe(true);
+      expect(isBinaryColumnType('BIT', dbType)).toBe(true);
+    });
+
+    it.each([
+      DatabaseClientType.POSTGRES,
+      DatabaseClientType.COCKROACHDB,
+      DatabaseClientType.MSSQL,
+      DatabaseClientType.DUCKDB,
+      undefined,
+    ])('is not binary on %s', dbType => {
+      expect(isBinaryColumnType('bit(8)', dbType)).toBe(false);
+    });
+
+    it('leaves other types alone whatever the engine', () => {
+      expect(
+        isBinaryColumnType('varbinary(16)', DatabaseClientType.MYSQL)
+      ).toBe(true);
+      expect(isBinaryColumnType('bit varying', DatabaseClientType.MYSQL)).toBe(
+        false
+      );
+    });
+  });
 });
