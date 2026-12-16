@@ -99,6 +99,14 @@ describe('isObjectCell', () => {
     );
   });
 
+  it('keeps Postgres arrays left as raw text on the plain path', () => {
+    expect(
+      isObjectCell({ fieldType: 'point[]', value: '{"(1,2)","(3,4)"}' })
+    ).toBe(false);
+    expect(isObjectCell({ fieldType: 'interval[]', value: '{}' })).toBe(false);
+    expect(isObjectCell({ fieldType: 'point[]', value: null })).toBe(true);
+  });
+
   it.each([
     ['text', 'hello'],
     ['int4', 42],

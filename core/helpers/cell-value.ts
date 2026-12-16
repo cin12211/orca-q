@@ -8,7 +8,7 @@ import {
   isSerializedBinaryValue,
   parseBinaryInput,
 } from './binary-value';
-import { isStructuredColumnType } from './sql-column-type';
+import { isArrayColumnType, isStructuredColumnType } from './sql-column-type';
 
 export { isSerializedBinaryValue } from './binary-value';
 
@@ -40,7 +40,16 @@ export const isObjectCell = ({
 }: {
   fieldType: string;
   value: unknown;
-}) => isStructuredColumnType(fieldType) || isObjectCellValue(value);
+}) => {
+  // Postgres arrays the driver leaves as raw text (`point[]`, `interval[]`,
+  // `timestamptz[]`, ...) are shown and edited as that literal, like any
+  // other text, instead of as a quoted JSON string.
+  if (isArrayColumnType(fieldType) && typeof value === 'string') {
+    return false;
+  }
+
+  return isStructuredColumnType(fieldType) || isObjectCellValue(value);
+};
 
 /**
  * `valueParser` that hands the editor's raw input to the column's
@@ -82,6 +91,11 @@ export function normalizeEditedCellValue({
     }
 
     if (typeof value === 'string') {
+      // A Postgres array literal (`{1,2}`, `{"(1,2)"}`) goes back as typed;
+      // the database casts it to the column's array type.
+      if (!value.trim().startsWith('[')) {
+        return value;
+      }
       return JSON.parse(value);
     }
   }
