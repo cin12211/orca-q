@@ -16,6 +16,7 @@ import {
   withMultipleStatements,
 } from '~/server/infrastructure/driver/mysql.adapter';
 import {
+  ORACLE_SET_SESSION_DATE_FORMATS_SQL,
   OracleAdapter,
   toOracleInitializationSql,
 } from '~/server/infrastructure/driver/oracle.adapter';
@@ -141,11 +142,31 @@ describe('adapter initialization hooks', () => {
     );
     const conn = { execute: vi.fn().mockResolvedValue({}) };
 
-    await runAfterCreate(adapter, conn);
+    const done = await runAfterCreate(adapter, conn);
 
-    expect(conn.execute).toHaveBeenCalledWith(
-      "ALTER SESSION SET TIME_ZONE = 'UTC'"
+    // Session date formats first, then the user's block, so the user's own
+    // ALTER SESSION wins.
+    expect(conn.execute.mock.calls.map(([sql]) => sql)).toEqual([
+      ORACLE_SET_SESSION_DATE_FORMATS_SQL,
+      "ALTER SESSION SET TIME_ZONE = 'UTC'",
+    ]);
+    expect(done).toHaveBeenCalledWith(null, conn);
+  });
+
+  it('oracle skips the initialization when the date formats fail', async () => {
+    const adapter = track(
+      new OracleAdapter(
+        { user: 'u', password: 'p', connectString: 'localhost:1521/XE' },
+        { initialization: init("ALTER SESSION SET TIME_ZONE = 'UTC'") }
+      )
     );
+    const error = new Error('ORA-00922');
+    const conn = { execute: vi.fn().mockRejectedValue(error) };
+
+    const done = await runAfterCreate(adapter, conn);
+
+    expect(conn.execute).toHaveBeenCalledTimes(1);
+    expect(done).toHaveBeenCalledWith(error, conn);
   });
 
   it('createDatabaseAdapter forwards initialization', () => {

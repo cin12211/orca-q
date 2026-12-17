@@ -145,6 +145,32 @@ function inferDuckDbCommand(sql: string) {
   ).toUpperCase();
 }
 
+type DuckDbDriver = Awaited<ReturnType<typeof loadDuckDbDriver>>;
+
+/**
+ * Rows as JSON values, except top-level BLOB columns, which come back as
+ * Buffers. DuckDB's JSON converter turns a BLOB into escaped text
+ * (`\\xDE\\xAD`), which the grid would show and edit as text, and which
+ * cannot be turned back into bytes reliably (a backslash byte is not escaped).
+ * A Buffer goes through the binary viewer and editor like every other
+ * engine's binary values. Nested BLOBs (inside a LIST or STRUCT) keep the JSON
+ * form, so they still read as text inside the JSON view.
+ */
+function duckDbRowConverter(driver: DuckDbDriver) {
+  const { DuckDBBlobValue, DuckDBTypeId, JsonDuckDBValueConverter } = driver;
+
+  return (
+    value: Parameters<typeof JsonDuckDBValueConverter>[0],
+    type: Parameters<typeof JsonDuckDBValueConverter>[1]
+  ) => {
+    if (type.typeId === DuckDBTypeId.BLOB && value instanceof DuckDBBlobValue) {
+      return Buffer.from(value.bytes);
+    }
+
+    return JsonDuckDBValueConverter(value, type, JsonDuckDBValueConverter);
+  };
+}
+
 async function loadDuckDbDriver() {
   if (isDuckDbUnsupportedPlatform(process.platform, process.arch)) {
     throw new Error(DUCKDB_UNSUPPORTED_PLATFORM_MESSAGE);
@@ -361,13 +387,14 @@ export class DuckDbAdapter extends BaseDatabaseAdapter {
     sql: string,
     bindings: any[] = []
   ): Promise<T[]> {
+    const driver = await loadDuckDbDriver();
     const reader = await this.catalogSession.run(connection =>
       connection.runAndReadAll(sql, toDuckDbBindings(bindings))
     );
     const columnNames = reader.deduplicatedColumnNames();
 
     return reader
-      .getRowsJson()
+      .convertRows(duckDbRowConverter(driver))
       .map(row =>
         Object.fromEntries(columnNames.map((name, i) => [name, row[i]]))
       ) as T[];
@@ -377,7 +404,8 @@ export class DuckDbAdapter extends BaseDatabaseAdapter {
     sql: string,
     bindings: any[] = []
   ): Promise<RawQueryResult<T>> {
-    const { ResultReturnType } = await loadDuckDbDriver();
+    const driver = await loadDuckDbDriver();
+    const { ResultReturnType } = driver;
     const reader = await this.querySession.run(connection =>
       connection.runAndReadAll(sql, toDuckDbBindings(bindings))
     );
@@ -387,7 +415,7 @@ export class DuckDbAdapter extends BaseDatabaseAdapter {
       return { rows: [], fields: [], rowCount: reader.rowsChanged, command };
     }
 
-    const rows = reader.getRowsJson() as T[];
+    const rows = reader.convertRows(duckDbRowConverter(driver)) as T[];
 
     return {
       rows,
@@ -402,7 +430,8 @@ export class DuckDbAdapter extends BaseDatabaseAdapter {
     sql: string,
     bindings: unknown[] = []
   ): AsyncGenerator<DuckDbStreamEvent> {
-    const { ResultReturnType } = await loadDuckDbDriver();
+    const driver = await loadDuckDbDriver();
+    const { ResultReturnType } = driver;
     const release = await this.querySession.lock();
 
     try {
@@ -425,7 +454,9 @@ export class DuckDbAdapter extends BaseDatabaseAdapter {
 
         let rowCount = 0;
 
-        for await (const rows of result.yieldRowsJson()) {
+        for await (const rows of result.yieldConvertedRows(
+          duckDbRowConverter(driver)
+        )) {
           rowCount += rows.length;
           yield { type: 'rows', rows };
         }

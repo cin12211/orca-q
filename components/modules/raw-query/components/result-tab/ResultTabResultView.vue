@@ -294,6 +294,7 @@ const columnDefs = computed(() =>
     isEditingEnabled: isEditingEnabled.value,
     dirtyTracker,
     onOpenRelationPreview: openRelationPreview,
+    dbType: props.activeTab.metadata.connection?.type,
   })
 );
 

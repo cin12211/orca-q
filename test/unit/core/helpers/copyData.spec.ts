@@ -70,6 +70,25 @@ describe('copyData helpers', () => {
     expect(arg).toContain("O''Connor");
   });
 
+  it('copies binary cells as hex, not Buffer JSON', () => {
+    const blob = { type: 'Buffer', data: [0, 171, 255] };
+    const writeText = (globalThis as any).navigator.clipboard.writeText;
+
+    copyRowsData([{ id: 1, blob }], 'files', 'csv-no-header');
+    expect(writeText.mock.calls[0][0]).toBe('1\t0x00abff');
+
+    copyRowsData([{ id: 1, blob }], 'files', 'json');
+    expect(JSON.parse(writeText.mock.calls[1][0])).toEqual([
+      { id: 1, blob: '0x00abff' },
+    ]);
+
+    copyRowsData([{ id: 1, blob }], 'files', 'sql');
+    expect(writeText.mock.calls[2][0]).toContain("(1, X'00abff')");
+
+    copyColumnData([{ blob }], 'blob', 'list');
+    expect(writeText.mock.calls[3][0]).toBe('0x00abff');
+  });
+
   it('exportData returns early for empty rows', () => {
     expect(exportData([], 't', 'json', 'all')).toBeUndefined();
   });

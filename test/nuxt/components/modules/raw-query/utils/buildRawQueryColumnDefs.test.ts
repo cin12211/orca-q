@@ -1,9 +1,13 @@
-import type { ValueFormatterParams } from 'ag-grid-community';
+import type {
+  ICellEditorParams,
+  ValueFormatterParams,
+} from 'ag-grid-community';
 import { describe, expect, it, vi } from 'vitest';
 import {
   buildRawQueryColumnDefs,
   type RawQueryDirtyTracker,
 } from '~/components/modules/raw-query/utils/buildRawQueryColumnDefs';
+import { DatabaseClientType } from '~/core/constants/database-client-type';
 import type { MappedRawColumn } from '~/core/types/mapped-column.types';
 
 const col = (overrides: Partial<MappedRawColumn> = {}): MappedRawColumn => {
@@ -153,4 +157,39 @@ describe('buildRawQueryColumnDefs - read-only JSON preview', () => {
     expect(setter({ data, newValue: '{"a":2}' })).toBe(false);
     expect(data.report).toEqual({ a: 1 });
   });
+});
+
+describe('buildRawQueryColumnDefs - NULL BIT cells', () => {
+  const nullBitEditor = (dbType?: string) => {
+    const [def] = buildRawQueryColumnDefs({
+      columns: [col({ originalName: 'flags', type: 'bit(8)' })],
+      rows: [{ flags: null }],
+      reservedTables: [],
+      isEditingEnabled: false,
+      dirtyTracker: { cells: [] },
+      onOpenRelationPreview: vi.fn(),
+      dbType,
+    }).filter(d => d.field === 'flags');
+    const selector = def?.cellEditorSelector;
+
+    if (typeof selector !== 'function') {
+      throw new Error('No cellEditorSelector found for "flags"');
+    }
+
+    return selector({ value: null } as ICellEditorParams);
+  };
+
+  it.each([DatabaseClientType.MYSQL, DatabaseClientType.MARIADB])(
+    'opens the binary editor on %s, whose BIT values are bytes',
+    dbType => {
+      expect(nullBitEditor(dbType)?.params).toEqual({ valueKind: 'binary' });
+    }
+  );
+
+  it.each([DatabaseClientType.POSTGRES, undefined])(
+    'keeps the text editor on %s, whose BIT values are text',
+    dbType => {
+      expect(nullBitEditor(dbType)?.params?.valueKind).not.toBe('binary');
+    }
+  );
 });

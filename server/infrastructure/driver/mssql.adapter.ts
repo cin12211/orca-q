@@ -49,13 +49,22 @@ function toDatabaseFields(columns: ColumnMetadata[]): DatabaseField[] {
   }));
 }
 
-function normalizeColumnValue(value: unknown): unknown {
-  // Binary columns arrive as Buffers; show them the way SSMS does.
-  if (Buffer.isBuffer(value)) {
-    return `0x${value.toString('hex').toUpperCase()}`;
-  }
+/** Column types that hold plain bytes (binary, varbinary, image). */
+const MSSQL_BYTE_TYPES = new Set(['Binary', 'VarBinary', 'Image']);
 
-  return value;
+export function normalizeMssqlColumnValue(
+  value: unknown,
+  metadata?: ColumnMetadata
+): unknown {
+  if (!Buffer.isBuffer(value)) return value;
+
+  // Byte columns stay Buffers, like every other driver's binary values, so
+  // the grid shows them as binary and saves edits as a `0x...` literal.
+  if (MSSQL_BYTE_TYPES.has(metadata?.type?.name ?? '')) return value;
+
+  // Other bytes (geometry, geography, hierarchyid, ...) are shown the way
+  // SSMS does.
+  return `0x${value.toString('hex').toUpperCase()}`;
 }
 
 /** First keyword of a statement, ignoring leading comments (e.g. `SELECT`). */
@@ -160,7 +169,9 @@ export function runMssqlRequest(
     });
 
     request.on('row', (columns: TediousColumnValue[]) => {
-      const row = columns.map(column => normalizeColumnValue(column.value));
+      const row = columns.map(column =>
+        normalizeMssqlColumnValue(column.value, column.metadata)
+      );
 
       if (stream) {
         stream.onRow(row);
