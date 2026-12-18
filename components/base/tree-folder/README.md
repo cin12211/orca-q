@@ -151,22 +151,22 @@ import { TreeDemo } from '@/components/base/tree-folder';
 
 #### Props
 
-| Prop                   | Type                       | Default               | Description                                                                    |
-| ---------------------- | -------------------------- | --------------------- | ------------------------------------------------------------------------------ |
-| `initialData`          | `Record<string, FileNode>` | `{}`                  | Tree node data in flat map format                                              |
-| `storageKey`           | `string`                   | `'vscode_tree_state'` | LocalStorage key for persistence                                               |
-| `persistenceExtension` | `TreePersistenceExtension` | `undefined`           | Custom persistence adapter strategy                                            |
-| `allowSort`            | `boolean`                  | `false`               | Allow reordering items (siblings)                                              |
-| `sortOrder`            | `'asc' \| 'desc' \| null`  | `null`                | Alphabetical order of siblings, folders first; disables `allowSort` reordering |
-| `keepRootOrder`        | `boolean`                  | `false`               | Leave root nodes in data order when `sortOrder` is set                         |
-| `allowDragAndDrop`     | `boolean`                  | `true`                | Enable/Disable drag & drop entirely                                            |
-| `itemHeight`           | `number`                   | `24`                  | Height of each row in pixels                                                   |
-| `indentSize`           | `number`                   | `20`                  | Indentation per depth level in pixels                                          |
-| `baseIndent`           | `number`                   | `8`                   | Base indentation in pixels                                                     |
-| `autoExpandDelay`      | `number`                   | `100`                 | MS to hover before folder expands                                              |
-| `autoScrollThreshold`  | `number`                   | `50`                  | Distance from edge to trigger scroll                                           |
-| `autoScrollSpeed`      | `number`                   | `10`                  | Pixels to scroll per frame                                                     |
-| `overscan`             | `number`                   | `10`                  | Extra items to render off-screen                                               |
+| Prop                   | Type                       | Default               | Description                                                                                                                                               |
+| ---------------------- | -------------------------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `initialData`          | `Record<string, FileNode>` | `{}`                  | Tree node data in flat map format                                                                                                                         |
+| `storageKey`           | `string`                   | `'vscode_tree_state'` | LocalStorage key for persistence                                                                                                                          |
+| `persistenceExtension` | `TreePersistenceExtension` | `undefined`           | Custom persistence adapter strategy                                                                                                                       |
+| `allowSort`            | `boolean`                  | `false`               | Allow reordering items (siblings)                                                                                                                         |
+| `sort`                 | `TreeSortOptions \| null`  | `null`                | `{ order: 'asc' \| 'desc' \| null, foldersFirst, depth }`: name order of siblings, down to `depth` levels (`null` = all); disables `allowSort` reordering |
+| `keepRootOrder`        | `boolean`                  | `false`               | Leave root nodes in data order when `sort` is set; levels then count from the root's children                                                             |
+| `allowDragAndDrop`     | `boolean`                  | `true`                | Enable/Disable drag & drop entirely                                                                                                                       |
+| `itemHeight`           | `number`                   | `24`                  | Height of each row in pixels                                                                                                                              |
+| `indentSize`           | `number`                   | `20`                  | Indentation per depth level in pixels                                                                                                                     |
+| `baseIndent`           | `number`                   | `8`                   | Base indentation in pixels                                                                                                                                |
+| `autoExpandDelay`      | `number`                   | `100`                 | MS to hover before folder expands                                                                                                                         |
+| `autoScrollThreshold`  | `number`                   | `50`                  | Distance from edge to trigger scroll                                                                                                                      |
+| `autoScrollSpeed`      | `number`                   | `10`                  | Pixels to scroll per frame                                                                                                                                |
+| `overscan`             | `number`                   | `10`                  | Extra items to render off-screen                                                                                                                          |
 
 #### Events
 
@@ -215,7 +215,7 @@ interface FileNode {
 - **Middle 60%**: Drop **inside** folder
 - **Bottom 20%**: Drop **after** target (sibling)
 
-While `sortOrder` is set, only **inside** drops are allowed: sibling reordering would be undone by the sort.
+While `sort.order` is set, only **inside** drops are allowed: sibling reordering would be undone by the sort.
 
 ### Auto-Expand
 
@@ -307,3 +307,7 @@ MIT
 ## Credits
 
 Built following the specifications in [guild.md](./docs/guild.md), based on VS Code's file explorer architecture.
+
+### Sorting
+
+Siblings are compared with one shared `Intl.Collator` (numeric, case-insensitive), and each sorted list is cached until the data or the sort changes, so expanding and collapsing never re-sorts. A node with `sortPinned: 'start' | 'end'` (a "Load more" row, for instance) stays at that end of its list whatever the sort.

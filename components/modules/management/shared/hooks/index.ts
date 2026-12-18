@@ -1,1 +1,1 @@
-export { SidebarSortPanel, useSidebarSortOrder } from './useSidebarSortOrder';
+export { SidebarSortPanel, useSidebarSort } from './useSidebarSort';

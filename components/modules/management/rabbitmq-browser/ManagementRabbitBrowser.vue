@@ -21,7 +21,7 @@ import {
   ManagementSidebarHeader,
   ManagementSortButton,
   SidebarSortPanel,
-  useSidebarSortOrder,
+  useSidebarSort,
 } from '../shared';
 
 interface RabbitTreeData {
@@ -45,7 +45,7 @@ const vhost = ref('/');
 const searchQuery = ref('');
 const debouncedSearch = refDebounced(searchQuery, DEFAULT_DEBOUNCE_INPUT);
 const fileTreeRef = useTemplateRef<typeof FileTree | null>('fileTreeRef');
-const sortOrder = useSidebarSortOrder(SidebarSortPanel.RabbitmqBrowser);
+const sort = useSidebarSort(SidebarSortPanel.RabbitmqBrowser);
 const isTreeCollapsed = ref(false);
 
 const vhosts = useBrokerRequest(async () =>
@@ -189,7 +189,7 @@ watch(vhost, () => loadAll());
         </Select>
       </template>
       <template #actions>
-        <ManagementSortButton v-model="sortOrder" />
+        <ManagementSortButton v-model="sort" />
         <Tooltip>
           <TooltipTrigger as-child>
             <Button size="iconSm" variant="ghost" @click="onToggleCollapse">
@@ -230,7 +230,7 @@ watch(vhost, () => loadAll());
 
     <div class="h-full min-h-0 flex-1 overflow-hidden">
       <FileTree
-        :sort-order="sortOrder"
+        :sort="sort"
         keep-root-order
         ref="fileTreeRef"
         :init-expanded-ids="[QUEUES_FOLDER_ID, EXCHANGES_FOLDER_ID]"

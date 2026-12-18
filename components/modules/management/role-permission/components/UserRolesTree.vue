@@ -8,7 +8,7 @@ import LoadingOverlay from '~/components/base/loading-overlay/LoadingOverlay.vue
 import FileTree from '~/components/base/tree-folder/FileTree.vue';
 import type {
   FileNode,
-  TreeSortOrder,
+  TreeSortOptions,
 } from '~/components/base/tree-folder/types';
 import { useTabManagement } from '~/core/composables/useTabManagement';
 import { useWorkspaceConnectionRoute } from '~/core/composables/useWorkspaceConnectionRoute';
@@ -27,7 +27,7 @@ interface Props {
   onDeleteUser?: (role: DatabaseRole) => Promise<any>;
   onRefresh?: () => void;
   searchQuery?: string;
-  sortOrder?: TreeSortOrder;
+  sort?: TreeSortOptions | null;
 }
 
 const props = defineProps<Props>();
@@ -396,7 +396,7 @@ defineExpose({
             :initial-data="fileTreeData"
             :search-query="props.searchQuery"
             :allow-drag-and-drop="false"
-            :sort-order="props.sortOrder"
+            :sort="props.sort"
             keep-root-order
             :delay-focus="0"
             :storage-key="`${connectionId}-user-roles-tree`"

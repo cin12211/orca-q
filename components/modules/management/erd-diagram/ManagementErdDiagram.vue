@@ -15,7 +15,7 @@ import {
   ManagementSidebarHeader,
   ManagementSortButton,
   SidebarSortPanel,
-  useSidebarSortOrder,
+  useSidebarSort,
 } from '../shared';
 
 const { connectToConnection } = useAppContext();
@@ -28,7 +28,7 @@ const { schemaId } = storeToRefs(wsStateStore);
 
 const isRefreshing = ref(false);
 const fileTreeRef = ref<InstanceType<typeof FileTree> | null>(null);
-const sortOrder = useSidebarSortOrder(SidebarSortPanel.Erd);
+const sort = useSidebarSort(SidebarSortPanel.Erd);
 
 const searchInput = shallowRef('');
 const debouncedSearch = refDebounced(searchInput, DEFAULT_DEBOUNCE_INPUT);
@@ -245,7 +245,7 @@ watch(
       search-placeholder="Search in diagram..."
     >
       <template #actions>
-        <ManagementSortButton v-model="sortOrder" />
+        <ManagementSortButton v-model="sort" />
         <Tooltip>
           <TooltipTrigger as-child>
             <Button size="iconSm" variant="ghost" @click="onToggleCollapse">
@@ -288,7 +288,7 @@ watch(
     />
 
     <FileTree
-      :sort-order="sortOrder"
+      :sort="sort"
       keep-root-order
       ref="fileTreeRef"
       :init-expanded-ids="defaultExpandedKeys"

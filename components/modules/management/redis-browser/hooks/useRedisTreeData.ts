@@ -1,12 +1,19 @@
 import type { ComputedRef, Ref } from 'vue';
-import type { FileNode } from '~/components/base/tree-folder/types';
+import type {
+  FileNode,
+  TreeSortOptions,
+} from '~/components/base/tree-folder/types';
 import { REDIS_KEY_DELIMITER } from '~/core/helpers/redis-key-pattern';
 import { RedisBrowserViewMode } from '~/core/stores/useRedisWorkspaceStore';
 import type { RedisKeyListItem } from '~/core/types/redis-workspace.types';
 import {
   folderListingId,
+  getRedisLevelSort,
+  orderListingRows,
+  sortRedisRows,
   type RedisKeyListing,
   type RedisListingKind,
+  type RedisSortableRow,
 } from '../utils/redisKeyListing';
 
 export type RedisMoreLoadState = 'idle' | 'loading' | 'paused' | 'error';
@@ -128,6 +135,10 @@ export const getMoreNodeId = (listingId: string) =>
 type RedisFileNode = FileNode<RedisTreeNodeData>;
 type RedisNodeMap = Record<string, RedisFileNode>;
 
+/*
+ * Sorting happens here, not in FileTree: Redis pages arrive one by one, and
+ * rows already on screen keep their page while more load (see sortRedisRows).
+ */
 const formatCount = (value: number) => value.toLocaleString('en-US');
 
 const createKeyNode = (
@@ -257,6 +268,8 @@ const createMoreNode = (
         ? 'text-destructive'
         : 'text-muted-foreground'
       : 'animate-spin text-muted-foreground',
+    // Stays the last row of its list whatever the sort
+    sortPinned: 'end',
     data: {
       kind: 'more',
       listingId,
@@ -276,7 +289,8 @@ const needsMoreNode = (listing: RedisKeyListing | undefined) =>
 export function buildLazyRedisTree(
   listings: Map<string, RedisKeyListing>,
   rootListingId: string,
-  totalKeys: number | null
+  totalKeys: number | null,
+  sort: TreeSortOptions | null = null
 ): RedisNodeMap {
   const nodes: RedisNodeMap = {};
 
@@ -289,7 +303,27 @@ export function buildLazyRedisTree(
     const children: string[] = [];
 
     if (listing) {
-      for (const path of listing.folderOrder) {
+      // depth 0 is the root list, which is level 1 of the sort
+      const rows = orderListingRows(
+        listing,
+        getRedisLevelSort(sort, depth + 1)
+      );
+
+      for (const row of rows) {
+        if (row.kind === 'key') {
+          const item = listing.keys.get(row.id);
+
+          if (!item) {
+            continue;
+          }
+
+          const keyNode = createKeyNode(item, parentId, depth, row.name);
+          nodes[keyNode.id] = keyNode;
+          children.push(keyNode.id);
+          continue;
+        }
+
+        const path = row.id;
         const folder = listing.folders.get(path);
 
         if (!folder) {
@@ -314,23 +348,6 @@ export function buildLazyRedisTree(
           groupNode.id,
           depth + 1
         );
-      }
-
-      for (const key of listing.keyOrder) {
-        const item = listing.keys.get(key);
-
-        if (!item) {
-          continue;
-        }
-
-        const keyNode = createKeyNode(
-          item,
-          parentId,
-          depth,
-          key.slice(listing.prefix.length)
-        );
-        nodes[keyNode.id] = keyNode;
-        children.push(keyNode.id);
       }
     }
 
@@ -360,6 +377,8 @@ interface SearchTreeFolder {
   name: string;
   depth: number;
   keyCount: number;
+  /** Earliest page that brought a match into this folder. */
+  page: number;
   folders: Map<string, SearchTreeFolder>;
   keys: RedisKeyListItem[];
 }
@@ -374,7 +393,8 @@ export function buildSearchRedisTree(
   listing: RedisKeyListing | undefined,
   listingId: string,
   totalKeys: number | null,
-  delimiter = REDIS_KEY_DELIMITER
+  delimiter = REDIS_KEY_DELIMITER,
+  sort: TreeSortOptions | null = null
 ): RedisNodeMap {
   const nodes: RedisNodeMap = {};
   const root: SearchTreeFolder = {
@@ -382,6 +402,7 @@ export function buildSearchRedisTree(
     name: '',
     depth: -1,
     keyCount: 0,
+    page: 0,
     folders: new Map(),
     keys: [],
   };
@@ -394,6 +415,7 @@ export function buildSearchRedisTree(
     }
 
     const segments = key.split(delimiter);
+    const page = listing?.keyPage.get(key) ?? 0;
     let folder = root;
 
     for (let index = 0; index < segments.length - 1; index += 1) {
@@ -406,6 +428,7 @@ export function buildSearchRedisTree(
           name: segments[index],
           depth: index,
           keyCount: 0,
+          page,
           folders: new Map(),
           keys: [],
         };
@@ -413,6 +436,7 @@ export function buildSearchRedisTree(
       }
 
       child.keyCount += 1;
+      child.page = Math.min(child.page, page);
       folder = child;
     }
 
@@ -420,12 +444,70 @@ export function buildSearchRedisTree(
   }
 
   const complete = !!listing?.done;
+  const getKeyName = (key: string) => {
+    const segments = key.split(delimiter);
+    return segments[segments.length - 1] ?? '';
+  };
+
+  const orderFolder = (
+    folder: SearchTreeFolder,
+    level: number
+  ): RedisSortableRow[] => {
+    const rows: RedisSortableRow[] = [];
+
+    for (const child of folder.folders.values()) {
+      rows.push({
+        kind: 'folder',
+        id: child.path,
+        name: child.name,
+        page: child.page,
+      });
+    }
+
+    for (const item of folder.keys) {
+      rows.push({
+        kind: 'key',
+        id: item.key,
+        name: getKeyName(item.key),
+        page: listing?.keyPage.get(item.key) ?? 0,
+      });
+    }
+
+    const levelSort = getRedisLevelSort(sort, level);
+
+    // Matches arrive in key order, folders by their first match: keep that
+    if (levelSort.order === 'asc' && levelSort.foldersFirst) {
+      return rows;
+    }
+
+    return sortRedisRows(rows, levelSort, complete);
+  };
 
   const emit = (folder: SearchTreeFolder, parentId: string | null) => {
     const children: string[] = [];
     const depth = folder.depth + 1;
+    const keysById = new Map(folder.keys.map(item => [item.key, item]));
 
-    for (const child of folder.folders.values()) {
+    for (const row of orderFolder(folder, depth + 1)) {
+      if (row.kind === 'key') {
+        const item = keysById.get(row.id);
+
+        if (!item) {
+          continue;
+        }
+
+        const keyNode = createKeyNode(item, parentId, depth, row.name);
+        nodes[keyNode.id] = keyNode;
+        children.push(keyNode.id);
+        continue;
+      }
+
+      const child = folder.folders.get(row.id);
+
+      if (!child) {
+        continue;
+      }
+
       const groupNode = createGroupNode(
         child.path,
         child.name,
@@ -437,18 +519,6 @@ export function buildSearchRedisTree(
       nodes[groupNode.id] = groupNode;
       children.push(groupNode.id);
       groupNode.children = emit(child, groupNode.id);
-    }
-
-    for (const item of folder.keys) {
-      const segments = item.key.split(delimiter);
-      const keyNode = createKeyNode(
-        item,
-        parentId,
-        depth,
-        segments[segments.length - 1] ?? ''
-      );
-      nodes[keyNode.id] = keyNode;
-      children.push(keyNode.id);
     }
 
     return children;
@@ -476,11 +546,27 @@ export function buildFlatRedisList(
   listing: RedisKeyListing | undefined,
   listingId: string,
   totalKeys: number | null,
-  kind: RedisListingKind
+  kind: RedisListingKind,
+  sort: TreeSortOptions | null = null
 ): RedisNodeMap {
   const nodes: RedisNodeMap = {};
+  const levelSort = getRedisLevelSort(sort, 1);
+  let keys = listing?.keyOrder ?? [];
 
-  for (const key of listing?.keyOrder ?? []) {
+  if (listing && levelSort.order === 'desc') {
+    keys = sortRedisRows(
+      keys.map(key => ({
+        kind: 'key' as const,
+        id: key,
+        name: key,
+        page: listing.keyPage.get(key) ?? 0,
+      })),
+      levelSort,
+      listing.done
+    ).map(row => row.id);
+  }
+
+  for (const key of keys) {
     const item = listing?.keys.get(key);
 
     if (!item) {
@@ -521,7 +607,8 @@ export interface UseRedisTreeDataSource {
  */
 export function useRedisTreeData(
   source: UseRedisTreeDataSource,
-  viewMode: Ref<RedisBrowserViewMode>
+  viewMode: Ref<RedisBrowserViewMode>,
+  sort: Ref<TreeSortOptions | null | undefined> = ref(null)
 ) {
   const nodeMap = computed<RedisNodeMap>(() => {
     void source.version.value;
@@ -529,18 +616,35 @@ export function useRedisTreeData(
     const listingId = source.activeListingId.value;
     const listing = listings.get(listingId);
     const totalKeys = source.totalKeys.value;
+    const sortOptions = sort.value ?? null;
 
     if (viewMode.value === RedisBrowserViewMode.List) {
       return markRaw(
-        buildFlatRedisList(listing, listingId, totalKeys, source.kind.value)
+        buildFlatRedisList(
+          listing,
+          listingId,
+          totalKeys,
+          source.kind.value,
+          sortOptions
+        )
       );
     }
 
     if (source.kind.value === 'search') {
-      return markRaw(buildSearchRedisTree(listing, listingId, totalKeys));
+      return markRaw(
+        buildSearchRedisTree(
+          listing,
+          listingId,
+          totalKeys,
+          REDIS_KEY_DELIMITER,
+          sortOptions
+        )
+      );
     }
 
-    return markRaw(buildLazyRedisTree(listings, listingId, totalKeys));
+    return markRaw(
+      buildLazyRedisTree(listings, listingId, totalKeys, sortOptions)
+    );
   });
 
   const isTreeView = computed(

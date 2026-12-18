@@ -18,7 +18,7 @@ import {
   ManagementSidebarHeader,
   ManagementSortButton,
   SidebarSortPanel,
-  useSidebarSortOrder,
+  useSidebarSort,
 } from '../../shared';
 import {
   CreateCollectionDialog,
@@ -39,7 +39,7 @@ const searchInput = shallowRef('');
 const debouncedSearch = refDebounced(searchInput, DEFAULT_DEBOUNCE_INPUT);
 
 const fileTreeRef = useTemplateRef<typeof FileTree | null>('fileTreeRef');
-const sortOrder = useSidebarSortOrder(SidebarSortPanel.MongoSchemas);
+const sort = useSidebarSort(SidebarSortPanel.MongoSchemas);
 
 const {
   fileTreeData,
@@ -276,7 +276,7 @@ const contextMenuItems = computed<ContextMenuItem[]>(() => {
       search-placeholder="Search databases or collections"
     >
       <template #actions>
-        <ManagementSortButton v-model="sortOrder" />
+        <ManagementSortButton v-model="sort" tree />
         <Tooltip>
           <TooltipTrigger as-child>
             <Button size="iconSm" variant="ghost" @click="onToggleCollapse">
@@ -321,7 +321,7 @@ const contextMenuItems = computed<ContextMenuItem[]>(() => {
     >
       <div class="h-full min-h-0 flex-1 overflow-hidden">
         <FileTree
-          :sort-order="sortOrder"
+          :sort="sort"
           ref="fileTreeRef"
           :init-expanded-ids="[defaultFolderOpenId]"
           :initial-data="fileTreeData as unknown as Record<string, FileNode>"

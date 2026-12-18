@@ -1,9 +1,13 @@
 import { useStorage } from '@vueuse/core';
-import type { TreeSortOrder } from '~/components/base/tree-folder/types';
+import type {
+  TreeSortOptions,
+  TreeSortOrder,
+} from '~/components/base/tree-folder/types';
 import { LocalStorageKey } from '~/core/persist/LocalStorageManager';
 import { getPlatformStorage } from '~/core/persist/storage-adapter';
+import { normalizeSidebarSort } from '../utils/sidebarSort';
 
-/** Sidebar panels with a sort toggle; values are persisted storage keys, never rename them. */
+/** Sidebar panels with a sort control; values are persisted storage keys, never rename them. */
 export enum SidebarSortPanel {
   UsersRoles = 'users-roles',
   Erd = 'erd',
@@ -16,21 +20,21 @@ export enum SidebarSortPanel {
   RabbitmqUsers = 'rabbitmq-users',
 }
 
-/** Alphabetical order of one sidebar panel, remembered across app restarts. */
-export function useSidebarSortOrder(
+/** Sort settings of one sidebar panel, remembered across app restarts. */
+export function useSidebarSort(
   panel: SidebarSortPanel,
   defaultOrder: TreeSortOrder = null
 ) {
-  const orders = useStorage<Record<string, TreeSortOrder>>(
+  const stored = useStorage<Record<string, unknown>>(
     LocalStorageKey.SIDEBAR_SORT_ORDER,
     {},
     getPlatformStorage()
   );
 
-  return computed<TreeSortOrder>({
-    get: () => orders.value[panel] ?? defaultOrder,
-    set: order => {
-      orders.value = { ...orders.value, [panel]: order };
+  return computed<TreeSortOptions>({
+    get: () => normalizeSidebarSort(stored.value[panel], defaultOrder),
+    set: sort => {
+      stored.value = { ...stored.value, [panel]: sort };
     },
   });
 }

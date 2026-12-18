@@ -15,7 +15,7 @@ import {
   ManagementSidebarHeader,
   ManagementSortButton,
   SidebarSortPanel,
-  useSidebarSortOrder,
+  useSidebarSort,
 } from '../shared';
 import RedisKeyTree from './components/RedisKeyTree.vue';
 import {
@@ -82,7 +82,7 @@ const isInitialKeyLoad = computed(() => keyListing.initialLoading.value);
 const treePanelRef = useTemplateRef<InstanceType<typeof RedisKeyTree> | null>(
   'treePanelRef'
 );
-const sortOrder = useSidebarSortOrder(SidebarSortPanel.RedisBrowser, 'asc');
+const sort = useSidebarSort(SidebarSortPanel.RedisBrowser, 'asc');
 
 const isTreeExpanded = computed(
   () => treePanelRef.value?.isExpandedAll ?? false
@@ -305,7 +305,11 @@ const deleteDialogTargetKeys = computed(() =>
 
       <template #actions>
         <div class="inline-flex items-center gap-1">
-          <ManagementSortButton v-model="sortOrder" :allow-original="false" />
+          <ManagementSortButton
+            v-model="sort"
+            :allow-original="false"
+            :tree="viewMode !== RedisBrowserViewMode.List"
+          />
           <Tabs :model-value="viewMode" @update:model-value="updateViewMode">
             <TabsList size="xxs" class="w-full">
               <Tooltip v-for="item in redisBrowserViewModes" :key="item.value">
@@ -373,7 +377,7 @@ const deleteDialogTargetKeys = computed(() =>
         :loading="isInitialKeyLoad"
         :search-query="effectiveSearch"
         :view-mode="viewMode"
-        :sort-order="sortOrder"
+        :sort="sort"
         @load-more="onLoadMore"
         @select="openSelectedKey"
         @delete-key="onDeleteKeyRequest"

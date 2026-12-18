@@ -286,3 +286,155 @@ describe('buildFlatRedisList', () => {
     );
   });
 });
+
+describe('sorting the Redis key tree', () => {
+  const rootChildren = (nodes: ReturnType<typeof buildLazyRedisTree>) =>
+    Object.values(nodes)
+      .filter(node => node.parentId === null)
+      .map(node => node.id);
+
+  const loadedRoot = () => {
+    const root = createListing(ROOT_LISTING_ID);
+    mergeRedisKeyPage(
+      root,
+      page(['b', 'a'], [folder('user', 1), folder('app', 1)])
+    );
+    return root;
+  };
+
+  it('keeps folders first and A to Z by default', () => {
+    const nodes = buildLazyRedisTree(
+      listingsOf(loadedRoot()),
+      ROOT_LISTING_ID,
+      4
+    );
+
+    expect(rootChildren(nodes)).toEqual([
+      getGroupNodeId('app'),
+      getGroupNodeId('user'),
+      getKeyNodeId('a'),
+      getKeyNodeId('b'),
+    ]);
+  });
+
+  it('sorts Z to A, with or without folders first', () => {
+    const listings = listingsOf(loadedRoot());
+
+    expect(
+      rootChildren(
+        buildLazyRedisTree(listings, ROOT_LISTING_ID, 4, {
+          order: 'desc',
+          foldersFirst: true,
+          depth: null,
+        })
+      )
+    ).toEqual([
+      getGroupNodeId('user'),
+      getGroupNodeId('app'),
+      getKeyNodeId('b'),
+      getKeyNodeId('a'),
+    ]);
+
+    expect(
+      rootChildren(
+        buildLazyRedisTree(listings, ROOT_LISTING_ID, 4, {
+          order: 'desc',
+          foldersFirst: false,
+          depth: null,
+        })
+      )
+    ).toEqual([
+      getGroupNodeId('user'),
+      getKeyNodeId('b'),
+      getGroupNodeId('app'),
+      getKeyNodeId('a'),
+    ]);
+  });
+
+  it('applies the chosen sort only down to its depth', () => {
+    const root = loadedRoot();
+    const user = createListing(folderListingId('user'), 'user:');
+    mergeRedisKeyPage(user, page(['user:1', 'user:2']));
+
+    const nodes = buildLazyRedisTree(
+      listingsOf(root, user),
+      ROOT_LISTING_ID,
+      4,
+      {
+        order: 'desc',
+        foldersFirst: true,
+        depth: 1,
+      }
+    );
+
+    expect(rootChildren(nodes)[0]).toBe(getGroupNodeId('user'));
+    // Level 2 is past the depth, so it keeps the default A to Z
+    expect(nodes[getGroupNodeId('user')].children).toEqual([
+      getKeyNodeId('user:1'),
+      getKeyNodeId('user:2'),
+    ]);
+  });
+
+  it('does not move rows already shown while more pages load', () => {
+    const root = createListing(ROOT_LISTING_ID);
+    const desc = { order: 'desc', foldersFirst: true, depth: null } as const;
+    mergeRedisKeyPage(root, page(['b', 'd'], [], { cursor: '1', done: false }));
+
+    let nodes = buildLazyRedisTree(listingsOf(root), ROOT_LISTING_ID, 4, desc);
+    expect(rootChildren(nodes)).toEqual([
+      getKeyNodeId('d'),
+      getKeyNodeId('b'),
+      getMoreNodeId(ROOT_LISTING_ID),
+    ]);
+
+    mergeRedisKeyPage(root, page(['c', 'a'], [], { cursor: '2', done: false }));
+    nodes = buildLazyRedisTree(listingsOf(root), ROOT_LISTING_ID, 4, desc);
+    // The second page goes under the first, sorted inside itself
+    expect(rootChildren(nodes)).toEqual([
+      getKeyNodeId('d'),
+      getKeyNodeId('b'),
+      getKeyNodeId('c'),
+      getKeyNodeId('a'),
+      getMoreNodeId(ROOT_LISTING_ID),
+    ]);
+
+    mergeRedisKeyPage(root, page([], [], { done: true }));
+    nodes = buildLazyRedisTree(listingsOf(root), ROOT_LISTING_ID, 4, desc);
+    // Once the scan is done the whole list is sorted
+    expect(rootChildren(nodes)).toEqual([
+      getKeyNodeId('d'),
+      getKeyNodeId('c'),
+      getKeyNodeId('b'),
+      getKeyNodeId('a'),
+    ]);
+  });
+
+  it('sorts search matches and the flat list Z to A', () => {
+    const desc = { order: 'desc', foldersFirst: true, depth: null } as const;
+    const search = createListing(SEARCH_LISTING_ID);
+    mergeRedisKeyPage(search, page(['app:1', 'app:2', 'zed', 'box']));
+
+    const searchNodes = buildSearchRedisTree(
+      search,
+      SEARCH_LISTING_ID,
+      4,
+      ':',
+      desc
+    );
+    expect(rootChildren(searchNodes)).toEqual([
+      getGroupNodeId('app'),
+      getKeyNodeId('zed'),
+      getKeyNodeId('box'),
+    ]);
+    expect(searchNodes[getGroupNodeId('app')].children).toEqual([
+      getKeyNodeId('app:2'),
+      getKeyNodeId('app:1'),
+    ]);
+
+    const flat = createListing('flat');
+    mergeRedisKeyPage(flat, page(['b', 'c', 'a']));
+    expect(
+      Object.keys(buildFlatRedisList(flat, 'flat', 3, 'flat', desc))
+    ).toEqual([getKeyNodeId('c'), getKeyNodeId('b'), getKeyNodeId('a')]);
+  });
+});

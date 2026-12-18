@@ -6,7 +6,7 @@ import type {
   DropPosition,
   FileNode,
   TreePersistenceExtension,
-  TreeSortOrder,
+  TreeSortOptions,
 } from '~/components/base/tree-folder/types';
 
 interface Props {
@@ -16,7 +16,7 @@ interface Props {
   contextMenuItems: ContextMenuItem[];
   validateRename: (nodeId: string, newName: string) => true | string;
   searchQuery?: string;
-  sortOrder?: TreeSortOrder;
+  sort?: TreeSortOptions | null;
 }
 
 const props = defineProps<Props>();
@@ -87,7 +87,7 @@ defineExpose({
           :search-query="props.searchQuery"
           :allow-drag-and-drop="true"
           :allow-sort="false"
-          :sort-order="props.sortOrder"
+          :sort="props.sort"
           :validate-rename="validateRename"
           :storage-key="storageKey"
           :persistence-extension="props.persistenceExtension"

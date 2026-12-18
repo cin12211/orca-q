@@ -32,7 +32,7 @@ import {
   ManagementSidebarHeader,
   ManagementSortButton,
   SidebarSortPanel,
-  useSidebarSortOrder,
+  useSidebarSort,
 } from '../shared';
 
 interface RabbitUserTreeData {
@@ -51,7 +51,7 @@ const { openUser } = useRabbitTabs();
 const connection = computed(() => connectionStore.selectedConnection);
 const searchQuery = ref('');
 const fileTreeRef = useTemplateRef<typeof FileTree | null>('fileTreeRef');
-const sortOrder = useSidebarSortOrder(SidebarSortPanel.RabbitmqUsers);
+const sort = useSidebarSort(SidebarSortPanel.RabbitmqUsers);
 const isTreeCollapsed = ref(false);
 const debouncedSearch = refDebounced(searchQuery, DEFAULT_DEBOUNCE_INPUT);
 
@@ -232,7 +232,7 @@ watch(
       search-placeholder="Filter users..."
     >
       <template #actions>
-        <ManagementSortButton v-model="sortOrder" />
+        <ManagementSortButton v-model="sort" />
         <Tooltip>
           <TooltipTrigger as-child>
             <span>
@@ -318,7 +318,7 @@ watch(
       >
         <div class="h-full">
           <FileTree
-            :sort-order="sortOrder"
+            :sort="sort"
             keep-root-order
             ref="fileTreeRef"
             :init-expanded-ids="ALL_FOLDER_IDS"

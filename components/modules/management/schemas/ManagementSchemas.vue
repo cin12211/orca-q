@@ -17,7 +17,7 @@ import {
   ManagementSidebarHeader,
   ManagementSortButton,
   SidebarSortPanel,
-  useSidebarSortOrder,
+  useSidebarSort,
 } from '../shared';
 import RenameDialog from './dialogs/RenameDialog.vue';
 import SqlPreviewDialog from './dialogs/SqlPreviewDialog.vue';
@@ -38,7 +38,7 @@ const { schemaId } = storeToRefs(wsStateStore);
 const isRefreshing = ref(false);
 
 const fileTreeRef = useTemplateRef<typeof FileTree | null>('fileTreeRef');
-const sortOrder = useSidebarSortOrder(SidebarSortPanel.Schemas);
+const sort = useSidebarSort(SidebarSortPanel.Schemas);
 const isTreeCollapsed = ref(false);
 
 const connectionStore = useManagementConnectionStore();
@@ -282,7 +282,7 @@ watch(
       search-placeholder="Search in all tables or functions"
     >
       <template #actions>
-        <ManagementSortButton v-model="sortOrder" />
+        <ManagementSortButton v-model="sort" />
         <Tooltip>
           <TooltipTrigger as-child>
             <Button size="iconSm" variant="ghost" @click="onToggleCollapse">
@@ -368,7 +368,7 @@ watch(
     >
       <div class="h-full">
         <FileTree
-          :sort-order="sortOrder"
+          :sort="sort"
           keep-root-order
           ref="fileTreeRef"
           :init-expanded-ids="[defaultFolderOpenId]"

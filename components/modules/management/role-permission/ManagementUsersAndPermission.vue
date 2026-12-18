@@ -14,7 +14,7 @@ import {
   ManagementSidebarHeader,
   ManagementSortButton,
   SidebarSortPanel,
-  useSidebarSortOrder,
+  useSidebarSort,
 } from '../shared';
 import CreateUserModal from './components/CreateUserModal.vue';
 import UserRolesTree from './components/UserRolesTree.vue';
@@ -143,7 +143,7 @@ const onRefreshRoles = async () => {
   isRefreshing.value = false;
 };
 
-const sortOrder = useSidebarSortOrder(SidebarSortPanel.UsersRoles);
+const sort = useSidebarSort(SidebarSortPanel.UsersRoles);
 const userRolesTreeRef = useTemplateRef<typeof UserRolesTree | null>(
   'userRolesTreeRef'
 );
@@ -242,7 +242,7 @@ const onDeleteUser = async (role: DatabaseRole) => {
       search-placeholder="Search users/roles..."
     >
       <template #actions>
-        <ManagementSortButton v-model="sortOrder" />
+        <ManagementSortButton v-model="sort" tree />
         <Tooltip>
           <TooltipTrigger as-child>
             <span>
@@ -312,7 +312,7 @@ const onDeleteUser = async (role: DatabaseRole) => {
           :roles="filteredRoles"
           :loading="isLoadingRoles"
           :search-query="debouncedSearch"
-          :sort-order="sortOrder"
+          :sort="sort"
           :onCreateUser="onOpenCreateModal"
           :canCreateUser="canCreateUser"
           :createUserDisabledReason="createUserDisabledReason"

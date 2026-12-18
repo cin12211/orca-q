@@ -4,13 +4,13 @@ import type {
   DragData,
   DropIndicator,
   FileNode,
-  TreeSortOrder,
+  TreeSortOptions,
 } from '../types';
 
 interface UseTreeDragDropProps {
   allowDragAndDrop: boolean;
   allowSort: boolean;
-  sortOrder?: TreeSortOrder;
+  sort?: TreeSortOptions | null;
   itemHeight: number;
   autoScrollThreshold: number;
   autoScrollSpeed: number;
@@ -51,7 +51,7 @@ export function useTreeDragDrop(
   }: UseTreeDragDropDeps
 ) {
   // Manual reordering is meaningless while an alphabetical order is applied
-  const canReorder = () => props.allowSort && !props.sortOrder;
+  const canReorder = () => props.allowSort && !props.sort?.order;
 
   const draggedId = ref<string | null>(null);
   const dropIndicator = ref<DropIndicator | null>(null);

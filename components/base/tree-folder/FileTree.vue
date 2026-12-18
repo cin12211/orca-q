@@ -13,7 +13,7 @@ import { createTreePersistencePlugin } from './plugins/tree-persistence';
 import type {
   FileNode,
   TreePersistenceExtension,
-  TreeSortOrder,
+  TreeSortOptions,
 } from './types';
 
 interface Props {
@@ -34,8 +34,8 @@ interface Props {
   persistenceExtension?: TreePersistenceExtension;
   searchQuery?: string;
   autoExpandOnSearch?: boolean;
-  /** Alphabetical order of siblings (folders first); also disables manual reordering. */
-  sortOrder?: TreeSortOrder;
+  /** Alphabetical order of siblings; an active order also disables manual reordering. */
+  sort?: TreeSortOptions | null;
   /** Leave root nodes in data order (fixed category folders). */
   keepRootOrder?: boolean;
 }
@@ -54,7 +54,7 @@ const props = withDefaults(defineProps<Props>(), {
   overscan: 10,
   searchQuery: '',
   autoExpandOnSearch: true,
-  sortOrder: null,
+  sort: null,
   keepRootOrder: false,
   persistenceExtension: () =>
     createTreePersistencePlugin({

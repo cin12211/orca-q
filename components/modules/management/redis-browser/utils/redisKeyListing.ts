@@ -1,3 +1,4 @@
+import type { TreeSortOptions } from '~/components/base/tree-folder/types';
 import { REDIS_KEY_DELIMITER } from '~/core/helpers/redis-key-pattern';
 import type {
   RedisKeyFolderItem,
@@ -43,6 +44,10 @@ export interface RedisKeyListing {
   keyOrder: string[];
   folders: Map<string, RedisKeyFolderItem>;
   folderOrder: string[];
+  /** Pages merged so far; each new key or folder remembers its page. */
+  pageCount: number;
+  keyPage: Map<string, number>;
+  folderPage: Map<string, number>;
 }
 
 export type RedisListingKind = 'tree' | 'flat' | 'search';
@@ -52,8 +57,10 @@ const collator = new Intl.Collator(undefined, {
   sensitivity: 'base',
 });
 
-const compareStrings = (left: string, right: string) =>
+export const compareRedisNames = (left: string, right: string) =>
   collator.compare(left, right) || (left < right ? -1 : left > right ? 1 : 0);
+
+const compareStrings = compareRedisNames;
 
 export const createListing = (id: string, prefix = ''): RedisKeyListing => ({
   id,
@@ -70,6 +77,9 @@ export const createListing = (id: string, prefix = ''): RedisKeyListing => ({
   keyOrder: [],
   folders: new Map(),
   folderOrder: [],
+  pageCount: 0,
+  keyPage: new Map(),
+  folderPage: new Map(),
 });
 
 /**
@@ -85,10 +95,13 @@ export function mergeRedisKeyPage(
 ) {
   const newKeys: string[] = [];
   const newFolders: string[] = [];
+  const pageIndex = listing.pageCount;
+  listing.pageCount += 1;
 
   for (const item of page.keys) {
     if (!listing.keys.has(item.key)) {
       newKeys.push(item.key);
+      listing.keyPage.set(item.key, pageIndex);
     }
 
     listing.keys.set(item.key, {
@@ -112,6 +125,7 @@ export function mergeRedisKeyPage(
     }
 
     listing.folders.set(folder.path, { ...folder });
+    listing.folderPage.set(folder.path, pageIndex);
     newFolders.push(folder.path);
   }
 
@@ -146,7 +160,10 @@ export function removeKeysFromListing(
   const deleted = new Set(deletedKeys);
 
   if (deletedKeys.some(key => listing.keys.has(key))) {
-    deletedKeys.forEach(key => listing.keys.delete(key));
+    deletedKeys.forEach(key => {
+      listing.keys.delete(key);
+      listing.keyPage.delete(key);
+    });
     listing.keyOrder = listing.keyOrder.filter(key => !deleted.has(key));
     changed = true;
   }
@@ -168,6 +185,7 @@ export function removeKeysFromListing(
 
     if (keyCount === 0 && listing.done) {
       listing.folders.delete(path);
+      listing.folderPage.delete(path);
       removedFolders.add(path);
     } else {
       listing.folders.set(path, { ...folder, keyCount });
@@ -181,4 +199,92 @@ export function removeKeysFromListing(
   }
 
   return { changed, removedFolders: [...removedFolders] };
+}
+
+/** Order the Redis panel applies when the chosen sort does not reach a level. */
+export const DEFAULT_REDIS_SORT: TreeSortOptions = {
+  order: 'asc',
+  foldersFirst: true,
+  depth: null,
+};
+
+/** The sort that applies to one level of the tree (1 = root list). */
+export const getRedisLevelSort = (
+  sort: TreeSortOptions | null | undefined,
+  level: number
+): TreeSortOptions => {
+  if (!sort?.order) return DEFAULT_REDIS_SORT;
+  if (sort.depth !== null && level > sort.depth) return DEFAULT_REDIS_SORT;
+
+  return sort;
+};
+
+export interface RedisSortableRow {
+  kind: 'folder' | 'key';
+  /** Folder path or full key. */
+  id: string;
+  name: string;
+  page: number;
+}
+
+/**
+ * Orders one list of rows. While its listing still loads, rows keep the page
+ * they arrived in (a row on screen never jumps when the next page comes) and
+ * are sorted inside it; once the listing is done the whole list is sorted.
+ */
+export function sortRedisRows(
+  rows: RedisSortableRow[],
+  sort: TreeSortOptions,
+  done: boolean
+): RedisSortableRow[] {
+  const direction = sort.order === 'desc' ? -1 : 1;
+
+  return [...rows].sort((left, right) => {
+    if (sort.foldersFirst && left.kind !== right.kind) {
+      return left.kind === 'folder' ? -1 : 1;
+    }
+
+    if (!done && left.page !== right.page) {
+      return left.page - right.page;
+    }
+
+    return direction * compareRedisNames(left.name, right.name);
+  });
+}
+
+/** Folders and keys of one listing, in the order of `sort`. */
+export function orderListingRows(
+  listing: RedisKeyListing,
+  sort: TreeSortOptions
+): RedisSortableRow[] {
+  const folders: RedisSortableRow[] = [];
+  const keys: RedisSortableRow[] = [];
+
+  for (const path of listing.folderOrder) {
+    const folder = listing.folders.get(path);
+    if (!folder) continue;
+    folders.push({
+      kind: 'folder',
+      id: path,
+      name: folder.name,
+      page: listing.folderPage.get(path) ?? 0,
+    });
+  }
+
+  for (const key of listing.keyOrder) {
+    if (!listing.keys.has(key)) continue;
+    keys.push({
+      kind: 'key',
+      id: key,
+      name: key.slice(listing.prefix.length),
+      page: listing.keyPage.get(key) ?? 0,
+    });
+  }
+
+  // The listing already keeps this order (sorted per page, then in full)
+  if (sort.order === 'asc' && sort.foldersFirst) {
+    return [...folders, ...keys];
+  }
+
+  return sortRedisRows([...folders, ...keys], sort, listing.done);
 }

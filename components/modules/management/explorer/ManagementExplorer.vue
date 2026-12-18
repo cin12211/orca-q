@@ -7,11 +7,11 @@ import {
   ManagementSidebarHeader,
   ManagementSortButton,
   SidebarSortPanel,
-  useSidebarSortOrder,
+  useSidebarSort,
 } from '../shared';
 
 const tabViewStore = useTabViewsStore();
-const sortOrder = useSidebarSortOrder(SidebarSortPanel.Explorer);
+const sort = useSidebarSort(SidebarSortPanel.Explorer);
 
 const treePanelRef = useTemplateRef<InstanceType<
   typeof ManagementExplorerTree
@@ -73,7 +73,7 @@ watch(
       :show-search="true"
     >
       <template #actions>
-        <ManagementSortButton v-model="sortOrder" />
+        <ManagementSortButton v-model="sort" tree />
         <Tooltip>
           <TooltipTrigger as-child>
             <Button
@@ -144,7 +144,7 @@ watch(
     </BaseEmpty>
 
     <ManagementExplorerTree
-      :sort-order="sortOrder"
+      :sort="sort"
       v-else
       ref="treePanelRef"
       :tree-data="mappedExplorerFileTreeData"
