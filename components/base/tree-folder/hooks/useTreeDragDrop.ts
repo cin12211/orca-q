@@ -1,10 +1,16 @@
 import { ref, computed, h, render, type ComputedRef, type Ref } from 'vue';
 import PseudomorphismDragItem from '../PseudomorphismDragItem.vue';
-import type { DragData, DropIndicator, FileNode } from '../types';
+import type {
+  DragData,
+  DropIndicator,
+  FileNode,
+  TreeSortOrder,
+} from '../types';
 
 interface UseTreeDragDropProps {
   allowDragAndDrop: boolean;
   allowSort: boolean;
+  sortOrder?: TreeSortOrder;
   itemHeight: number;
   autoScrollThreshold: number;
   autoScrollSpeed: number;
@@ -44,6 +50,9 @@ export function useTreeDragDrop(
     parentRef,
   }: UseTreeDragDropDeps
 ) {
+  // Manual reordering is meaningless while an alphabetical order is applied
+  const canReorder = () => props.allowSort && !props.sortOrder;
+
   const draggedId = ref<string | null>(null);
   const dropIndicator = ref<DropIndicator | null>(null);
   const autoExpandTimer = ref<any>(null);
@@ -206,7 +215,7 @@ export function useTreeDragDrop(
 
     // If sorting is disabled, only allow 'inside' position
     // This works for both folders (drop inside) and files (will drop into parent folder)
-    if (!props.allowSort) {
+    if (!canReorder()) {
       return 'inside';
     }
 
@@ -261,7 +270,7 @@ export function useTreeDragDrop(
     }
 
     // For folders with sorting enabled, also calculate before/after positions
-    if (props.allowSort && node.type === 'folder') {
+    if (canReorder() && node.type === 'folder') {
       const position = calculateDropPosition(event, nodeId);
       if (position !== 'inside') {
         // Show line indicator instead of overlay
@@ -358,7 +367,7 @@ export function useTreeDragDrop(
     }
 
     // When sorting is disabled — always drop 'inside' the resolved folder
-    if (!props.allowSort) {
+    if (!canReorder()) {
       emit(
         'move',
         draggedItems.length === 1 ? draggedItems[0] : draggedItems,

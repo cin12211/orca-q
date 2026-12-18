@@ -3,9 +3,15 @@ import ManagementExplorerTree from '~/components/modules/management/explorer/com
 import { useManagementExplorerTree } from '~/components/modules/management/explorer/hooks/useManagementExplorerTree';
 import { TabViewType } from '~/core/stores/useTabViewsStore';
 import { useTabViewsStore } from '~/core/stores/useTabViewsStore';
-import { ManagementSidebarHeader } from '../shared';
+import {
+  ManagementSidebarHeader,
+  ManagementSortButton,
+  SidebarSortPanel,
+  useSidebarSortOrder,
+} from '../shared';
 
 const tabViewStore = useTabViewsStore();
+const sortOrder = useSidebarSortOrder(SidebarSortPanel.Explorer);
 
 const treePanelRef = useTemplateRef<InstanceType<
   typeof ManagementExplorerTree
@@ -67,6 +73,7 @@ watch(
       :show-search="true"
     >
       <template #actions>
+        <ManagementSortButton v-model="sortOrder" />
         <Tooltip>
           <TooltipTrigger as-child>
             <Button
@@ -137,6 +144,7 @@ watch(
     </BaseEmpty>
 
     <ManagementExplorerTree
+      :sort-order="sortOrder"
       v-else
       ref="treePanelRef"
       :tree-data="mappedExplorerFileTreeData"

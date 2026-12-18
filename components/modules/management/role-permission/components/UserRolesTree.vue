@@ -6,7 +6,10 @@ import {
 } from '~/components/base/context-menu/menuContext.type';
 import LoadingOverlay from '~/components/base/loading-overlay/LoadingOverlay.vue';
 import FileTree from '~/components/base/tree-folder/FileTree.vue';
-import type { FileNode } from '~/components/base/tree-folder/types';
+import type {
+  FileNode,
+  TreeSortOrder,
+} from '~/components/base/tree-folder/types';
 import { useTabManagement } from '~/core/composables/useTabManagement';
 import { useWorkspaceConnectionRoute } from '~/core/composables/useWorkspaceConnectionRoute';
 import { useTabViewsStore, TabViewType } from '~/core/stores/useTabViewsStore';
@@ -24,6 +27,7 @@ interface Props {
   onDeleteUser?: (role: DatabaseRole) => Promise<any>;
   onRefresh?: () => void;
   searchQuery?: string;
+  sortOrder?: TreeSortOrder;
 }
 
 const props = defineProps<Props>();
@@ -392,6 +396,8 @@ defineExpose({
             :initial-data="fileTreeData"
             :search-query="props.searchQuery"
             :allow-drag-and-drop="false"
+            :sort-order="props.sortOrder"
+            keep-root-order
             :delay-focus="0"
             :storage-key="`${connectionId}-user-roles-tree`"
             @click="handleTreeClick"

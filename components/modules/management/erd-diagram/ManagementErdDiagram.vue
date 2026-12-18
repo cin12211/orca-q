@@ -11,7 +11,12 @@ import { TabViewType } from '~/core/stores/useTabViewsStore';
 import { useTabViewsStore } from '~/core/stores/useTabViewsStore';
 import { buildTableNodeId } from '../../erd-diagram/utils';
 import { ERDFolderType } from '../schemas/constants';
-import { ManagementSidebarHeader } from '../shared';
+import {
+  ManagementSidebarHeader,
+  ManagementSortButton,
+  SidebarSortPanel,
+  useSidebarSortOrder,
+} from '../shared';
 
 const { connectToConnection } = useAppContext();
 const schemaStore = useSchemaStore();
@@ -23,6 +28,7 @@ const { schemaId } = storeToRefs(wsStateStore);
 
 const isRefreshing = ref(false);
 const fileTreeRef = ref<InstanceType<typeof FileTree> | null>(null);
+const sortOrder = useSidebarSortOrder(SidebarSortPanel.Erd);
 
 const searchInput = shallowRef('');
 const debouncedSearch = refDebounced(searchInput, DEFAULT_DEBOUNCE_INPUT);
@@ -239,6 +245,7 @@ watch(
       search-placeholder="Search in diagram..."
     >
       <template #actions>
+        <ManagementSortButton v-model="sortOrder" />
         <Tooltip>
           <TooltipTrigger as-child>
             <Button size="iconSm" variant="ghost" @click="onToggleCollapse">
@@ -281,6 +288,8 @@ watch(
     />
 
     <FileTree
+      :sort-order="sortOrder"
+      keep-root-order
       ref="fileTreeRef"
       :init-expanded-ids="defaultExpandedKeys"
       :storage-key="`${connectionId}-erd-tree`"

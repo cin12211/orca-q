@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import BaseContextMenu from '~/components/base/context-menu/BaseContextMenu.vue';
 import FileTree from '~/components/base/tree-folder/FileTree.vue';
-import type { FileNode } from '~/components/base/tree-folder/types';
+import type {
+  FileNode,
+  TreeSortOrder,
+} from '~/components/base/tree-folder/types';
 import { formatBytes } from '~/core/helpers/bytes-formatter';
 import { RedisBrowserViewMode } from '~/core/stores/useRedisWorkspaceStore';
 import type { useRedisKeyListing } from '../hooks/useRedisKeyListing';
@@ -32,12 +35,14 @@ const props = withDefaults(
     loading?: boolean;
     searchQuery?: string;
     viewMode?: RedisBrowserViewMode;
+    sortOrder?: TreeSortOrder;
   }>(),
   {
     selectedKey: null,
     loading: false,
     searchQuery: '',
     viewMode: RedisBrowserViewMode.Tree,
+    sortOrder: 'asc',
   }
 );
 
@@ -367,6 +372,7 @@ defineExpose({
           storage-key="redis-key-tree-lazy"
           :search-query="isSearching ? props.searchQuery : ''"
           :allow-drag-and-drop="false"
+          :sort-order="props.sortOrder"
           :delay-focus="0"
           @click="handleTreeClick"
           @contextmenu="onRightClickItem"
@@ -406,6 +412,7 @@ defineExpose({
           :initial-data="flatFileTreeData"
           storage-key="redis-key-list"
           :allow-drag-and-drop="false"
+          :sort-order="props.sortOrder"
           :delay-focus="0"
           @click="handleListClick"
           @contextmenu="onRightClickItem"

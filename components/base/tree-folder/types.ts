@@ -17,6 +17,9 @@ export interface DragData<T extends object = Record<string, unknown>> {
   selectedNodeIds?: string[]; // For multi-select drag
 }
 
+/** Alphabetical order applied to siblings; null keeps the data order. */
+export type TreeSortOrder = 'asc' | 'desc' | null;
+
 export type DropPosition = 'before' | 'after' | 'inside';
 
 export interface DropIndicator {

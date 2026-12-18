@@ -13,7 +13,12 @@ import { useSchemaStore, useWSStateStore } from '~/core/stores';
 import { useManagementConnectionStore } from '~/core/stores/managementConnectionStore';
 import { TabViewType, useTabViewsStore } from '~/core/stores/useTabViewsStore';
 import SafeModeConfirmDialog from '../../quick-query/SafeModeConfirmDialog.vue';
-import { ManagementSidebarHeader } from '../shared';
+import {
+  ManagementSidebarHeader,
+  ManagementSortButton,
+  SidebarSortPanel,
+  useSidebarSortOrder,
+} from '../shared';
 import RenameDialog from './dialogs/RenameDialog.vue';
 import SqlPreviewDialog from './dialogs/SqlPreviewDialog.vue';
 import { useSchemaContextMenu } from './hooks/useSchemaContextMenu';
@@ -33,6 +38,7 @@ const { schemaId } = storeToRefs(wsStateStore);
 const isRefreshing = ref(false);
 
 const fileTreeRef = useTemplateRef<typeof FileTree | null>('fileTreeRef');
+const sortOrder = useSidebarSortOrder(SidebarSortPanel.Schemas);
 const isTreeCollapsed = ref(false);
 
 const connectionStore = useManagementConnectionStore();
@@ -276,6 +282,7 @@ watch(
       search-placeholder="Search in all tables or functions"
     >
       <template #actions>
+        <ManagementSortButton v-model="sortOrder" />
         <Tooltip>
           <TooltipTrigger as-child>
             <Button size="iconSm" variant="ghost" @click="onToggleCollapse">
@@ -361,6 +368,8 @@ watch(
     >
       <div class="h-full">
         <FileTree
+          :sort-order="sortOrder"
+          keep-root-order
           ref="fileTreeRef"
           :init-expanded-ids="[defaultFolderOpenId]"
           :initial-data="fileTreeData"

@@ -16,7 +16,12 @@ import { useWorkspaceConnectionRoute } from '~/core/composables/useWorkspaceConn
 import { DEFAULT_DEBOUNCE_INPUT } from '~/core/constants';
 import { useManagementConnectionStore } from '~/core/stores';
 import { TabViewType } from '~/core/types/entities/tab-view.entity';
-import { ManagementSidebarHeader } from '../shared';
+import {
+  ManagementSidebarHeader,
+  ManagementSortButton,
+  SidebarSortPanel,
+  useSidebarSortOrder,
+} from '../shared';
 
 interface KafkaTreeData {
   groupCount?: number;
@@ -35,6 +40,7 @@ const connection = computed(() => connectionStore.selectedConnection);
 const searchQuery = ref('');
 const debouncedSearch = refDebounced(searchQuery, DEFAULT_DEBOUNCE_INPUT);
 const fileTreeRef = useTemplateRef<typeof FileTree | null>('fileTreeRef');
+const sortOrder = useSidebarSortOrder(SidebarSortPanel.KafkaBrowser);
 const isTreeCollapsed = ref(false);
 const { openBrokerTab } = useTabManagement();
 
@@ -150,6 +156,7 @@ watch(() => connection.value?.id, loadAll, { immediate: true });
       search-placeholder="Filter topics and groups..."
     >
       <template #actions>
+        <ManagementSortButton v-model="sortOrder" />
         <Tooltip>
           <TooltipTrigger as-child>
             <Button size="iconSm" variant="ghost" @click="onToggleCollapse">
@@ -190,6 +197,8 @@ watch(() => connection.value?.id, loadAll, { immediate: true });
 
     <div class="h-full min-h-0 flex-1 overflow-hidden">
       <FileTree
+        :sort-order="sortOrder"
+        keep-root-order
         ref="fileTreeRef"
         :init-expanded-ids="[TOPICS_FOLDER_ID, GROUPS_FOLDER_ID]"
         :initial-data="treeData as unknown as Record<string, FileNode>"
