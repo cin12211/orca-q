@@ -14,7 +14,7 @@ const props = defineProps<Props>();
     :class="
       cn(
         'is-user:dark flex w-fit flex-col gap-2 overflow-hidden text-sm',
-        'group-[.is-user]:ml-auto group-[.is-user]:rounded-md group-[.is-user]:bg-secondary group-[.is-user]:px-4 group-[.is-user]:py-3 group-[.is-user]:text-foreground',
+        'group-[.is-user]:ml-auto group-[.is-user]:rounded-[20px] group-[.is-user]:bg-muted group-[.is-user]:px-4 group-[.is-user]:py-2.5 group-[.is-user]:leading-relaxed group-[.is-user]:text-foreground',
         'group-[.is-assistant]:text-foreground',
         props.class
       )

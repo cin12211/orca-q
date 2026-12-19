@@ -126,11 +126,16 @@ export const useTabManagement = () => {
     });
   };
 
-  const openNewSqlFileTab = async () => {
+  /** Opens a new SQL file; `contents` fills it, e.g. SQL from the AI chat. */
+  const openNewSqlFileTab = async (contents?: string) => {
     const file = await explorerFileStore.createNextSqlFile();
 
     if (!file) {
       return;
+    }
+
+    if (typeof contents === 'string' && contents) {
+      await explorerFileStore.updateFileContent({ id: file.id, contents });
     }
 
     await openCodeQueryTab({

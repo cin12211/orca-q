@@ -60,36 +60,27 @@ export const useManagementAgentHistoryTree = (
     currentWorkspaceId.value = workspaceId.value || '';
   });
 
-  const historyTreeData = computed<Record<string, FileNode>>(() => {
-    const sectionId = sectionNodeIds.history;
-    const historyNodes = histories.value.map<FileNode>(history => ({
-      id: `agent-history-${history.id}`,
-      parentId: sectionId,
-      name: history.title,
-      type: 'file',
-      depth: 1,
-      iconOpen: 'hugeicons:chatting-01',
-      iconClose: 'hugeicons:chatting-01',
-      data: {
-        preview: history.preview,
-        updatedAt: history.updatedAt,
-      },
-    }));
-
-    return {
-      [sectionId]: {
-        id: sectionId,
-        parentId: null,
-        name: 'Chat History',
-        type: 'folder',
-        depth: 0,
-        iconOpen: 'hugeicons:clock-05',
-        iconClose: 'hugeicons:clock-05',
-        children: historyNodes.map(node => node.id),
-      },
-      ...Object.fromEntries(historyNodes.map(node => [node.id, node])),
-    };
-  });
+  /** Each thread is its own top-level item, newest first. */
+  const historyTreeData = computed<Record<string, FileNode>>(() =>
+    Object.fromEntries(
+      histories.value.map(history => {
+        const node: FileNode = {
+          id: `agent-history-${history.id}`,
+          parentId: null,
+          name: history.title,
+          type: 'file',
+          depth: 0,
+          iconOpen: 'hugeicons:bubble-chat',
+          iconClose: 'hugeicons:bubble-chat',
+          data: {
+            preview: history.preview,
+            updatedAt: history.updatedAt,
+          },
+        };
+        return [node.id, node];
+      })
+    )
+  );
 
   const filteredHistoryTreeData = computed<Record<string, FileNode>>(() => {
     if (!debouncedSearch.value.trim()) {
@@ -152,7 +143,7 @@ export const useManagementAgentHistoryTree = (
       connectionId: connectionId.value,
       schemaId: wsStateStore.schemaId || '',
       name: 'AI Agent',
-      icon: 'hugeicons:robotic',
+      icon: 'hugeicons:ai-magic',
       type: TabViewType.AgentChat,
       routeName: 'workspaceId-connectionId-agent-tabViewId',
       routeParams: {
@@ -285,7 +276,7 @@ export const useManagementAgentHistoryTree = (
 
   return {
     contextMenuItems,
-    defaultExpandedNodeIds: [sectionNodeIds.history],
+    defaultExpandedNodeIds: [] as string[],
     filteredHistoryTreeData,
     historySectionId: sectionNodeIds.history,
     historyStorageKey: LocalStorageKey.AGENT_HISTORY_TREE,

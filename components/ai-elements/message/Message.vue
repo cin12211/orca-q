@@ -15,8 +15,10 @@ const props = defineProps<Props>();
   <div
     :class="
       cn(
-        'group flex w-full max-w-[80%] gap-2',
-        props.from === 'user' ? 'is-user ml-auto justify-end' : 'is-assistant',
+        'group flex w-full gap-2',
+        props.from === 'user'
+          ? 'is-user ml-auto max-w-[80%] justify-end'
+          : 'is-assistant',
         props.class
       )
     "

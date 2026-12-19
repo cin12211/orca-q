@@ -79,10 +79,8 @@ describe('AgentCliApprovalCard', () => {
       },
     });
 
-    expect(wrapper.text()).toContain('Run this statement on Local PG?');
-    const run = wrapper
-      .findAll('button')
-      .find(b => b.text() === 'Run statement');
+    expect(wrapper.text()).toContain('Run DELETE on Local PG?');
+    const run = wrapper.findAll('button').find(b => b.text() === 'Run DELETE');
     await run!.trigger('click');
     await run!.trigger('click');
     expect(wrapper.emitted('answer')).toEqual([['a1', true]]);
@@ -132,7 +130,8 @@ describe('AgentToolPart', () => {
       },
     });
 
-    expect(wrapper.text()).toContain('This statement changes data');
+    expect(wrapper.text()).toContain('Run UPDATE?');
+    expect(wrapper.text()).toContain('This changes data');
     const decline = wrapper.findAll('button').find(b => b.text() === 'Decline');
     await decline!.trigger('click');
     expect(wrapper.emitted('approval')).toEqual([['run-1::t2', false]]);

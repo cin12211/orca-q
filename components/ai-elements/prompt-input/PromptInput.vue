@@ -15,6 +15,8 @@ const props = defineProps<{
   maxFiles?: number;
   maxFileSize?: number;
   initialInput?: string;
+  /** Classes for the bordered box around the input. */
+  groupClass?: HTMLAttributes['class'];
 }>();
 
 const emit = defineEmits<{
@@ -137,7 +139,7 @@ function onSubmit(e: Event) {
       @dragover.prevent="handleDragOver"
       @drop.prevent.stop="handleDrop"
     >
-      <InputGroup class="overflow-hidden">
+      <InputGroup :class="cn('overflow-hidden', props.groupClass)">
         <slot />
       </InputGroup>
     </form>

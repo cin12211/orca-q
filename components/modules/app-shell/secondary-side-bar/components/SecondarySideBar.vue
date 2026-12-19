@@ -1,10 +1,8 @@
 <script setup lang="ts">
 import { AgentChatContainer } from '~/components/modules/agent/containers';
-import { useAgentStore } from '~/core/stores/agentStore';
 import { useAppConfigStore } from '~/core/stores/appConfigStore';
 
 const appConfigStore = useAppConfigStore();
-const agentStore = useAgentStore();
 
 const view = computed(() => appConfigStore.secondarySidebarView);
 // Mount the chat only once it was opened, then keep it alive.
@@ -34,22 +32,9 @@ watch(view, next => {
         :variant="view === 'agent' ? 'secondary' : 'ghost'"
         @click="appConfigStore.secondarySidebarView = 'agent'"
       >
-        <Icon name="hugeicons:ai-chat-02" class="size-3.5!" />
+        <Icon name="hugeicons:ai-magic" class="size-3.5!" />
         AI chat
       </Button>
-      <div class="flex-1" />
-      <Tooltip v-if="view === 'agent'">
-        <TooltipTrigger as-child>
-          <Button
-            size="iconSm"
-            variant="ghost"
-            @click="agentStore.startNewChat()"
-          >
-            <Icon name="hugeicons:quill-write-02" class="size-4!" />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>New chat</TooltipContent>
-      </Tooltip>
     </div>
 
     <!-- Row preview teleports here; keep it mounted while chat is shown. -->
