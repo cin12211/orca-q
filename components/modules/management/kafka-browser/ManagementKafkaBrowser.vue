@@ -198,7 +198,6 @@ watch(() => connection.value?.id, loadAll, { immediate: true });
     <div class="h-full min-h-0 flex-1 overflow-hidden">
       <FileTree
         :sort="sort"
-        keep-root-order
         ref="fileTreeRef"
         :init-expanded-ids="[TOPICS_FOLDER_ID, GROUPS_FOLDER_ID]"
         :initial-data="treeData as unknown as Record<string, FileNode>"

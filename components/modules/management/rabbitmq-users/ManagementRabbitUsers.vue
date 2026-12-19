@@ -319,7 +319,6 @@ watch(
         <div class="h-full">
           <FileTree
             :sort="sort"
-            keep-root-order
             ref="fileTreeRef"
             :init-expanded-ids="ALL_FOLDER_IDS"
             :initial-data="treeData as unknown as Record<string, FileNode>"

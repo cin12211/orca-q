@@ -231,7 +231,6 @@ watch(vhost, () => loadAll());
     <div class="h-full min-h-0 flex-1 overflow-hidden">
       <FileTree
         :sort="sort"
-        keep-root-order
         ref="fileTreeRef"
         :init-expanded-ids="[QUEUES_FOLDER_ID, EXCHANGES_FOLDER_ID]"
         :initial-data="treeData as unknown as Record<string, FileNode>"

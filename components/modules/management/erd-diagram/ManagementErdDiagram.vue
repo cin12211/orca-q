@@ -289,7 +289,6 @@ watch(
 
     <FileTree
       :sort="sort"
-      keep-root-order
       ref="fileTreeRef"
       :init-expanded-ids="defaultExpandedKeys"
       :storage-key="`${connectionId}-erd-tree`"

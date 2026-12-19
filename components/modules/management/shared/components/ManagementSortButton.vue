@@ -65,6 +65,14 @@ const update = (patch: Partial<TreeSortOptions>) => {
   sort.value = { ...sort.value, ...patch };
 };
 
+/**
+ * Folders first and Apply to only change a name order, so changing one of
+ * them while the list is in its original order switches it to A → Z.
+ */
+const updateTreeSetting = (patch: Partial<TreeSortOptions>) => {
+  update(isSorted.value ? patch : { ...patch, order: 'asc' });
+};
+
 const clampDepth = (value: unknown) => {
   const parsed = Number(value);
   if (!Number.isFinite(parsed)) return 1;
@@ -73,13 +81,13 @@ const clampDepth = (value: unknown) => {
 };
 
 const onDepthModeChange = (mode: unknown) => {
-  update({
+  updateTreeSetting({
     depth: mode === DepthMode.Limited ? (sort.value.depth ?? 1) : null,
   });
 };
 
 const onDepthInput = (value: string | number) => {
-  update({ depth: clampDepth(value) });
+  updateTreeSetting({ depth: clampDepth(value) });
 };
 </script>
 
@@ -135,10 +143,7 @@ const onDepthInput = (value: string | number) => {
 
         <Separator class="my-1.5" />
 
-        <div
-          class="flex flex-col gap-2 px-2 py-1"
-          :class="{ 'opacity-50': !isSorted }"
-        >
+        <div class="flex flex-col gap-2 px-2 py-1">
           <label
             class="flex items-center justify-between gap-2 text-sm"
             for="sidebar-sort-folders-first"
@@ -147,8 +152,9 @@ const onDepthInput = (value: string | number) => {
             <Switch
               id="sidebar-sort-folders-first"
               :model-value="sort.foldersFirst"
-              :disabled="!isSorted"
-              @update:model-value="update({ foldersFirst: !!$event })"
+              @update:model-value="
+                updateTreeSetting({ foldersFirst: !!$event })
+              "
             />
           </label>
 
@@ -158,7 +164,6 @@ const onDepthInput = (value: string | number) => {
             </span>
             <RadioGroup
               :model-value="depthMode"
-              :disabled="!isSorted"
               class="gap-1.5"
               @update:model-value="onDepthModeChange"
             >
@@ -174,7 +179,7 @@ const onDepthInput = (value: string | number) => {
                   :min="1"
                   :max="SIDEBAR_SORT_MAX_DEPTH"
                   :model-value="sort.depth ?? 1"
-                  :disabled="!isSorted || depthMode === DepthMode.All"
+                  :disabled="depthMode === DepthMode.All"
                   aria-label="Number of levels to sort"
                   class="h-6 w-12 px-1.5 text-center text-sm"
                   @update:model-value="onDepthInput"

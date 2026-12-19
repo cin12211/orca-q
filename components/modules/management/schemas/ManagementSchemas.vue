@@ -369,7 +369,6 @@ watch(
       <div class="h-full">
         <FileTree
           :sort="sort"
-          keep-root-order
           ref="fileTreeRef"
           :init-expanded-ids="[defaultFolderOpenId]"
           :initial-data="fileTreeData"

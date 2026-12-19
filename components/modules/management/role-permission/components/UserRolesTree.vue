@@ -397,7 +397,6 @@ defineExpose({
             :search-query="props.searchQuery"
             :allow-drag-and-drop="false"
             :sort="props.sort"
-            keep-root-order
             :delay-focus="0"
             :storage-key="`${connectionId}-user-roles-tree`"
             @click="handleTreeClick"
