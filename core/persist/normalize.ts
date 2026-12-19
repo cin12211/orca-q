@@ -238,10 +238,45 @@ const DEFAULT_EDITOR_CONFIG = {
   theme: EditorTheme.Tomorrow,
 };
 
+/** Sizes offered in Settings › AI › Chat, in px. */
+export const CHAT_FONT_SIZES = [11, 12, 13, 14, 15, 16, 17, 18, 20];
+export const CHAT_CODE_FONT_SIZES = [10, 11, 12, 13, 14, 15, 16, 17, 18];
+
 const DEFAULT_CHAT_UI_CONFIG = {
-  fontSize: 12,
-  codeFontSize: 12,
+  fontSize: 14,
+  codeFontSize: 13,
   thinkingStyle: ThinkingStyle.Shimmer,
+};
+
+/** A saved size not in the list (or not a number) becomes the nearest one. */
+export const snapToSize = (
+  value: unknown,
+  sizes: readonly number[],
+  fallback: number
+): number => {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
+  return sizes.reduce((best, size) =>
+    Math.abs(size - value) < Math.abs(best - value) ? size : best
+  );
+};
+
+const normalizeChatUiConfigs = (
+  value: unknown,
+  fallback: ChatUiConfigs
+): ChatUiConfigs => {
+  const merged = normalizeObject(value, fallback);
+  return {
+    ...merged,
+    fontSize: snapToSize(merged.fontSize, CHAT_FONT_SIZES, fallback.fontSize),
+    codeFontSize: snapToSize(
+      merged.codeFontSize,
+      CHAT_CODE_FONT_SIZES,
+      fallback.codeFontSize
+    ),
+    thinkingStyle: Object.values(ThinkingStyle).includes(merged.thinkingStyle)
+      ? merged.thinkingStyle
+      : fallback.thinkingStyle,
+  };
 };
 
 const DEFAULT_TABLE_APPEARANCE_CONFIGS = {
@@ -586,7 +621,7 @@ export const normalizeAppConfigState = (
       source.codeEditorConfigs,
       fallback.codeEditorConfigs
     ),
-    chatUiConfigs: normalizeObject(
+    chatUiConfigs: normalizeChatUiConfigs(
       source.chatUiConfigs,
       fallback.chatUiConfigs
     ),

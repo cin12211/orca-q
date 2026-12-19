@@ -99,8 +99,11 @@ export const NULL_ORDER_OPTIONS: Array<{
 
 export const DEFAULT_NULL_ORDER_PREFERENCE = NullOrderPreference.Unset;
 
-export const CHAT_FONT_SIZES = [10, 11, 12, 13, 14, 15, 16];
-export const CHAT_CODE_FONT_SIZES = [10, 11, 12, 13, 14, 15, 16];
+// The saved config is snapped to these lists on load, so they live with it.
+export {
+  CHAT_CODE_FONT_SIZES,
+  CHAT_FONT_SIZES,
+} from '~/core/persist/normalize';
 
 export const THEME_MODE_OPTIONS = [
   { label: 'Light', value: 'light', icon: 'hugeicons:sun-03' },
@@ -124,8 +127,8 @@ export const DEFAULT_TABLE_APPEARANCE_CONFIGS: TableAppearanceConfigs = {
 };
 
 export const DEFAULT_CHAT_UI_CONFIG: ChatUiConfigs = {
-  fontSize: 12,
-  codeFontSize: 12,
+  fontSize: 14,
+  codeFontSize: 13,
   thinkingStyle: ThinkingStyle.Shimmer,
 };
 
