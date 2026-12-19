@@ -3,7 +3,7 @@ import { useCopyToClipboard } from '~/core/composables/useCopyToClipboard';
 import { copyToClipboard } from '~/core/helpers/copyData';
 
 vi.mock('~/core/helpers/copyData', () => ({
-  copyToClipboard: vi.fn().mockResolvedValue(undefined),
+  copyToClipboard: vi.fn().mockResolvedValue(true),
 }));
 
 describe('useCopyToClipboard', () => {
@@ -28,6 +28,14 @@ describe('useCopyToClipboard', () => {
 
     expect(copyToClipboard).toHaveBeenCalledWith('SELECT 1');
     expect(copied.value).toBe(true);
+  });
+
+  it('does not show copied when the copy failed', async () => {
+    vi.mocked(copyToClipboard).mockResolvedValueOnce(false);
+    const { copied, handleCopy } = useCopyToClipboard(100);
+
+    expect(await handleCopy('SELECT 3')).toBe(false);
+    expect(copied.value).toBe(false);
   });
 
   it('auto-resets copied state after delay', async () => {

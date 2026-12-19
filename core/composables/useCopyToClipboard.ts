@@ -28,22 +28,25 @@ export function useCopyToClipboard(resetDelayMs = 2000) {
    * Copy text to clipboard with single copied state
    */
   const handleCopy = async (text: string) => {
-    await copyToClipboard(text);
+    // Only show the "Copied" tick when the text really reached the clipboard
+    if (!(await copyToClipboard(text))) return false;
     copied.value = true;
     setTimeout(() => {
       copied.value = false;
     }, resetDelayMs);
+    return true;
   };
 
   /**
    * Copy text to clipboard with keyed copied state for multiple copy targets
    */
   const handleCopyWithKey = async (key: string, text: string) => {
-    await copyToClipboard(text);
+    if (!(await copyToClipboard(text))) return false;
     copiedStates.value[key] = true;
     setTimeout(() => {
       copiedStates.value[key] = false;
     }, resetDelayMs);
+    return true;
   };
 
   /**

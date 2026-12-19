@@ -276,7 +276,7 @@ const contextMenuItems = computed<ContextMenuItem[]>(() => {
       search-placeholder="Search databases or collections"
     >
       <template #actions>
-        <ManagementSortButton v-model="sort" tree />
+        <ManagementSortButton v-model="sort" />
         <Tooltip>
           <TooltipTrigger as-child>
             <Button size="iconSm" variant="ghost" @click="onToggleCollapse">

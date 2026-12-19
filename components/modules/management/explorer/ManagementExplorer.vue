@@ -73,7 +73,7 @@ watch(
       :show-search="true"
     >
       <template #actions>
-        <ManagementSortButton v-model="sort" tree />
+        <ManagementSortButton v-model="sort" />
         <Tooltip>
           <TooltipTrigger as-child>
             <Button

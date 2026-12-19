@@ -242,7 +242,7 @@ const onDeleteUser = async (role: DatabaseRole) => {
       search-placeholder="Search users/roles..."
     >
       <template #actions>
-        <ManagementSortButton v-model="sort" tree />
+        <ManagementSortButton v-model="sort" />
         <Tooltip>
           <TooltipTrigger as-child>
             <span>

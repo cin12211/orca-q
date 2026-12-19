@@ -8,8 +8,6 @@ import { SIDEBAR_SORT_MAX_DEPTH } from '../utils';
 interface Props {
   /** Offer the data order as a choice (off for lists with no meaningful order). */
   allowOriginal?: boolean;
-  /** Show the tree settings: folders first and how many levels are sorted. */
-  tree?: boolean;
 }
 
 enum DepthMode {
@@ -19,7 +17,6 @@ enum DepthMode {
 
 const props = withDefaults(defineProps<Props>(), {
   allowOriginal: true,
-  tree: false,
 });
 
 const sort = defineModel<TreeSortOptions>({
@@ -32,8 +29,8 @@ const ORDER_OPTIONS = [
     icon: 'hugeicons:sorting-05',
     label: 'Original order',
   },
-  { value: 'asc', icon: 'hugeicons:sorting-a-z-01', label: 'Name A → Z' },
-  { value: 'desc', icon: 'hugeicons:sorting-z-a-01', label: 'Name Z → A' },
+  { value: 'asc', icon: 'hugeicons:arrow-down-az', label: 'Name A → Z' },
+  { value: 'desc', icon: 'hugeicons:arrow-up-az', label: 'Name Z → A' },
 ] as const satisfies ReadonlyArray<{
   value: TreeSortOrder;
   icon: string;
@@ -58,7 +55,7 @@ const depthMode = computed(() =>
 
 const triggerLabel = computed(() => {
   if (!isSorted.value) return current.value.label;
-  if (!props.tree || sort.value.depth === null) return current.value.label;
+  if (sort.value.depth === null) return current.value.label;
 
   const levels = sort.value.depth === 1 ? 'level' : 'levels';
   return `${current.value.label} · first ${sort.value.depth} ${levels}`;
@@ -136,59 +133,57 @@ const onDepthInput = (value: string | number) => {
           </button>
         </div>
 
-        <template v-if="tree">
-          <Separator class="my-1.5" />
+        <Separator class="my-1.5" />
 
-          <div
-            class="flex flex-col gap-2 px-2 py-1"
-            :class="{ 'opacity-50': !isSorted }"
+        <div
+          class="flex flex-col gap-2 px-2 py-1"
+          :class="{ 'opacity-50': !isSorted }"
+        >
+          <label
+            class="flex items-center justify-between gap-2 text-sm"
+            for="sidebar-sort-folders-first"
           >
-            <label
-              class="flex items-center justify-between gap-2 text-sm"
-              for="sidebar-sort-folders-first"
-            >
-              Folders first
-              <Switch
-                id="sidebar-sort-folders-first"
-                :model-value="sort.foldersFirst"
-                :disabled="!isSorted"
-                @update:model-value="update({ foldersFirst: !!$event })"
-              />
-            </label>
+            Folders first
+            <Switch
+              id="sidebar-sort-folders-first"
+              :model-value="sort.foldersFirst"
+              :disabled="!isSorted"
+              @update:model-value="update({ foldersFirst: !!$event })"
+            />
+          </label>
 
-            <div class="flex flex-col gap-1.5">
-              <span class="text-xs font-medium text-muted-foreground">
-                Apply to
-              </span>
-              <RadioGroup
-                :model-value="depthMode"
-                :disabled="!isSorted"
-                class="gap-1.5"
-                @update:model-value="onDepthModeChange"
-              >
-                <label class="flex items-center gap-2 text-sm">
-                  <RadioGroupItem :value="DepthMode.All" />
-                  All levels
-                </label>
-                <label class="flex items-center gap-2 text-sm">
-                  <RadioGroupItem :value="DepthMode.Limited" />
-                  First
-                  <Input
-                    type="number"
-                    :min="1"
-                    :max="SIDEBAR_SORT_MAX_DEPTH"
-                    :model-value="sort.depth ?? 1"
-                    :disabled="!isSorted || depthMode === DepthMode.All"
-                    aria-label="Number of levels to sort"
-                    class="h-6 w-12 px-1.5 text-center text-sm"
-                    @update:model-value="onDepthInput"
-                  />
-                  {{ (sort.depth ?? 1) === 1 ? 'level' : 'levels' }}
-                </label>
-              </RadioGroup>
-            </div>
+          <div class="flex flex-col gap-1.5">
+            <span class="text-xs font-medium text-muted-foreground">
+              Apply to
+            </span>
+            <RadioGroup
+              :model-value="depthMode"
+              :disabled="!isSorted"
+              class="gap-1.5"
+              @update:model-value="onDepthModeChange"
+            >
+              <label class="flex items-center gap-2 text-sm">
+                <RadioGroupItem :value="DepthMode.All" />
+                All levels
+              </label>
+              <label class="flex items-center gap-2 text-sm">
+                <RadioGroupItem :value="DepthMode.Limited" />
+                First
+                <Input
+                  type="number"
+                  :min="1"
+                  :max="SIDEBAR_SORT_MAX_DEPTH"
+                  :model-value="sort.depth ?? 1"
+                  :disabled="!isSorted || depthMode === DepthMode.All"
+                  aria-label="Number of levels to sort"
+                  class="h-6 w-12 px-1.5 text-center text-sm"
+                  @update:model-value="onDepthInput"
+                />
+                {{ (sort.depth ?? 1) === 1 ? 'level' : 'levels' }}
+              </label>
+            </RadioGroup>
           </div>
-        </template>
+        </div>
       </PopoverContent>
     </Popover>
   </Tooltip>
