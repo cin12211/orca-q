@@ -73,6 +73,8 @@ export function useRawQueryEditor({
     rawResponse: queryExecution.rawResponse,
     queryProcessState: queryExecution.queryProcessState,
     onExecuteCurrent: queryExecution.onExecuteCurrent,
+    /** Runs given statements, e.g. one the AI chat picked. */
+    executeStatements: queryExecution.executeCurrentStatement,
     extensions: sqlEditor.extensions,
     sqlCompartment: sqlEditor.sqlCompartment,
     cursorInfo: sqlEditor.cursorInfo,

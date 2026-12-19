@@ -17,6 +17,8 @@ interface UseAiChatOptions<UI_MESSAGE extends UIMessage = UIMessage> {
   sendAutomaticallyWhen?: ChatInit<UI_MESSAGE>['sendAutomaticallyWhen'];
   /** The server keeps history (Mastra memory): send only the newest message. */
   sendLastMessageOnly?: boolean;
+  /** Data parts as they stream, transient ones included. */
+  onData?: ChatInit<UI_MESSAGE>['onData'];
 }
 
 const resolveTransportBody = (body: ChatTransportBody) => {
@@ -106,6 +108,7 @@ export function useAiChat<UI_MESSAGE extends UIMessage = UIMessage>(
       messages: initialMessages,
       transport,
       sendAutomaticallyWhen: resolvedOptions.sendAutomaticallyWhen,
+      onData: resolvedOptions.onData,
     });
 
   const chatRef = shallowRef(createChat());

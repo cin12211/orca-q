@@ -106,6 +106,54 @@ const STEP_LABELS: Record<string, StepLabel> = {
     running: 'Calculating',
     many: count => `Calculated ${count} times`,
   },
+  list_query_files: {
+    icon: 'hugeicons:folder-open',
+    done: 'Listed query files',
+    running: 'Listing query files',
+  },
+  read_query_file: {
+    icon: 'hugeicons:file-search',
+    done: 'Read query file',
+    running: 'Reading query file',
+    many: count => `Read ${count} query files`,
+  },
+  update_query_file: {
+    icon: 'hugeicons:file-edit',
+    done: 'Edited query file',
+    running: 'Editing query file',
+    many: count => `Edited query files ${count} times`,
+  },
+  run_query_in_file: {
+    icon: 'hugeicons:play',
+    done: 'Ran query in file',
+    running: 'Running query in file',
+    failed: 'Query in file failed',
+    many: count => `Ran ${count} queries in files`,
+  },
+  create_query_file: {
+    icon: 'hugeicons:file-add',
+    done: 'Created query file',
+    running: 'Creating query file',
+    many: count => `Created ${count} query files`,
+  },
+  create_query_folder: {
+    icon: 'hugeicons:folder-add',
+    done: 'Created folder',
+    running: 'Creating folder',
+    many: count => `Created ${count} folders`,
+  },
+  rename_query_item: {
+    icon: 'hugeicons:pencil-edit-02',
+    done: 'Renamed',
+    running: 'Renaming',
+    many: count => `Renamed ${count} items`,
+  },
+  delete_query_item: {
+    icon: 'hugeicons:delete-02',
+    done: 'Deleted',
+    running: 'Deleting',
+    many: count => `Deleted ${count} items`,
+  },
   shell: {
     icon: 'hugeicons:command-line',
     done: 'Ran command',
@@ -179,6 +227,11 @@ function resultOf(name: string, output: unknown) {
     return typeof record.date === 'string'
       ? `${record.dayOfWeek ?? ''} ${record.date}`.trim()
       : undefined;
+  }
+  if (name.endsWith('_query_file') || name.endsWith('_query_item')) {
+    const record = asRecord(output);
+    if (typeof record.to === 'string') return record.to;
+    if (typeof record.name === 'string') return record.name;
   }
   if (Array.isArray(output)) {
     return name === 'list_schemas'

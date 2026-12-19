@@ -7,20 +7,49 @@ import { useAgentStore } from '~/core/stores/agentStore';
 import { useAppConfigStore } from '~/core/stores/appConfigStore';
 import { useManagementConnectionStore } from '~/core/stores/managementConnectionStore';
 import { agentAiService } from '../services';
-import type { AgentCliModelMetadata, DbAgentMessage } from '../types';
+import type {
+  AgentCliModelMetadata,
+  AgentQueryFileActionData,
+  DbAgentMessage,
+} from '../types';
 import { useAgentModelOptions } from './useAgentModelOptions';
+import { useQueryFileActions } from './useQueryFileActions';
 
 /**
  * One chat thread on the open connection. History lives in Mastra memory on
  * the local server, so each request carries only the newest message.
  */
-export function useAgentChat() {
+export function useAgentChat(
+  options: {
+    /** The AI sidebar of a raw-query file: tell the agent which file it is. */
+    openQueryFileId?: () => string | undefined;
+  } = {}
+) {
   const schemaStore = useSchemaStore();
   const connectionStore = useManagementConnectionStore();
   const agentStore = useAgentStore();
   const appConfigStore = useAppConfigStore();
   const { workspaceId } = useWorkspaceConnectionRoute();
   const { resolveEffort } = useAgentModelOptions();
+  const queryFileActions = useQueryFileActions();
+
+  /** Does what the agent's file tools ask, and answers the server. */
+  const onQueryFileAction = async (
+    id: string,
+    data: AgentQueryFileActionData
+  ) => {
+    try {
+      const result = await queryFileActions.runAction(data);
+      await agentAiService.answerQueryFileAction(id, { ok: true, result });
+    } catch (error) {
+      await agentAiService
+        .answerQueryFileAction(id, {
+          ok: false,
+          error: error instanceof Error ? error.message : String(error),
+        })
+        .catch(() => {});
+    }
+  };
 
   const isLoadingThread = ref(false);
   const threadError = ref<string | null>(null);
@@ -35,6 +64,7 @@ export function useAgentChat() {
     sendLastMessageOnly: true,
     body: () => {
       const connection = connectionStore.selectedConnection;
+      const openQueryFileId = options.openQueryFileId?.();
       return {
         threadId: agentStore.activeHistoryId.value,
         resourceId: workspaceId.value || agentStore.currentWorkspaceId.value,
@@ -50,10 +80,18 @@ export function useAgentChat() {
           appConfigStore.aiReasoningEffort,
           appConfigStore.aiSelection
         ),
+        openQueryFile: openQueryFileId
+          ? queryFileActions.describeOpenFile(openQueryFileId)
+          : undefined,
         ...getConnectionParams(connection),
       };
     },
     sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
+    onData: part => {
+      if (part.type === 'data-query-file-action' && part.id) {
+        void onQueryFileAction(part.id, part.data as AgentQueryFileActionData);
+      }
+    },
   });
 
   const loadThread = async (threadId: string) => {

@@ -16,4 +16,13 @@ export const AGENT_TOOL_TITLES: Record<string, string> = {
   list_tables: 'List tables',
   run_query: 'Run query',
   shell: 'Shell command',
+  // Workspace query files
+  list_query_files: 'List query files',
+  read_query_file: 'Read query file',
+  update_query_file: 'Edit query file',
+  run_query_in_file: 'Run query in file',
+  create_query_file: 'Create query file',
+  create_query_folder: 'Create folder',
+  rename_query_item: 'Rename',
+  delete_query_item: 'Delete',
 };

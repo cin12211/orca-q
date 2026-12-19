@@ -3,6 +3,7 @@ import type {
   AiLocalToolsScanResponse,
   AiProviderRequestConfig,
 } from '~/core/types/ai.types';
+import type { AgentQueryFileActionAnswer } from '../types';
 
 export interface AgentThreadSummary {
   id: string;
@@ -62,6 +63,16 @@ export const agentAiService = {
     $fetch(`/api/ai/cli-agents/approvals/${encodeURIComponent(approvalId)}`, {
       method: 'POST',
       body: { approved },
+    }),
+
+  /** The chat's result for a query file action an agent tool asked for. */
+  answerQueryFileAction: (
+    actionId: string,
+    answer: AgentQueryFileActionAnswer
+  ) =>
+    $fetch(`/api/ai/query-file-actions/${encodeURIComponent(actionId)}`, {
+      method: 'POST',
+      body: answer,
     }),
 
   listProviderModels: (provider: AiProviderRequestConfig) =>

@@ -5,6 +5,10 @@ export interface AgentCliApprovalData {
   state: 'pending' | 'approved' | 'declined';
   sql: string;
   connectionName: string;
+  /** A question in place of "Run UPDATE on …?", e.g. for a file delete. */
+  title?: string;
+  detail?: string;
+  confirmLabel?: string;
 }
 
 const props = defineProps<{
@@ -30,6 +34,9 @@ const answer = (approved: boolean) => {
     :state="data.state"
     :sql="data.sql"
     :connection-name="data.connectionName"
+    :title="data.title"
+    :detail="data.detail"
+    :confirm-label="data.confirmLabel"
     :busy="isAnswering"
     @answer="answer"
   />

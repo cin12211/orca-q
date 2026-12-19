@@ -11,6 +11,10 @@ const props = defineProps<{
   connectionName?: string;
   /** True while the answer is on its way. */
   busy?: boolean;
+  /** Asks something other than running SQL, e.g. deleting a query file. */
+  title?: string;
+  detail?: string;
+  confirmLabel?: string;
 }>();
 
 const emit = defineEmits<{
@@ -50,7 +54,27 @@ const target = computed(() =>
   props.connectionName ? ` on ${props.connectionName}` : ''
 );
 
-const question = computed(() => `Run ${kind.value}${target.value}?`);
+const question = computed(
+  () => props.title || `Run ${kind.value}${target.value}?`
+);
+
+/** A delete or other step that is not SQL: no code, its own words. */
+const isGeneric = computed(() => !props.sql.trim());
+
+const confirmText = computed(
+  () =>
+    props.confirmLabel ||
+    (kind.value === 'statement' ? 'Run it' : `Run ${kind.value}`)
+);
+
+/** The one line left once answered. */
+const answeredText = computed(() => {
+  const what = props.title?.replace(/\?$/, '');
+  if (props.state === 'approved') {
+    return what ? `Allowed: ${what}` : `Ran ${kind.value}${target.value}`;
+  }
+  return what ? `Declined: ${what}` : `Declined ${kind.value}`;
+});
 </script>
 
 <template>
@@ -62,17 +86,27 @@ const question = computed(() => `Run ${kind.value}${target.value}?`);
       <span
         class="flex size-7 shrink-0 items-center justify-center rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400"
       >
-        <Icon name="hugeicons:database-01" class="size-3.5!" />
+        <Icon
+          :name="isGeneric ? 'hugeicons:delete-02' : 'hugeicons:database-01'"
+          class="size-3.5!"
+        />
       </span>
       <div class="min-w-0">
         <p class="text-sm font-medium">{{ question }}</p>
         <p class="text-xs text-muted-foreground">
-          This changes data. Nothing runs until you approve it.
+          {{
+            detail || 'This changes data. Nothing runs until you approve it.'
+          }}
         </p>
       </div>
     </div>
 
-    <CodeBlock :code="sql" language="sql" class="agent-approval-code" />
+    <CodeBlock
+      v-if="!isGeneric"
+      :code="sql"
+      language="sql"
+      class="agent-approval-code"
+    />
 
     <div class="flex items-center justify-end gap-2 px-3 py-2.5">
       <Button
@@ -90,7 +124,7 @@ const question = computed(() => `Run ${kind.value}${target.value}?`);
         :disabled="busy"
         @click="emit('answer', true)"
       >
-        Run {{ kind === 'statement' ? 'it' : kind }}
+        {{ confirmText }}
       </Button>
     </div>
   </div>
@@ -113,21 +147,22 @@ const question = computed(() => `Run ${kind.value}${target.value}?`);
           state === 'approved' ? 'text-emerald-600' : 'text-muted-foreground'
         "
       />
-      <span v-if="state === 'approved'"> Ran {{ kind }}{{ target }} </span>
+      <span v-if="state === 'approved'">{{ answeredText }}</span>
       <span v-else>
-        Declined {{ kind }}
+        {{ answeredText }}
         <span class="font-normal text-muted-foreground">
           · nothing was changed
         </span>
       </span>
       <Icon
+        v-if="!isGeneric"
         name="hugeicons:arrow-down-01"
         class="size-3! text-muted-foreground opacity-0 transition group-hover/answer:opacity-100"
         :class="showSql ? 'rotate-180 opacity-100' : ''"
       />
     </button>
     <CodeBlock
-      v-if="showSql"
+      v-if="showSql && !isGeneric"
       :code="sql"
       language="sql"
       class="agent-approval-code agent-approval-code--answered ml-5.5"

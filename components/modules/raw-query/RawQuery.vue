@@ -16,7 +16,11 @@ import RawQueryEditorHeader from './components/RawQueryEditorHeader.vue';
 import RawQueryLayout from './components/RawQueryLayout.vue';
 import RawQueryResultTabs from './components/RawQueryResultTabs.vue';
 import VariableEditor from './components/VariableEditor.vue';
-import { useRawQueryEditor, useRawQueryFileContent } from './hooks';
+import {
+  useRawQueryAgentRunner,
+  useRawQueryEditor,
+  useRawQueryFileContent,
+} from './hooks';
 import { useRawQueryEditorContextMenu } from './hooks/useRawQueryEditorContextMenu';
 
 const props = withDefaults(
@@ -148,6 +152,20 @@ const {
   selectedStatementCount,
   hasMultipleStatementsSelected,
 } = rawQueryEditor;
+
+// The AI chat can run a statement of this file here (run_query_in_file).
+useRawQueryAgentRunner({
+  fileId: () => currentFile.value?.id,
+  fileName: () => currentFile.value?.title ?? 'This file',
+  getEditorView: () =>
+    codeEditorRef.value?.editorView as EditorView | null | undefined,
+  executeStatements: rawQueryEditor.executeStatements,
+  executedResults,
+  activeResultTabId,
+  // Streaming results clear executeLoading before the last row arrives.
+  isRunning: () =>
+    queryProcessState.executeLoading || queryProcessState.isStreaming,
+});
 
 const { contextMenuItems, onContextMenuOpen } = useRawQueryEditorContextMenu({
   onExecuteCurrent: rawQueryEditor.onExecuteCurrent,

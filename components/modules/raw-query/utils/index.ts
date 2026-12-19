@@ -9,3 +9,4 @@ export * from './buildRawQueryUpdates';
 export * from './buildRawQueryColumnDefs';
 export * from './extractVariables';
 export * from './multiStatementRun';
+export * from './summarizeResultForAgent';

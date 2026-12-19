@@ -41,6 +41,7 @@ const props = defineProps<{
   compact?: boolean;
 }>();
 
+const route = useRoute();
 const agentStore = useAgentStore();
 const appConfigStore = useAppConfigStore();
 
@@ -70,7 +71,14 @@ const {
   clearError,
   addToolApprovalResponse,
   answerCliApproval,
-} = useAgentChat();
+} = useAgentChat({
+  // Only the side panel of a raw-query file tells the agent which file it is.
+  openQueryFileId: () => {
+    if (!props.compact) return undefined;
+    const fileId = route.params.fileId;
+    return typeof fileId === 'string' ? fileId : undefined;
+  },
+});
 
 const cliApprovalError = ref<string | null>(null);
 const chatRootRef = ref<HTMLElement | null>(null);
