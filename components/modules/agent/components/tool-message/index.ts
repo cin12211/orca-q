@@ -6,3 +6,4 @@ export { default as AgentExportFileBlock } from './AgentExportFileBlock.vue';
 export { default as AgentQueryBlock } from './AgentQueryBlock.vue';
 export { default as AgentTableBlock } from './AgentTableBlock.vue';
 export { default as AgentVisualizeTableBlock } from './AgentVisualizeTableBlock.vue';
+export { default as AgentBlockFrame } from './AgentBlockFrame.vue';

@@ -1,122 +1,96 @@
 <script setup lang="ts">
-import {
-  buildDynamicColumnDefs,
-  buildDynamicRowData,
-  DYNAMIC_COLUMN_TYPES,
-} from '~/components/base/data-grid/utils';
-import type { MappedRawColumn } from '~/core/types/mapped-column.types';
 import type { AgentDescribeTableResult } from '../../types';
+import AgentBlockFrame from './AgentBlockFrame.vue';
 
-//TODO: this block not meaning must have same result with structure table
 const props = defineProps<{
   data: AgentDescribeTableResult;
 }>();
 
-const mappedColumns = computed<MappedRawColumn[]>(() =>
-  [
-    ['name', 'Name'],
-    ['type', 'Type'],
-    ['nullable', 'Nullable'],
-    ['pk', 'PK'],
-    ['fk', 'FK'],
-    ['references', 'References'],
-    ['description', 'Description'],
-  ].map(([key, label]) => ({
-    originalName: key,
-    queryFieldName: key,
-    aliasFieldName: label,
-    isPrimaryKey: false,
-    isForeignKey: false,
-    canMutate: false,
-    type: 'text',
-    tableName: '',
-  }))
-);
-
-const rows = computed(() =>
-  props.data.columns.map(column => ({
-    name: column.name,
-    type: column.type,
-    nullable: column.isNullable ? 'Yes' : 'No',
-    pk: column.isPrimaryKey ? 'Yes' : 'No',
-    fk: column.isForeignKey ? 'Yes' : 'No',
-    references: column.referencesTable || '—',
-    description: column.description || '—',
-  }))
-);
-
-const columnDefs = computed(() =>
-  buildDynamicColumnDefs({
-    columns: mappedColumns.value,
-    rows: rows.value,
-    columnKeyBy: 'field',
-    hasHashIndex: false,
-  })
-);
-
-const rowData = computed(() => buildDynamicRowData(rows.value, false));
-
-const tableHeight = computed(() => {
-  const rowHeight = 32;
-  const headerHeight = 48;
-  const minHeight = 120;
-  const maxHeight = 360;
-  const calculatedHeight = headerHeight + rows.value.length * rowHeight;
-
-  return Math.max(minHeight, Math.min(calculatedHeight, maxHeight));
+const meta = computed(() => {
+  const count = props.data.columns.length;
+  return `${count} ${count === 1 ? 'column' : 'columns'}`;
 });
 </script>
 
 <template>
-  <!-- <div
-    class="space-y-3 rounded-md border border-border/70 bg-muted/20 p-4"
-  > -->
-  <div class="flex items-start justify-between gap-3">
-    <div class="space-y-2 min-w-0">
-      <div class="flex items-center gap-2">
-        <Icon name="hugeicons:grid-table" class="size-4 text-primary" />
-        <div class="text-sm font-medium">
-          {{ data.tableName }}
-        </div>
-      </div>
-
-      <p class="text-sm leading-6">
-        {{ data.summary }}
-      </p>
-    </div>
-
-    <Badge variant="outline" class="shrink-0">
-      {{ data.columns.length }} columns
-    </Badge>
-  </div>
-
-  <div
-    class="overflow-hidden rounded-lg border"
-    :style="{ height: `${tableHeight}px` }"
+  <AgentBlockFrame
+    icon="hugeicons:table-02"
+    :title="data.tableName"
+    :meta="meta"
+    flush
   >
-    <BaseDataGrid
-      :column-defs="columnDefs"
-      :row-data="rowData"
-      :column-types="DYNAMIC_COLUMN_TYPES"
-      class="h-full w-full"
-    />
-  </div>
-
-  <div v-if="data.relatedTables.length > 0" class="space-y-2">
-    <div class="text-[11px] font-medium text-muted-foreground">
-      Related Tables
+    <p v-if="data.summary" class="border-b px-3 py-2.5 text-sm leading-6">
+      {{ data.summary }}
+    </p>
+    <div class="max-h-96 overflow-auto">
+      <table class="w-full text-sm">
+        <thead class="sticky top-0 bg-background text-xs text-muted-foreground">
+          <tr class="border-b">
+            <th class="px-3 py-1.5 text-left font-normal">Column</th>
+            <th class="px-3 py-1.5 text-left font-normal">Type</th>
+            <th class="px-3 py-1.5 text-left font-normal">Notes</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr
+            v-for="column in data.columns"
+            :key="column.name"
+            class="border-b last:border-b-0"
+          >
+            <td class="px-3 py-1.5 align-top">
+              <span class="flex items-center gap-1.5 font-mono text-xs">
+                <Icon
+                  v-if="column.isPrimaryKey"
+                  name="hugeicons:key-01"
+                  class="size-3.5! text-amber-500"
+                  aria-label="Primary key"
+                />
+                <Icon
+                  v-else-if="column.isForeignKey"
+                  name="hugeicons:link-04"
+                  class="size-3.5! text-sky-500"
+                  aria-label="Foreign key"
+                />
+                <span v-else class="size-3.5" />
+                {{ column.name }}
+              </span>
+            </td>
+            <td class="px-3 py-1.5 align-top">
+              <span class="font-mono text-xs text-muted-foreground">
+                {{ column.type }}
+              </span>
+              <span
+                v-if="!column.isNullable"
+                class="ml-1.5 text-xs text-muted-foreground/80"
+              >
+                not null
+              </span>
+            </td>
+            <td class="px-3 py-1.5 align-top text-xs text-muted-foreground">
+              <template v-if="column.referencesTable">
+                → {{ column.referencesTable }}
+              </template>
+              <template v-if="column.referencesTable && column.description">
+                ·
+              </template>
+              {{ column.description }}
+            </td>
+          </tr>
+        </tbody>
+      </table>
     </div>
-
-    <div class="flex flex-wrap gap-1">
-      <Badge
+    <div
+      v-if="data.relatedTables.length"
+      class="flex flex-wrap items-center gap-1.5 border-t px-3 py-2 text-xs text-muted-foreground"
+    >
+      Related
+      <span
         v-for="table in data.relatedTables"
         :key="table"
-        variant="outline"
-        class="text-xxs"
+        class="rounded-md bg-muted px-1.5 py-0.5 font-mono text-foreground"
       >
         {{ table }}
-      </Badge>
+      </span>
     </div>
-  </div>
-  <!-- </div> -->
+  </AgentBlockFrame>
 </template>
