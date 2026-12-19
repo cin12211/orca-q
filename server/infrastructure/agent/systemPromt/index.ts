@@ -1,8 +1,21 @@
-import { type DbAgentSchemaSnapshot } from '~/components/modules/agent/types';
+import {
+  type DbAgentDialect,
+  type DbAgentSchemaSnapshot,
+} from '~/components/modules/agent/types';
 import { buildSchemaSummary } from '../schema/schema';
 
+const DIALECT_LABELS: Record<DbAgentDialect, string> = {
+  postgresql: 'PostgreSQL',
+  mysql: 'MySQL / MariaDB',
+  sqlite: 'SQLite',
+  oracle: 'Oracle',
+  mssql: 'SQL Server (T-SQL: use TOP or OFFSET/FETCH, not LIMIT)',
+  duckdb: 'DuckDB',
+};
+
 export function buildAgentSystemPrompt(
-  schemaSnapshots?: DbAgentSchemaSnapshot[]
+  schemaSnapshots?: DbAgentSchemaSnapshot[],
+  dialect: DbAgentDialect = 'postgresql'
 ): string {
   const schemaSummary = buildSchemaSummary(schemaSnapshots);
 
@@ -13,6 +26,7 @@ export function buildAgentSystemPrompt(
     '',
     'You help users explore schemas, reason about SQL, explain database structures, and suggest safe next steps for the current database.',
     'You have DIRECT access to a connected database via tools.',
+    `The database is ${DIALECT_LABELS[dialect]}: write SQL in that dialect.`,
   ].join('\n');
 
   const sectionAvailableTools = [

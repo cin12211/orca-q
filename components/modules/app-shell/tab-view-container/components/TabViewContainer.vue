@@ -133,6 +133,18 @@ useHotkeys([
       <TabViews />
 
       <div class="window-no-drag flex items-center gap-2">
+        <Tooltip v-if="isAccessRightPanel">
+          <TooltipTrigger as-child>
+            <Button
+              variant="ghost"
+              size="iconSm"
+              @click="appConfigStore.openAgentPanel()"
+            >
+              <Icon name="hugeicons:ai-chat-02" class="size-5!" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent> AI chat </TooltipContent>
+        </Tooltip>
         <Tooltip>
           <TooltipTrigger as-child>
             <Button

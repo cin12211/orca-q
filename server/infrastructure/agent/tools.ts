@@ -1,4 +1,10 @@
-import { generateText, tool, Output, type LanguageModel } from 'ai';
+import {
+  generateText,
+  NoObjectGeneratedError,
+  Output,
+  tool,
+  type LanguageModel,
+} from 'ai';
 import { z } from 'zod/v4';
 import type {
   AgentDescribeTableResult,
@@ -66,10 +72,100 @@ function findSnapshotForTable(
   return snapshot;
 }
 
+// ─── Structured SQL generation with a plain-text fallback ────────────────────
+
+type GenerateTextArgs = Parameters<typeof generateText>[0];
+
+export interface GeneratedSql {
+  sql: string;
+  isMutation: boolean;
+  explanation: string;
+}
+
+/** Strips ``` fences a model may wrap plain SQL in. */
+export function extractSqlFromText(text: string): string {
+  const fenced = text.match(/```(?:sql)?\s*([\s\S]*?)```/i);
+  return (fenced ? fenced[1] : text).trim();
+}
+
+/**
+ * Asks for `{ sql, isMutation, explanation }`. Many OpenAI-compatible servers
+ * ignore JSON-schema output and answer with bare SQL; that text is used as the
+ * SQL instead of failing the tool.
+ */
+export async function generateSqlObject(
+  args: Omit<GenerateTextArgs, 'output'> & { output: unknown },
+  generate: typeof generateText = generateText
+): Promise<GeneratedSql> {
+  try {
+    const result = await generate(args as GenerateTextArgs);
+    return result.output as GeneratedSql;
+  } catch (error) {
+    const text = (error as { text?: unknown }).text;
+    if (
+      NoObjectGeneratedError.isInstance(error) &&
+      typeof text === 'string' &&
+      text.trim()
+    ) {
+      const sql = extractSqlFromText(text);
+      return { sql, isMutation: isMutationSql(sql), explanation: '' };
+    }
+    throw error;
+  }
+}
+
+/** AI SDK v6 passes `{ output }`; Mastra may pass the output itself. */
+function toolOutputOf(options: unknown): unknown {
+  if (
+    options &&
+    typeof options === 'object' &&
+    'output' in options &&
+    'toolCallId' in options
+  ) {
+    return (options as { output: unknown }).output;
+  }
+  return options;
+}
+
+// ─── Model-facing summaries of large outputs ─────────────────────────────────
+// Chat memory stores full tool outputs for the UI; these keep the model's
+// context small when the thread is replayed.
+const MODEL_SAMPLE_ROWS = 20;
+
+function summarizeTableOutput(output: unknown) {
+  const result = (output ?? {}) as {
+    sql?: string;
+    columns?: unknown[];
+    rows?: unknown[];
+    rowCount?: number;
+  };
+  const rows = Array.isArray(result.rows) ? result.rows : [];
+
+  return {
+    sql: result.sql ?? null,
+    columns: result.columns ?? [],
+    rowCount: result.rowCount ?? rows.length,
+    sampleRows: rows.slice(0, MODEL_SAMPLE_ROWS),
+    truncated: rows.length > MODEL_SAMPLE_ROWS,
+  } as never;
+}
+
+function summarizeExportOutput(output: unknown) {
+  const result = (output ?? {}) as Record<string, unknown>;
+
+  return {
+    filename: result.filename ?? null,
+    format: result.format ?? null,
+    fileSize: result.fileSize ?? null,
+    note: 'File exported; content omitted from model context.',
+  } as never;
+}
+
 // ─── Active tools resolver ────────────────────────────────────────────────────
 export function resolveActiveTools(
   adapter: DatabaseAdapter | null,
-  schemaSnapshots?: DbAgentSchemaSnapshot[]
+  schemaSnapshots?: DbAgentSchemaSnapshot[],
+  dialect: DbAgentRequestBody['dialect'] = 'postgresql'
 ): AgentToolName[] {
   const hasSnapshot = !!schemaSnapshots?.length;
 
@@ -80,7 +176,8 @@ export function resolveActiveTools(
       AgentToolName.ExportQueryResult,
       AgentToolName.ExportContent,
       AgentToolName.VisualizeTable,
-      AgentToolName.ExplainQuery,
+      // explain_query reads PostgreSQL JSON plans only.
+      ...(dialect === 'postgresql' ? [AgentToolName.ExplainQuery] : []),
       ...(hasSnapshot
         ? [
             AgentToolName.DetectAnomaly,
@@ -136,11 +233,12 @@ export function createDbAgentTools({
         // schema override per-call nếu agent muốn pass schema cụ thể
         schema: z.string().optional(),
         dialect: z
-          .enum(['postgresql', 'mysql', 'sqlite', 'oracle'])
-          .default('postgresql'),
+          .enum(['postgresql', 'mysql', 'sqlite', 'oracle', 'mssql', 'duckdb'])
+          .optional()
+          .describe('Leave empty to use the connected database dialect.'),
       }),
       execute: async input => {
-        const result = await generateText({
+        const result = await generateSqlObject({
           model,
           system: [
             `You convert user requests into ${input.dialect || dialect || 'postgresql'} SQL.`,
@@ -172,7 +270,7 @@ export function createDbAgentTools({
           }),
         });
 
-        const parsed = result.output;
+        const parsed = result;
         const sql = normalizeSql(parsed.sql);
         const isMutation = parsed.isMutation || isMutationSql(sql);
 
@@ -193,11 +291,15 @@ export function createDbAgentTools({
         sql: z.string().min(1),
         limit: z.number().int().min(1).max(MAX_RENDER_LIMIT).default(100),
       }),
-      needsApproval: (input: { sql: string }) => isMutationSql(input.sql),
       execute: async input => {
         assertDatabaseAdapter(adapter);
         return renderTableResult(adapter, input.sql, input.limit);
       },
+      // The UI renders every row; the model only needs a sample to reason on.
+      toModelOutput: options => ({
+        type: 'json',
+        value: summarizeTableOutput(toolOutputOf(options)),
+      }),
     }),
 
     visualize_table: tool({
@@ -250,7 +352,6 @@ export function createDbAgentTools({
           .default(MAX_EXPORT_LIMIT)
           .describe('Max rows to export. Defaults to 100 000.'),
       }),
-      needsApproval: (input: { sql: string }) => isMutationSql(input.sql),
       execute: async input => {
         assertDatabaseAdapter(adapter);
         const sql = normalizeSql(input.sql);
@@ -263,6 +364,10 @@ export function createDbAgentTools({
           format: input.format,
         });
       },
+      toModelOutput: options => ({
+        type: 'json',
+        value: summarizeExportOutput(toolOutputOf(options)),
+      }),
     }),
 
     export_content: tool({
@@ -301,6 +406,10 @@ export function createDbAgentTools({
           format: input.format,
         });
       },
+      toModelOutput: options => ({
+        type: 'json',
+        value: summarizeExportOutput(toolOutputOf(options)),
+      }),
     }),
 
     explain_query: tool({

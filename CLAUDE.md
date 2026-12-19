@@ -104,12 +104,12 @@ Use `storeToRefs()` for reactive store state: `const { workspaceId } = storeToRe
 - Managed SQLite (Cloudflare D1, Turso) uses `managed` method and stays on SQL family path
 - Local SQLite uses `file` method (desktop runtime only)
 - DuckDB (beta) uses `file` method only (desktop runtime only); a typed path must already exist, and "New database file" (SQLite and DuckDB) creates an empty file in a chosen folder without overwriting anything, with Advanced options written to the file at creation (SQLite journal mode, page size, encoding, auto vacuum; DuckDB storage compatibility, block size). The server refuses it unless `ORCAQ_DESKTOP_RUNTIME=1`, because DuckDB SQL can read any file the server can reach
-- DuckDB hides Users & Roles and AI Agent, and disables Backup & Restore
+- DuckDB hides Users & Roles and disables Backup & Restore
 - DuckDB is not available on Intel Mac: the release only ships the Apple Silicon binding, so the card and saved connections are locked there and the server refuses it
 - DuckDB shows a read-only Macros section in place of Functions: macros can be opened but not edited, renamed or dropped
 - The built-in MCP server keeps DuckDB read-only whatever the session's access level: each query opens a throwaway read-only instance with `enable_external_access=false`, so it cannot read files outside the database.
 - SQL Server and CockroachDB enforce a minimum server version (SQL Server 2017+ or Azure SQL, CockroachDB v23.2+); older servers fail the health check and every data request
-- SQL Server, CockroachDB and Oracle hide Users & Roles, AI Agent and Backup & Restore; they keep Schema Diff, and their Instance Insights is read-only
+- SQL Server, CockroachDB and Oracle hide Users & Roles and Backup & Restore; they keep Schema Diff, and their Instance Insights is read-only
 - RabbitMQ and Kafka use the `form` method only, with broker settings in `connection.broker`:
   - RabbitMQ goes through the Management HTTP API (port 15672); `broker.rabbitmq.vhost` is the default vhost. Requires RabbitMQ 3.12+
   - Kafka uses `broker.kafka.brokers` (`host:port` list) and optional SASL PLAIN/SCRAM; no SSH tunnel. Requires Kafka 3.5+
@@ -137,8 +137,17 @@ Use `storeToRefs()` for reactive store state: `const { workspaceId } = storeToRe
 - Exception: RabbitMQ Instance Insights can add/edit/delete virtual hosts and policies (user and operator), set/clear vhost and user limits, enable feature flags, force-close connections and rename the cluster, all guarded by Strict Mode; deleting a vhost needs its name typed
 - Exception: RabbitMQ Users & Permissions supports full user management (create, edit tags/password, set/clear permissions, topic permissions and user limits, delete user) for `administrator` users, guarded by Strict Mode; deleting needs the user name typed, and the connected user can neither delete itself nor drop its own `administrator` tag
 - The built-in MCP server (desktop only) serves SQL connections (PostgreSQL, CockroachDB, MySQL, MariaDB, SQL Server, SQLite, DuckDB, Oracle) through `list_schemas` / `list_tables` / `describe_table` / `run_query` / `explain_query`. Read-only sessions run inside a database read-only scope (SQL Server: a transaction that is always rolled back) after the SQL guard; `explain_query` is not available for SQL Server or Oracle
-- The built-in MCP server (desktop only) serves RabbitMQ and Kafka through read-only `rabbitmq_*` / `kafka_*` tools (overview, queues, exchanges, peek, users, policies; topics, read messages, consumer groups). `list_connections` reports each connection's `family` (`sql`, `rabbitmq`, `kafka`). Broker tools never write, whatever the session's access level
+- The built-in MCP server (desktop only) serves RabbitMQ, Kafka, Redis and MongoDB through read-only `rabbitmq_*` / `kafka_*` / `redis_*` / `mongo_*` tools (overview, queues, exchanges, peek, users, policies; topics, read messages, consumer groups; overview, databases, scan keys, read key; collections, find, count, aggregate without `$out`/`$merge`). `list_connections` reports each connection's `family` (`sql`, `rabbitmq`, `kafka`, `redis`, `mongodb`). These tools never write, whatever the session's access level
 - Provider-limited SQL tools for D1/Turso must show clear unavailable state instead of redirecting away from SQL family
+
+### AI Agent
+
+- AI runs only on a local runtime: the desktop app or an NPX server with `ORCAQ_LOCAL_RUNTIME=1`, and only for loopback requests; the web build hides AI (`GET /api/ai/runtime`)
+- The agent runs on Mastra inside Nuxt `server/`; chat history is Mastra Memory in a LibSQL file next to the desktop persist DB (`~/.orcaq/` on NPX, `ORCAQ_AI_MEMORY_PATH` overrides), per workspace; the client sends only the newest message
+- API providers are a registry (`aiProviders`): templates OpenAI, Claude, xAI, OpenRouter, DeepSeek, Kimi, Custom; API types OpenAI Chat Completions, OpenAI Responses, Anthropic Messages. Desktop encrypts keys with Electron `safeStorage`; model metadata is filled from a bundled catalog and user edits win
+- Local AI tools (Claude Code, Codex, Gemini CLI, OpenCode) run chats in their headless protocol with OrcaQ's MCP mounted through a short-lived token scoped to the chat's connection; their own shell/file tools are off or read-only. Antigravity and ZCode are detected only. The scan runs on request, never opens config files and never reads OAuth tokens
+- The AI Agent tab shows for every family. SQL gets the DB tool set (explain is PostgreSQL only); Redis, MongoDB, RabbitMQ and Kafka get read-only MCP tools
+- SQL that changes data always waits for the user's approval (API: `requireToolApproval`; CLI: the MCP `run_query` pauses for the chat's confirmation card). Strict/Safe Mode does not apply to the agent
 
 ### Workspaces
 

@@ -141,7 +141,7 @@ const answeredSummary = computed(() =>
   <!-- Submitted state: compact summary -->
   <div
     v-if="submitted"
-    class="flex items-center gap-2 rounded-xl border border-border/60 bg-muted/30 px-3 py-2"
+    class="flex items-center gap-2 rounded-md border border-border/60 bg-muted/30 px-3 py-2"
   >
     <Icon name="lucide:check-circle-2" class="size-3.5 shrink-0 text-primary" />
     <span class="text-xs text-muted-foreground truncate">
@@ -153,7 +153,7 @@ const answeredSummary = computed(() =>
   <!-- Active quiz card -->
   <div
     v-else-if="questions.length > 0"
-    class="rounded-2xl border border-border/70 bg-background/80 overflow-hidden"
+    class="rounded-md border border-border/70 bg-background/80 overflow-hidden"
   >
     <!-- Card header -->
     <div class="px-4 pt-4">

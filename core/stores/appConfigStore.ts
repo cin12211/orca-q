@@ -13,14 +13,16 @@ import {
   DEFAULT_CHAT_UI_CONFIG,
 } from '~/components/modules/settings/constants';
 import {
-  AIProvider,
   SpaceDisplay,
   type CodeEditorConfigs,
   type ChatUiConfigs,
   type CustomLayoutSizeEntry,
-  type AgentApiKeyConfigs,
   type TableAppearanceConfigs,
 } from '~/components/modules/settings/types';
+import {
+  createDefaultAiLocalToolsConfigs,
+  resolveAiSelection,
+} from '~/core/helpers/ai-provider';
 import {
   ErdLayoutAlgorithm,
   normalizeAppConfigState,
@@ -28,6 +30,12 @@ import {
   type McpServerConfigs,
 } from '~/core/persist/store-state';
 import { createStorageApis } from '~/core/storage';
+import {
+  AiReasoningEffort,
+  type AiLocalToolsConfigs,
+  type AiProviderConfig,
+  type AiSelection,
+} from '~/core/types/ai.types';
 
 const DEFAULT_APP_LAYOUT_SIZE = [25, 50, 25];
 
@@ -80,6 +88,14 @@ export const useAppConfigStore = defineStore('app-config-store', () => {
       layoutSize.value[2] = 0;
       layoutSize.value[1] = main + right;
     }
+  };
+
+  /** What the right panel shows: row preview or the AI chat. */
+  const secondarySidebarView = ref<'preview' | 'agent'>('agent');
+
+  const openAgentPanel = () => {
+    secondarySidebarView.value = 'agent';
+    onShowSecondSidebar();
   };
 
   const onShowSecondSidebar = () => {
@@ -162,17 +178,22 @@ export const useAppConfigStore = defineStore('app-config-store', () => {
     thinkingStyle: DEFAULT_CHAT_UI_CONFIG.thinkingStyle,
   });
 
-  // Agent AI settings
-  const agentApiKeyConfigs = reactive<AgentApiKeyConfigs>({
-    openai: '',
-    google: '',
-    anthropic: '',
-    xai: '',
-    openrouter: '',
-  });
+  // AI provider registry (see core/types/ai.types.ts)
+  const aiProviders = ref<AiProviderConfig[]>([]);
+  const aiSelection = ref<AiSelection | null>(null);
+  const aiReasoningEffort = ref<AiReasoningEffort>(AiReasoningEffort.Auto);
+  const aiLocalTools = reactive<AiLocalToolsConfigs>(
+    createDefaultAiLocalToolsConfigs()
+  );
 
-  const agentSelectedProvider = ref<AIProvider>(AIProvider.Google);
-  const agentSelectedModel = ref<string>('gemini-2.5-flash');
+  /** Re-validates the chat selection after providers or tools change. */
+  const syncAiSelection = () => {
+    aiSelection.value = resolveAiSelection(
+      aiSelection.value,
+      aiProviders.value,
+      aiLocalTools.enabledTools
+    );
+  };
 
   // Quick Query settings
   const quickQuerySafeModeEnabled = ref<boolean>(false);
@@ -318,9 +339,10 @@ export const useAppConfigStore = defineStore('app-config-store', () => {
       editorLayoutInnerVariableSizes: editorLayoutInnerVariableSizes.value,
       codeEditorConfigs,
       chatUiConfigs,
-      agentApiKeyConfigs,
-      agentSelectedProvider: agentSelectedProvider.value,
-      agentSelectedModel: agentSelectedModel.value,
+      aiProviders: aiProviders.value,
+      aiSelection: aiSelection.value,
+      aiLocalTools,
+      aiReasoningEffort: aiReasoningEffort.value,
       quickQuerySafeModeEnabled: quickQuerySafeModeEnabled.value,
       autoDownloadUpdates: autoDownloadUpdates.value,
       confirmBeforeQuit: confirmBeforeQuit.value,
@@ -346,9 +368,10 @@ export const useAppConfigStore = defineStore('app-config-store', () => {
       normalized.editorLayoutInnerVariableSizes;
     Object.assign(codeEditorConfigs, normalized.codeEditorConfigs);
     Object.assign(chatUiConfigs, normalized.chatUiConfigs);
-    Object.assign(agentApiKeyConfigs, normalized.agentApiKeyConfigs);
-    agentSelectedProvider.value = normalized.agentSelectedProvider;
-    agentSelectedModel.value = normalized.agentSelectedModel;
+    aiProviders.value = normalized.aiProviders;
+    aiSelection.value = normalized.aiSelection;
+    Object.assign(aiLocalTools, normalized.aiLocalTools);
+    aiReasoningEffort.value = normalized.aiReasoningEffort;
     quickQuerySafeModeEnabled.value = normalized.quickQuerySafeModeEnabled;
     autoDownloadUpdates.value = normalized.autoDownloadUpdates;
     confirmBeforeQuit.value = normalized.confirmBeforeQuit;
@@ -405,6 +428,8 @@ export const useAppConfigStore = defineStore('app-config-store', () => {
     onResizeBody,
     onToggleBottomPanel,
     onShowSecondSidebar,
+    secondarySidebarView,
+    openAgentPanel,
     onCloseBottomPanel,
     codeEditorLayout,
     setCodeEditorLayout,
@@ -412,9 +437,11 @@ export const useAppConfigStore = defineStore('app-config-store', () => {
     editorLayoutInnerVariableSizes,
     codeEditorConfigs,
     chatUiConfigs,
-    agentApiKeyConfigs,
-    agentSelectedProvider,
-    agentSelectedModel,
+    aiProviders,
+    aiSelection,
+    aiLocalTools,
+    aiReasoningEffort,
+    syncAiSelection,
     quickQuerySafeModeEnabled,
     autoDownloadUpdates,
     confirmBeforeQuit,

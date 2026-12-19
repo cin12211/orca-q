@@ -12,6 +12,20 @@
  * are defined here. Do NOT import from ~/components/ or ~/core/stores/ —
  * those pull in browser-bundled code that crashes the Electron main process.
  */
+import {
+  createDefaultAiLocalToolsConfigs,
+  migrateLegacyAgentConfig,
+  normalizeAiLocalToolsConfigs,
+  normalizeAiProviders,
+  normalizeAiSelection,
+  resolveAiSelection,
+} from '../helpers/ai-provider';
+import {
+  AiReasoningEffort,
+  type AiLocalToolsConfigs,
+  type AiProviderConfig,
+  type AiSelection,
+} from '../types/ai.types';
 
 // ── Enums ─────────────────────────────────────────────────────────────────────
 
@@ -38,14 +52,6 @@ export enum RawQueryEditorLayout {
 export enum ThinkingStyle {
   Shimmer = 'shimmer',
   Scramble = 'scramble',
-}
-
-export enum AIProvider {
-  OpenAI = 'openai',
-  Google = 'google',
-  Anthropic = 'anthropic',
-  XAI = 'xai',
-  OpenRouter = 'openrouter',
 }
 
 export enum SpaceDisplay {
@@ -87,14 +93,6 @@ export interface ChatUiConfigs {
   fontSize: number;
   codeFontSize: number;
   thinkingStyle: ThinkingStyle;
-}
-
-export interface AgentApiKeyConfigs {
-  openai: string;
-  google: string;
-  anthropic: string;
-  xai: string;
-  openrouter: string;
 }
 
 export interface TableAppearanceConfigs {
@@ -179,9 +177,10 @@ export interface AppConfigPersistedState {
   editorLayoutInnerVariableSizes: [number, number];
   codeEditorConfigs: CodeEditorConfigs;
   chatUiConfigs: ChatUiConfigs;
-  agentApiKeyConfigs: AgentApiKeyConfigs;
-  agentSelectedProvider: AIProvider;
-  agentSelectedModel: string;
+  aiProviders: AiProviderConfig[];
+  aiSelection: AiSelection | null;
+  aiLocalTools: AiLocalToolsConfigs;
+  aiReasoningEffort: AiReasoningEffort;
   quickQuerySafeModeEnabled: boolean;
   autoDownloadUpdates: boolean;
   /** Desktop: ask before Cmd+Q / Ctrl+Q quits the app. */
@@ -446,15 +445,10 @@ export const createDefaultAppConfigState = (): AppConfigPersistedState => ({
     codeFontSize: DEFAULT_CHAT_UI_CONFIG.codeFontSize,
     thinkingStyle: DEFAULT_CHAT_UI_CONFIG.thinkingStyle,
   },
-  agentApiKeyConfigs: {
-    openai: '',
-    google: '',
-    anthropic: '',
-    xai: '',
-    openrouter: '',
-  },
-  agentSelectedProvider: AIProvider.Google,
-  agentSelectedModel: 'gemini-2.5-flash',
+  aiProviders: [],
+  aiSelection: null,
+  aiLocalTools: createDefaultAiLocalToolsConfigs(),
+  aiReasoningEffort: AiReasoningEffort.Auto,
   quickQuerySafeModeEnabled: false,
   autoDownloadUpdates: true,
   confirmBeforeQuit: true,
@@ -479,11 +473,19 @@ export const normalizeAppConfigState = (
     ? (source.codeEditorLayout as RawQueryEditorLayout)
     : fallback.codeEditorLayout;
 
-  const provider = Object.values(AIProvider).includes(
-    source.agentSelectedProvider as AIProvider
-  )
-    ? (source.agentSelectedProvider as AIProvider)
-    : fallback.agentSelectedProvider;
+  // Pre-registry configs only carry `agentApiKeyConfigs`: migrate them once.
+  const legacyAi = Array.isArray(source.aiProviders)
+    ? null
+    : migrateLegacyAgentConfig(source);
+  const aiProviders = legacyAi
+    ? legacyAi.providers
+    : normalizeAiProviders(source.aiProviders);
+  const aiLocalTools = normalizeAiLocalToolsConfigs(source.aiLocalTools);
+  const aiSelection = resolveAiSelection(
+    legacyAi ? legacyAi.selection : normalizeAiSelection(source.aiSelection),
+    aiProviders,
+    aiLocalTools.enabledTools
+  );
 
   const spaceDisplay = Object.values(SpaceDisplay).includes(
     source.spaceDisplay as SpaceDisplay
@@ -546,15 +548,14 @@ export const normalizeAppConfigState = (
       source.chatUiConfigs,
       fallback.chatUiConfigs
     ),
-    agentApiKeyConfigs: normalizeObject(
-      source.agentApiKeyConfigs,
-      fallback.agentApiKeyConfigs
-    ),
-    agentSelectedProvider: provider,
-    agentSelectedModel:
-      typeof source.agentSelectedModel === 'string'
-        ? source.agentSelectedModel
-        : fallback.agentSelectedModel,
+    aiProviders,
+    aiSelection,
+    aiLocalTools,
+    aiReasoningEffort: Object.values(AiReasoningEffort).includes(
+      source.aiReasoningEffort as AiReasoningEffort
+    )
+      ? (source.aiReasoningEffort as AiReasoningEffort)
+      : fallback.aiReasoningEffort,
     quickQuerySafeModeEnabled:
       typeof source.quickQuerySafeModeEnabled === 'boolean'
         ? source.quickQuerySafeModeEnabled

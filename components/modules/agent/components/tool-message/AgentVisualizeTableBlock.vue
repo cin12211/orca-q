@@ -125,7 +125,7 @@ const chartOption = computed<EChartsOption>(() => {
     Showing only the first {{ data.rowCount }} points.
   </div>
 
-  <div class="overflow-hidden rounded-xl border bg-background/90 p-2 pt-8">
+  <div class="overflow-hidden rounded-md border bg-background/90 p-2 pt-8">
     <div class="agent-chart-container">
       <VChart :option="chartOption" autoresize class="agent-chart" />
     </div>

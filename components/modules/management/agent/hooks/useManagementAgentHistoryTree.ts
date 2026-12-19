@@ -5,11 +5,11 @@ import {
   type ContextMenuItem,
 } from '~/components/base/context-menu/menuContext.type';
 import type { FileNode } from '~/components/base/tree-folder/types';
-import { useAgentWorkspace } from '~/components/modules/agent/hooks/useDbAgentWorkspace';
 import { useWorkspaceConnectionRoute } from '~/core/composables/useWorkspaceConnectionRoute';
 import { DEFAULT_DEBOUNCE_INPUT } from '~/core/constants';
 import { LocalStorageKey } from '~/core/persist/LocalStorageManager';
 import { useWSStateStore } from '~/core/stores';
+import { useAgentStore as useAgentWorkspace } from '~/core/stores/agentStore';
 import { TabViewType, useTabViewsStore } from '~/core/stores/useTabViewsStore';
 
 type UseManagementAgentHistoryTreeOptions = {

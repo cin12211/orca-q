@@ -53,19 +53,6 @@ export const DEFAULT_CONNECTION_CONTEXT = {
   method: EConnectionMethod.STRING,
 };
 
-export const AGENT_HIDDEN_CONNECTION_TYPES = new Set<DatabaseClientType>([
-  DatabaseClientType.MYSQL,
-  DatabaseClientType.MYSQL2,
-  DatabaseClientType.MARIADB,
-  DatabaseClientType.ORACLE,
-  DatabaseClientType.SQLITE3,
-  DatabaseClientType.BETTER_SQLITE3,
-  DatabaseClientType.DUCKDB,
-  DatabaseClientType.REDIS,
-  DatabaseClientType.MSSQL,
-  DatabaseClientType.COCKROACHDB,
-]);
-
 export const USERS_ROLES_HIDDEN_CONNECTION_TYPES = new Set<DatabaseClientType>([
   DatabaseClientType.MYSQL,
   DatabaseClientType.MYSQL2,

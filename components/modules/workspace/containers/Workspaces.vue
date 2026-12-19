@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
+import { AiOnboardingDialog } from '~/components/modules/settings/components/ai';
+import { useChangelogModal } from '~/core/contexts/useChangelogModal';
 import { ManagementConnectionModal } from '../../connection';
 import CreateWorkspaceModal from '../components/CreateWorkspaceModal.vue';
 import RestoreDataModal from '../components/RestoreDataModal.vue';
@@ -19,7 +21,7 @@ const {
   onSelectWorkspace,
 } = useWorkspaces();
 
-const { startTour } = useWorkspaceTour({
+const { startTour, isTourActive } = useWorkspaceTour({
   isOpenCreateWSModal,
   isOpenSelectConnectionModal,
   workspaceId,
@@ -28,6 +30,7 @@ const { startTour } = useWorkspaceTour({
 });
 
 const isOpenRestoreDataModal = ref(false);
+const { isChangelogOpen } = useChangelogModal();
 
 const config = useRuntimeConfig();
 const ggFormLink = config.public.ggFormLink;
@@ -41,6 +44,9 @@ const ggFormLink = config.public.ggFormLink;
   />
 
   <RestoreDataModal v-model:open="isOpenRestoreDataModal" />
+
+  <!-- AI onboarding: first visit, never on top of the welcome tour. -->
+  <AiOnboardingDialog :blocked="isTourActive || isChangelogOpen" />
 
   <ManagementConnectionModal
     v-model:open="isOpenSelectConnectionModal"
