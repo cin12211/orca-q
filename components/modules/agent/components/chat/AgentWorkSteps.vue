@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { CodeBlock } from '@/components/ai-elements/code-block';
-import { Shimmer } from '@/components/ai-elements/shimmer';
 import type { AgentWorkRow, AgentWorkStep } from '../../types';
+import AgentThinkingText from './AgentThinkingText.vue';
 
 /** The steps inside "Worked for …" as a thin timeline, one line each. */
 defineProps<{
@@ -61,9 +61,11 @@ const iconClass = (status: AgentWorkStep['status']) =>
             :class="iconClass(row.status)"
           />
         </span>
-        <Shimmer v-if="row.status === 'running'" as="span" class="shrink-0">
-          {{ `${row.title}…` }}
-        </Shimmer>
+        <AgentThinkingText
+          v-if="row.status === 'running'"
+          class="shrink-0"
+          :text="`${row.title}…`"
+        />
         <span
           v-else
           class="shrink-0"

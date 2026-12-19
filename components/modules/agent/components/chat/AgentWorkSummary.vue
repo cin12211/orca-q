@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Shimmer } from '@/components/ai-elements/shimmer';
+import AgentThinkingText from './AgentThinkingText.vue';
 
 /**
  * "Worked for 31s ›": the thinking and tool steps of one answer, folded
@@ -29,7 +29,7 @@ const label = computed(() => {
       :disabled="!hasSteps"
       class="group/work flex w-fit items-center gap-1 text-[13px] text-muted-foreground transition-colors hover:text-foreground disabled:cursor-default disabled:hover:text-muted-foreground"
     >
-      <Shimmer v-if="isWorking" as="span" :duration="1.5">{{ label }}</Shimmer>
+      <AgentThinkingText v-if="isWorking" :text="label" :duration="1.5" />
       <span v-else>{{ label }}</span>
       <span
         v-if="isWorking && currentStep"
