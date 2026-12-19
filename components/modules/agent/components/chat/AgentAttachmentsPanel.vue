@@ -8,6 +8,8 @@ import type { AgentAttachment } from '../../types';
 
 const props = defineProps<{
   items: AgentAttachment[];
+  /** Narrow side panel: the list replaces the chat, with a way back. */
+  compact?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -20,6 +22,11 @@ const emit = defineEmits<{
 
 const tab = ref<AgentAttachmentTab>('all');
 const copiedId = ref<string | null>(null);
+
+const countOf = (id: AgentAttachmentTab) =>
+  id === 'all'
+    ? props.items.length
+    : props.items.filter(item => item.kind === id).length;
 
 const visibleItems = computed(() =>
   tab.value === 'all'
@@ -37,18 +44,37 @@ const onCopy = (item: AgentAttachment) => {
 </script>
 
 <template>
-  <aside class="flex h-full min-h-0 flex-col bg-muted/30">
+  <aside
+    class="flex h-full min-h-0 flex-col"
+    :class="compact ? 'bg-background' : 'bg-muted/30'"
+  >
     <div
-      class="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-border/60 px-4"
+      class="flex shrink-0 items-center gap-2 border-b border-border/60"
+      :class="compact ? 'h-9 pr-3 pl-1.5' : 'h-10 justify-between px-4'"
     >
-      <div class="flex items-center gap-2">
-        <Icon name="hugeicons:attachment-01" class="size-4!" />
-        <span class="text-sm font-medium">Attachments</span>
+      <!-- In the side panel the list covers the chat: go back instead of close. -->
+      <Button
+        v-if="compact"
+        size="iconSm"
+        variant="ghost"
+        aria-label="Back to chat"
+        @click="emit('close')"
+      >
+        <Icon name="hugeicons:arrow-left-01" class="size-4!" />
+      </Button>
+      <div class="flex min-w-0 items-center gap-2">
+        <Icon
+          v-if="!compact"
+          name="hugeicons:attachment-01"
+          class="size-4! shrink-0"
+        />
+        <span class="truncate text-sm font-medium">Attachments</span>
         <span class="text-sm tabular-nums text-muted-foreground">
           {{ items.length }}
         </span>
       </div>
       <Button
+        v-if="!compact"
         size="iconSm"
         variant="ghost"
         aria-label="Close attachments"
@@ -58,31 +84,28 @@ const onCopy = (item: AgentAttachment) => {
       </Button>
     </div>
 
-    <div class="px-4 py-3">
-      <div
-        class="flex w-full gap-0.5 overflow-x-auto rounded-xl bg-muted p-1 [scrollbar-width:none]"
-        role="tablist"
-      >
-        <button
+    <Tabs v-model="tab" size="xxs" :class="compact ? 'px-3 py-2' : 'px-4 py-3'">
+      <TabsList class="w-full">
+        <TabsTrigger
           v-for="option in AGENT_ATTACHMENT_TABS"
           :key="option.id"
-          type="button"
-          role="tab"
-          :aria-selected="tab === option.id"
-          class="flex-1 rounded-lg px-2 py-1 text-[13px] whitespace-nowrap transition-colors"
-          :class="
-            tab === option.id
-              ? 'bg-background text-foreground shadow-xs'
-              : 'text-muted-foreground hover:text-foreground'
-          "
-          @click="tab = option.id"
+          :value="option.id"
         >
           {{ option.label }}
-        </button>
-      </div>
-    </div>
+          <span
+            v-if="countOf(option.id) && option.id !== 'all'"
+            class="tabular-nums text-muted-foreground"
+          >
+            {{ countOf(option.id) }}
+          </span>
+        </TabsTrigger>
+      </TabsList>
+    </Tabs>
 
-    <div class="min-h-0 flex-1 overflow-y-auto px-2 pb-4">
+    <div
+      class="min-h-0 flex-1 overflow-y-auto pb-4"
+      :class="compact ? 'px-1.5' : 'px-2'"
+    >
       <p
         v-if="!visibleItems.length"
         class="px-2 py-6 text-center text-sm text-muted-foreground"

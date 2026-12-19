@@ -65,42 +65,49 @@ const handleDownload = async () => {
 </script>
 
 <template>
-  <div
-    class="flex items-center gap-3 rounded-xl border bg-background px-3 py-2.5"
-  >
-    <span
-      class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground"
+  <!-- A container query keeps the actions on one line in the narrow side panel. -->
+  <div class="@container shrink-0">
+    <div
+      class="flex items-center gap-2 rounded-xl border bg-background px-3 py-2.5 @sm:gap-3"
     >
-      <Icon :name="formatIcon" class="size-4!" />
-    </span>
-    <div class="min-w-0 flex-1">
-      <p class="truncate text-sm">{{ data.filename }}</p>
-      <p
-        class="truncate text-xs text-muted-foreground"
-        :class="data.error ? 'text-destructive' : ''"
+      <span
+        class="hidden size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground @xs:flex"
       >
-        {{ description }}
-      </p>
+        <Icon :name="formatIcon" class="size-4!" />
+      </span>
+      <div class="min-w-0 flex-1">
+        <p class="truncate text-sm" :title="data.filename">
+          {{ data.filename }}
+        </p>
+        <p
+          class="truncate text-xs text-muted-foreground"
+          :class="data.error ? 'text-destructive' : ''"
+        >
+          {{ description }}
+        </p>
+      </div>
+      <Button
+        size="sm"
+        variant="ghost"
+        class="h-8 shrink-0 rounded-full px-2 font-normal @sm:px-3"
+        aria-label="Preview"
+        :disabled="!!data.error"
+        @click="handleOpenPreview"
+      >
+        <Icon name="hugeicons:view" class="size-4!" />
+        <span class="hidden @sm:inline">Preview</span>
+      </Button>
+      <Button
+        size="sm"
+        variant="outline"
+        class="h-8 shrink-0 rounded-full px-2 font-normal @sm:px-3"
+        aria-label="Download"
+        :disabled="!!data.error"
+        @click="handleDownload"
+      >
+        <Icon name="hugeicons:download-04" class="size-4!" />
+        <span class="hidden @sm:inline">Download</span>
+      </Button>
     </div>
-    <Button
-      size="sm"
-      variant="ghost"
-      class="h-8 rounded-full font-normal"
-      :disabled="!!data.error"
-      @click="handleOpenPreview"
-    >
-      <Icon name="hugeicons:view" class="size-4!" />
-      Preview
-    </Button>
-    <Button
-      size="sm"
-      variant="outline"
-      class="h-8 rounded-full font-normal"
-      :disabled="!!data.error"
-      @click="handleDownload"
-    >
-      <Icon name="hugeicons:download-04" class="size-4!" />
-      Download
-    </Button>
   </div>
 </template>

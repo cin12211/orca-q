@@ -26,10 +26,11 @@ const copySql = async () => {
       class="flex h-9 items-center gap-2 border-b bg-muted/30 pr-1.5 pl-3 text-sm"
     >
       <Icon :name="icon" class="size-3.5! shrink-0 text-muted-foreground" />
-      <span class="min-w-0 truncate">{{ title }}</span>
+      <!-- The title keeps its room; the meta gives way first when narrow. -->
+      <span class="min-w-0 shrink truncate" :title="title">{{ title }}</span>
       <span
         v-if="meta"
-        class="shrink-0 text-xs tabular-nums text-muted-foreground"
+        class="min-w-0 shrink-[4] truncate text-xs tabular-nums text-muted-foreground"
       >
         {{ meta }}
       </span>
