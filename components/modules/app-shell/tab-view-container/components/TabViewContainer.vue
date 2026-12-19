@@ -140,7 +140,7 @@ useHotkeys([
               size="iconSm"
               @click="appConfigStore.openAgentPanel()"
             >
-              <Icon name="hugeicons:ai-chat-02" class="size-5!" />
+              <Icon name="hugeicons:ai-magic" class="size-5!" />
             </Button>
           </TooltipTrigger>
           <TooltipContent> AI chat </TooltipContent>

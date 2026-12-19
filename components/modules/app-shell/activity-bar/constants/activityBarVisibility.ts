@@ -32,7 +32,7 @@ export const BASE_ACTIVITY_ITEMS = [
   {
     id: ActivityBarItemType.Agent,
     title: 'AI Agent',
-    icon: 'hugeicons:robotic',
+    icon: 'hugeicons:ai-magic',
   },
 ] as const;
 

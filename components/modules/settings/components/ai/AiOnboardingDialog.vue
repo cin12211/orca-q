@@ -54,7 +54,7 @@ onMounted(() => {
     <DialogContent class="sm:max-w-2xl max-h-[85vh] overflow-y-auto">
       <DialogHeader>
         <DialogTitle class="flex items-center gap-2 text-base">
-          <Icon name="hugeicons:ai-chat-02" class="size-5!" />
+          <Icon name="hugeicons:ai-magic" class="size-5!" />
           Meet the OrcaQ AI chat
         </DialogTitle>
         <DialogDescription class="text-xs">
