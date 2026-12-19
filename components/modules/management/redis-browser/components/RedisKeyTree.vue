@@ -1,10 +1,7 @@
 <script setup lang="ts">
 import BaseContextMenu from '~/components/base/context-menu/BaseContextMenu.vue';
 import FileTree from '~/components/base/tree-folder/FileTree.vue';
-import type {
-  FileNode,
-  TreeSortOptions,
-} from '~/components/base/tree-folder/types';
+import type { FileNode } from '~/components/base/tree-folder/types';
 import { formatBytes } from '~/core/helpers/bytes-formatter';
 import { RedisBrowserViewMode } from '~/core/stores/useRedisWorkspaceStore';
 import type { useRedisKeyListing } from '../hooks/useRedisKeyListing';
@@ -35,14 +32,12 @@ const props = withDefaults(
     loading?: boolean;
     searchQuery?: string;
     viewMode?: RedisBrowserViewMode;
-    sort?: TreeSortOptions | null;
   }>(),
   {
     selectedKey: null,
     loading: false,
     searchQuery: '',
     viewMode: RedisBrowserViewMode.Tree,
-    sort: () => ({ order: 'asc', foldersFirst: true, depth: null }),
   }
 );
 
@@ -62,11 +57,9 @@ const fileTreeRef = useTemplateRef<typeof FileTree | null>('fileTreeRef');
 const flatTreeRef = useTemplateRef<typeof FileTree | null>('flatTreeRef');
 
 const viewModeRef = toRef(props, 'viewMode');
-const sortRef = toRef(props, 'sort');
 
-// The key listing does the sorting, so FileTree gets no `sort` of its own
 const { fileTreeData, flatFileTreeData, hasRows, visibleKeyCount } =
-  useRedisTreeData(props.listing, viewModeRef, sortRef);
+  useRedisTreeData(props.listing, viewModeRef);
 
 const isSearching = computed(() => props.listing.kind.value === 'search');
 

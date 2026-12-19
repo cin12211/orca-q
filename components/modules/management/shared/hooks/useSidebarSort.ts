@@ -16,7 +16,6 @@ export enum SidebarSortPanel {
   MongoSchemas = 'mongo-schemas',
   RabbitmqBrowser = 'rabbitmq-browser',
   KafkaBrowser = 'kafka-browser',
-  RedisBrowser = 'redis-browser',
   RabbitmqUsers = 'rabbitmq-users',
 }
 
