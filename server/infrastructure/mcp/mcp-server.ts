@@ -42,6 +42,7 @@ import {
   MCP_MAX_ROW_LIMIT,
   type ReadQueryOptions,
 } from './query-executor';
+import { registerQueryFileTools } from './query-file-tools';
 import { assertReadOnlySql } from './read-only-sql';
 
 const MCP_SUPPORTED_CLIENT_TYPES: DatabaseClientType[] = [
@@ -473,6 +474,9 @@ export function createOrcaqMcpServer(
       loadSchemas: (connectionId, schemaNames) =>
         loadTableDetails(source, connectionId, schemaNames),
     });
+    if (source.chat.queryFiles) {
+      registerQueryFileTools(server, source.chat.queryFiles);
+    }
   }
 
   registerRabbitTools(server, source);

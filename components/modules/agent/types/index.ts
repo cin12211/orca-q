@@ -16,6 +16,7 @@ import type {
   AiSelection,
 } from '~/core/types/ai.types';
 import type { Connection } from '~/core/types/entities/connection.entity';
+import type { AgentOpenQueryFile } from './query-files.types';
 
 // ─── Shared tool name enum (FE + BE) ─────────────────────────────────────────
 export const AgentToolName = {
@@ -409,6 +410,8 @@ export interface DbAgentRequestBody extends DatabaseMetadataRequestParams {
   sendReasoning?: boolean;
   /** The user's IANA time zone, for `get_time`. */
   timeZone?: string;
+  /** Set only from the AI sidebar of a raw-query file. */
+  openQueryFile?: AgentOpenQueryFile;
 }
 
 export type DbAgentUITools = {
@@ -632,3 +635,4 @@ export interface AgentHistorySession {
   workspaceId?: string;
 }
 export * from './model-picker.types';
+export * from './query-files.types';

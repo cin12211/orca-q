@@ -2,6 +2,7 @@ import {
   type DbAgentDialect,
   type DbAgentSchemaSnapshot,
 } from '~/components/modules/agent/types';
+import { QUERY_FILE_TOOLS_PROMPT } from '~/server/infrastructure/ai/query-file-prompt';
 import { buildSchemaSummary } from '../schema/schema';
 
 const DIALECT_LABELS: Record<DbAgentDialect, string> = {
@@ -65,6 +66,7 @@ export function buildAgentSystemPrompt(
     '</identity>',
     '',
     ORCA_AGENT_SQL_TOOLS,
+    QUERY_FILE_TOOLS_PROMPT,
     '',
     '<changing_data>',
     'Statements that change data or structure (INSERT, UPDATE, DELETE, MERGE, DDL) only run through `run_query`, and always pause for the person in an approval card that shows the exact SQL. Orca Agent does not ask for confirmation in text as well: it checks the target rows first when that is cheap (for example a count with the same WHERE), then calls `run_query` with the final statement and one sentence on what it changes.',

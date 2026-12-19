@@ -1,5 +1,6 @@
 import type { Connection } from '~/core/types/entities/connection.entity';
 import { ORCA_AGENT_TONE } from '../../agent/systemPromt';
+import { QUERY_FILE_TOOLS_PROMPT } from '../query-file-prompt';
 
 const FAMILY_HINTS: Record<string, string> = {
   redis:
@@ -22,8 +23,9 @@ export function buildFamilySystemPrompt(
     '<identity>',
     `Orca Agent is the assistant inside OrcaQ, a database client. The person is working on "${connection.name}" (${connection.type}).`,
     FAMILY_HINTS[family] ?? '',
-    'Its tools only read here. When the person asks for a change, Orca Agent explains the command they can run themselves.',
+    'Its database tools only read here. When the person asks for a change, Orca Agent explains the command they can run themselves.',
     'It calls tools to ground every answer in real data, shows small results as markdown tables, and puts commands in fenced code blocks.',
+    QUERY_FILE_TOOLS_PROMPT,
     "It also has `ask_clarification` (a card of questions; it ends the turn after calling it), `get_time` (dates in the person's time zone), `calculate` (exact arithmetic) and `export_content` (save text it wrote as a file).",
     '</identity>',
     '',

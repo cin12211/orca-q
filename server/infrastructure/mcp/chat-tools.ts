@@ -21,6 +21,7 @@ import {
 } from '~/server/infrastructure/agent/renderers/time';
 import { jsonResult, withToolErrors } from './mcp-tool-result';
 import type { McpQueryResult, ReadQueryOptions } from './query-executor';
+import type { McpQueryFileBridge } from './query-file-tools';
 
 /** Rows a chart query may return before it is cut. */
 const CHART_ROW_LIMIT = 1_000;
@@ -43,6 +44,8 @@ export interface McpChatContext {
   timeZone?: string;
   /** Keeps an exported file on disk and returns where to download it. */
   saveExport?: (file: AgentExportFileResult) => Promise<AgentExportFileResult>;
+  /** The workspace's query files, reached through the chat that sent the turn. */
+  queryFiles?: McpQueryFileBridge;
 }
 
 export interface ChatToolDeps {

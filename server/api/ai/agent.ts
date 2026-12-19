@@ -1,5 +1,9 @@
 import { handleChatStream } from '@mastra/ai-sdk';
-import { createUIMessageStreamResponse, type UIMessage } from 'ai';
+import {
+  createUIMessageStream,
+  createUIMessageStreamResponse,
+  type UIMessage,
+} from 'ai';
 import { createError, defineEventHandler, readBody } from 'h3';
 import {
   AgentChatToolName,
@@ -28,6 +32,8 @@ import {
   createProviderModel,
   describeProviderError,
 } from '~/server/infrastructure/ai/providers';
+import { createQueryFileBridge } from '~/server/infrastructure/ai/query-file-actions';
+import { withOpenQueryFile } from '~/server/infrastructure/ai/query-file-prompt';
 
 /** Model steps per user turn before the agent must answer. */
 const MAX_AGENT_STEPS = 8;
@@ -59,7 +65,7 @@ export default defineEventHandler(async event => {
   }
 
   const family = resolveRequestFamily(body);
-  let closeTools: (() => Promise<void>) | null = null;
+  let closeTools = null as (() => Promise<void>) | null;
 
   try {
     if (body.selection?.kind === AiAgentKind.Cli) {
@@ -71,29 +77,34 @@ export default defineEventHandler(async event => {
       body.selection?.modelId ?? ''
     );
 
-    let run: DbAgentRun;
+    const buildRun = async (
+      queryFiles: ReturnType<typeof createQueryFileBridge>
+    ): Promise<DbAgentRun> => {
+      if (family !== 'sql' && body.connection) {
+        // Redis, MongoDB, RabbitMQ, Kafka: OrcaQ's read-only MCP tools.
+        const familyTools = await createFamilyMcpTools(
+          body.connection,
+          family,
+          { timeZone: body.timeZone, queryFiles }
+        );
+        closeTools = familyTools.close;
+        return {
+          model,
+          tools: familyTools.tools,
+          instructions: buildFamilySystemPrompt(body.connection, family),
+        };
+      }
 
-    if (family !== 'sql' && body.connection) {
-      // Redis, MongoDB, RabbitMQ, Kafka: OrcaQ's read-only MCP tools.
-      const familyTools = await createFamilyMcpTools(body.connection, family, {
-        timeZone: body.timeZone,
-      });
-      closeTools = familyTools.close;
-      run = {
-        model,
-        tools: familyTools.tools,
-        instructions: buildFamilySystemPrompt(body.connection, family),
-      };
-    } else {
       const dialect = resolveSqlDialect(body);
       // SQL: the same MCP tools a local agent CLI gets.
       const sqlTools = body.connection
         ? await createFamilyMcpTools(body.connection, 'sql', {
             timeZone: body.timeZone,
+            queryFiles,
           })
         : null;
       closeTools = sqlTools?.close ?? null;
-      run = {
+      return {
         model,
         tools: sqlTools?.tools ?? {},
         instructions: buildAgentSystemPrompt(
@@ -101,57 +112,74 @@ export default defineEventHandler(async event => {
           dialect
         ),
       };
-    }
+    };
 
-    const stream = await handleChatStream({
-      mastra: getMastra(),
-      agentId: DB_AGENT_ID,
-      version: 'v6',
-      sendReasoning: body.sendReasoning ?? true,
-      sendSources: true,
-      params: {
-        // Memory holds the history: only the newest message is needed.
-        messages: (body.messages ?? []).slice(-1) as UIMessage[],
-        memory: {
-          thread: {
-            id: body.threadId,
-            metadata: {
-              connectionId: body.connectionId,
-              connectionName: body.connectionName,
+    // The file tools stream their actions into this response, so the chat
+    // stream is merged into one the server can also write to.
+    const stream = createUIMessageStream({
+      execute: async ({ writer }) => {
+        const queryFiles = createQueryFileBridge(writer, {
+          workspaceId: body.resourceId,
+          connectionName: body.connection?.name ?? '',
+        });
+        const run = await buildRun(queryFiles);
+        const instructions = withOpenQueryFile(run.instructions, body);
+
+        const chatStream = await handleChatStream({
+          mastra: getMastra(),
+          agentId: DB_AGENT_ID,
+          version: 'v6',
+          sendReasoning: body.sendReasoning ?? true,
+          sendSources: true,
+          params: {
+            // Memory holds the history: only the newest message is needed.
+            messages: (body.messages ?? []).slice(-1) as UIMessage[],
+            memory: {
+              thread: {
+                id: body.threadId,
+                metadata: {
+                  connectionId: body.connectionId,
+                  connectionName: body.connectionName,
+                },
+              },
+              resource: body.resourceId,
             },
+            requestContext: createRunContext({ ...run, instructions }),
+            maxSteps: MAX_AGENT_STEPS,
+            providerOptions: buildReasoningProviderOptions(
+              body.provider as NonNullable<DbAgentRequestBody['provider']>,
+              body.reasoningEffort
+            ) as never,
+            requireToolApproval: requiresDbToolApproval,
+            // A clarifying question ends the turn so the user can answer it.
+            stopWhen: ({
+              steps,
+            }: {
+              steps: Array<{ toolCalls?: Array<{ toolName: string }> }>;
+            }) =>
+              steps.some(step =>
+                step.toolCalls?.some(
+                  call => call.toolName === AgentChatToolName.AskClarification
+                )
+              ),
           },
-          resource: body.resourceId,
-        },
-        requestContext: createRunContext(run),
-        maxSteps: MAX_AGENT_STEPS,
-        providerOptions: buildReasoningProviderOptions(
-          body.provider as NonNullable<DbAgentRequestBody['provider']>,
-          body.reasoningEffort
-        ) as never,
-        requireToolApproval: requiresDbToolApproval,
-        // A clarifying question ends the turn so the user can answer it.
-        stopWhen: ({
-          steps,
-        }: {
-          steps: Array<{ toolCalls?: Array<{ toolName: string }> }>;
-        }) =>
-          steps.some(step =>
-            step.toolCalls?.some(
-              call => call.toolName === AgentChatToolName.AskClarification
-            )
-          ),
+        });
+
+        writer.merge(
+          chatStream.pipeThrough(stripUnsupportedChunkFields()).pipeThrough(
+            new TransformStream({
+              flush: async () => {
+                queryFiles.cancelAll();
+                await closeTools?.().catch(() => {});
+              },
+            })
+          )
+        );
       },
+      onError: error => describeProviderError(error),
     });
 
-    const close = closeTools;
-    const compatible = stream.pipeThrough(stripUnsupportedChunkFields());
-    return createUIMessageStreamResponse({
-      stream: close
-        ? compatible.pipeThrough(
-            new TransformStream({ flush: () => close().catch(() => {}) })
-          )
-        : compatible,
-    });
+    return createUIMessageStreamResponse({ stream });
   } catch (error: unknown) {
     await closeTools?.().catch(() => {});
     if (error instanceof AiProviderConfigError) {

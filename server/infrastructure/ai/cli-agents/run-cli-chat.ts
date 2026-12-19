@@ -23,6 +23,7 @@ import {
 } from '~/server/infrastructure/ai/mastra';
 import { issueMcpChatGrant } from '~/server/infrastructure/mcp';
 import { saveAgentExport } from '../exports';
+import { createQueryFileBridge } from '../query-file-actions';
 import { startAcpTurn } from './acp';
 import { createPendingApproval } from './approvals';
 import { startClaudeTurn } from './claude-code';
@@ -307,9 +308,17 @@ export async function runCliAgentChat(
       const startedAt = Date.now();
 
       const pendingApprovals = new Set<() => void>();
+      const queryFiles = createQueryFileBridge(writer, {
+        workspaceId: body.resourceId,
+        connectionName: connection.name,
+      });
       const grant = issueMcpChatGrant({
         connection,
-        chat: { timeZone: body.timeZone, saveExport: saveAgentExport },
+        chat: {
+          timeZone: body.timeZone,
+          saveExport: saveAgentExport,
+          queryFiles,
+        },
         approveWrite: async ({ sql }) => {
           const approval = createPendingApproval();
           pendingApprovals.add(approval.cancel);
@@ -363,7 +372,10 @@ export async function runCliAgentChat(
         {
           binaryPath,
           prompt: user.text,
-          systemPrompt: buildCliAgentSystemPrompt(connection),
+          systemPrompt: buildCliAgentSystemPrompt(
+            connection,
+            body.openQueryFile
+          ),
           modelId: body.selection.modelId || 'default',
           effort: body.reasoningEffort,
           sessionId,
@@ -405,6 +417,7 @@ export async function runCliAgentChat(
       } finally {
         event.node.req.off('close', onClose);
         for (const cancel of pendingApprovals) cancel();
+        queryFiles.cancelAll();
         grant.revoke();
         rmSync(cwd, { recursive: true, force: true });
         bridge.closeBlocks();

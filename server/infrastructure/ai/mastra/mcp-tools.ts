@@ -1,13 +1,17 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { dynamicTool, jsonSchema, type ToolSet } from 'ai';
-import { AgentChatToolName } from '~/components/modules/agent/types';
+import {
+  AgentChatToolName,
+  AgentQueryFileToolName,
+} from '~/components/modules/agent/types';
 import type { Connection } from '~/core/types/entities/connection.entity';
 import {
   createChatGrantSession,
   createChatGrantSource,
   createOrcaqMcpServer,
   type McpChatGrant,
+  type McpQueryFileBridge,
 } from '~/server/infrastructure/mcp';
 import { saveAgentExport } from '../exports';
 
@@ -20,7 +24,12 @@ const FAMILY_TOOL_PREFIX: Record<string, string> = {
 };
 
 /** SQL connections get the SQL tools and every chat tool. */
-const SQL_CHAT_TOOLS = new Set<string>(Object.values(AgentChatToolName));
+const QUERY_FILE_TOOLS = Object.values(AgentQueryFileToolName);
+
+const SQL_CHAT_TOOLS = new Set<string>([
+  ...Object.values(AgentChatToolName),
+  ...QUERY_FILE_TOOLS,
+]);
 
 /** Chat tools that need no SQL connection. */
 const ANY_FAMILY_CHAT_TOOLS = new Set<string>([
@@ -28,6 +37,8 @@ const ANY_FAMILY_CHAT_TOOLS = new Set<string>([
   AgentChatToolName.GetTime,
   AgentChatToolName.Calculate,
   AgentChatToolName.ExportContent,
+  // Query files belong to the workspace, whatever the connection's family.
+  ...QUERY_FILE_TOOLS,
 ]);
 
 function servesTool(family: string, name: string) {
@@ -80,7 +91,7 @@ function parseToolText(result: {
 export async function createFamilyMcpTools(
   connection: Connection,
   family: string,
-  options: { timeZone?: string } = {}
+  options: { timeZone?: string; queryFiles?: McpQueryFileBridge } = {}
 ): Promise<{ tools: ToolSet; close: () => Promise<void> }> {
   if (family !== 'sql' && !FAMILY_TOOL_PREFIX[family]) {
     return { tools: {}, close: async () => {} };
@@ -91,7 +102,11 @@ export async function createFamilyMcpTools(
     connection,
     expiresAt: Number.POSITIVE_INFINITY,
     approveWrite: async () => family === 'sql',
-    chat: { timeZone: options.timeZone, saveExport: saveAgentExport },
+    chat: {
+      timeZone: options.timeZone,
+      saveExport: saveAgentExport,
+      queryFiles: options.queryFiles,
+    },
   };
   const server = createOrcaqMcpServer(
     createChatGrantSession(grant),

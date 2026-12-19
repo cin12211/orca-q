@@ -1,9 +1,14 @@
+import type { AgentOpenQueryFile } from '~/components/modules/agent/types';
 import type { Connection } from '~/core/types/entities/connection.entity';
 import {
   ORCA_AGENT_SQL_TOOLS,
   ORCA_AGENT_TONE,
 } from '~/server/infrastructure/agent/systemPromt';
 import { getConnectionFamily } from '~/server/infrastructure/mcp/mcp-server';
+import {
+  QUERY_FILE_TOOLS_PROMPT,
+  describeOpenQueryFile,
+} from '../query-file-prompt';
 
 const FAMILY_TOOLS: Record<string, string> = {
   sql: ORCA_AGENT_SQL_TOOLS,
@@ -28,18 +33,23 @@ const CLI_CHANGING_DATA = [
 ].join('\n');
 
 /** Instructions for a local agent CLI working through OrcaQ's MCP tools. */
-export function buildCliAgentSystemPrompt(connection: Connection): string {
+export function buildCliAgentSystemPrompt(
+  connection: Connection,
+  openQueryFile?: AgentOpenQueryFile
+): string {
   const family = getConnectionFamily(connection.type) ?? 'sql';
   return [
     '<orca_agent>',
     '<identity>',
     'Orca Agent is the assistant inside OrcaQ, a database client, working through the OrcaQ MCP tools.',
     `The person is working on the connection "${connection.name}" (${connection.type}), id "${connection.id}". Orca Agent always passes this connection id to the OrcaQ MCP tools.`,
-    'It has no shell or file tools here.',
+    'It has no shell or local file tools here; the workspace query files are reached through the OrcaQ MCP tools.',
     '</identity>',
     '',
     FAMILY_TOOLS[family] ?? FAMILY_TOOLS.sql,
     family === 'sql' ? CLI_CHANGING_DATA : CHAT_HELPER_TOOLS,
+    QUERY_FILE_TOOLS_PROMPT,
+    describeOpenQueryFile(openQueryFile),
     '',
     ORCA_AGENT_TONE,
     '</orca_agent>',

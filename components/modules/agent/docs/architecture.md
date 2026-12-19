@@ -48,6 +48,30 @@ flowchart LR
   until the user answers the `data-cli-approval` card.
 - Redis, MongoDB, RabbitMQ and Kafka tools only read.
 
+## Query file tools
+
+The workspace's raw-query files live in the app, not on the server, so the
+file tools (`server/infrastructure/mcp/query-file-tools.ts`) reach them through
+the chat that sent the turn:
+
+1. The tool calls `bridge.request(action, args)`
+   (`server/infrastructure/ai/query-file-actions.ts`). It streams a transient
+   `data-query-file-action` part carrying the chat's own `workspaceId` (the
+   request's `resourceId`, never an agent argument) and waits.
+2. `useAgentChat` gets the part through `onData` and `useQueryFileActions`
+   does it on the explorer store. It refuses another workspace, and an id
+   outside the open one reads as missing (`utils/queryFileScope.ts`).
+3. The chat posts the result to `POST /api/ai/query-file-actions/:id`.
+
+`run_query_in_file` opens the file's tab and runs the statement in its editor
+(`useRawQueryAgentRunner`, found through `core/composables/useRawQueryRunners`),
+so the result lands in the file's result tab. A statement that changes data and
+every delete wait on the `data-cli-approval` card, with a title and detail for
+deletes. Edits apply at once; the editor's undo reverts them.
+
+From the side panel of a raw-query file the request also carries
+`openQueryFile` (id, name, folder), which adds one line to the system prompt.
+
 ## UI
 
 `components/modules/agent/` uses AI Elements Vue (`components/ai-elements/`):
