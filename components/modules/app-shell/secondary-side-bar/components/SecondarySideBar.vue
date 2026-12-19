@@ -3,8 +3,13 @@ import { AgentChatContainer } from '~/components/modules/agent/containers';
 import { useAppConfigStore } from '~/core/stores/appConfigStore';
 
 const appConfigStore = useAppConfigStore();
+const route = useRoute();
 
-const view = computed(() => appConfigStore.secondarySidebarView);
+/** Pages with no row preview (raw query) show only the AI chat. */
+const agentOnly = computed(() => route.meta.rightPanelAgentOnly === true);
+const view = computed(() =>
+  agentOnly.value ? 'agent' : appConfigStore.secondarySidebarView
+);
 // Mount the chat only once it was opened, then keep it alive.
 const hasOpenedAgent = ref(view.value === 'agent');
 
@@ -20,6 +25,7 @@ watch(view, next => {
   >
     <div class="flex h-9 shrink-0 items-center gap-1 border-b px-2">
       <Button
+        v-if="!agentOnly"
         size="xs"
         :variant="view === 'preview' ? 'secondary' : 'ghost'"
         @click="appConfigStore.secondarySidebarView = 'preview'"
