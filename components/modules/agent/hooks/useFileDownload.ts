@@ -24,10 +24,15 @@ export function useFileDownload() {
     }
 
     try {
+      // Big exports stay on the server; small ones come inline.
       const blob =
-        result.encoding === 'base64'
-          ? new Blob([decodeBase64(result.content)], { type: result.mimeType })
-          : new Blob([result.content], { type: result.mimeType });
+        !result.content && result.downloadPath
+          ? await $fetch<Blob>(result.downloadPath, { responseType: 'blob' })
+          : result.encoding === 'base64'
+            ? new Blob([decodeBase64(result.content)], {
+                type: result.mimeType,
+              })
+            : new Blob([result.content], { type: result.mimeType });
 
       const objectUrl = URL.createObjectURL(blob);
       const anchor = document.createElement('a');

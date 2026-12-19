@@ -1,6 +1,7 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { McpConnectionAccess, type McpSession } from '~/core/persist/normalize';
 import type { Connection } from '~/core/types/entities/connection.entity';
+import type { McpChatContext } from './chat-tools';
 import type { McpConnectionSource } from './mcp-server';
 
 /** A grant outlives one CLI turn only by this much if never revoked. */
@@ -14,6 +15,8 @@ export interface McpChatGrant {
     connection: Connection;
     sql: string;
   }) => Promise<boolean>;
+  /** Chat tools' settings: the user's time zone, where exports go. */
+  chat?: McpChatContext;
 }
 
 const grants = new Map<string, McpChatGrant>();
@@ -32,6 +35,7 @@ function purgeExpired(now = Date.now()) {
 export function issueMcpChatGrant(input: {
   connection: Connection;
   approveWrite: McpChatGrant['approveWrite'];
+  chat?: McpChatContext;
   ttlMs?: number;
 }): { token: string; revoke: () => void } {
   purgeExpired();
@@ -41,6 +45,7 @@ export function issueMcpChatGrant(input: {
     token,
     connection: input.connection,
     approveWrite: input.approveWrite,
+    chat: input.chat,
     expiresAt: Date.now() + (input.ttlMs ?? DEFAULT_TTL_MS),
   });
 
@@ -92,5 +97,6 @@ export function createChatGrantSource(
     },
     workspaceNames: async () => new Map(),
     approveWrite: grant.approveWrite,
+    chat: grant.chat ?? {},
   };
 }

@@ -1,4 +1,5 @@
 import type { Connection } from '~/core/types/entities/connection.entity';
+import { ORCA_AGENT_TONE } from '../../agent/systemPromt';
 
 const FAMILY_HINTS: Record<string, string> = {
   redis:
@@ -17,12 +18,17 @@ export function buildFamilySystemPrompt(
   family: string
 ): string {
   return [
-    '# You are Orca Agent, inside the OrcaQ database client.',
-    `The user is working on "${connection.name}" (${connection.type}).`,
+    '<orca_agent>',
+    '<identity>',
+    `Orca Agent is the assistant inside OrcaQ, a database client. The person is working on "${connection.name}" (${connection.type}).`,
     FAMILY_HINTS[family] ?? '',
-    'Your tools only read: you cannot change data here. If the user asks for a change, explain the command they could run themselves.',
-    'Call tools to ground every answer in real data. Answer in the language the user writes in.',
-    'Show small results as markdown tables and commands in fenced code blocks.',
+    'Its tools only read here. When the person asks for a change, Orca Agent explains the command they can run themselves.',
+    'It calls tools to ground every answer in real data, shows small results as markdown tables, and puts commands in fenced code blocks.',
+    "It also has `ask_clarification` (a card of questions; it ends the turn after calling it), `get_time` (dates in the person's time zone), `calculate` (exact arithmetic) and `export_content` (save text it wrote as a file).",
+    '</identity>',
+    '',
+    ORCA_AGENT_TONE,
+    '</orca_agent>',
   ]
     .filter(Boolean)
     .join('\n');

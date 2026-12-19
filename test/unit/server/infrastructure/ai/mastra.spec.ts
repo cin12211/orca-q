@@ -15,29 +15,24 @@ import {
 } from '~/server/infrastructure/ai/mastra';
 
 describe('requiresDbToolApproval', () => {
-  it('asks only for SQL that changes data', () => {
+  it('asks only before run_query changes data', () => {
     expect(
       requiresDbToolApproval({
-        toolName: 'render_table',
+        toolName: 'run_query',
         args: { sql: 'DELETE FROM users' },
       })
     ).toBe(true);
     expect(
       requiresDbToolApproval({
-        toolName: 'export_query_result',
-        args: { sql: 'update t set a = 1' },
-      })
-    ).toBe(true);
-    expect(
-      requiresDbToolApproval({
-        toolName: 'render_table',
+        toolName: 'run_query',
         args: { sql: 'SELECT * FROM users' },
       })
     ).toBe(false);
+    // Chat tools only read: their SQL is refused before it runs.
     expect(
       requiresDbToolApproval({
-        toolName: 'generate_query',
-        args: { sql: 'DROP TABLE x' },
+        toolName: 'export_query_result',
+        args: { sql: 'update t set a = 1' },
       })
     ).toBe(false);
   });

@@ -1,15 +1,5 @@
 <script setup lang="ts">
 import type { DynamicToolUIPart, ToolUIPart } from 'ai';
-import { CodeBlock } from '@/components/ai-elements/code-block';
-import {
-  Confirmation,
-  ConfirmationAccepted,
-  ConfirmationAction,
-  ConfirmationActions,
-  ConfirmationRejected,
-  ConfirmationRequest,
-  ConfirmationTitle,
-} from '@/components/ai-elements/confirmation';
 import {
   Tool,
   ToolContent,
@@ -18,29 +8,45 @@ import {
   ToolOutput,
 } from '@/components/ai-elements/tool';
 import { AGENT_TOOL_TITLES } from '../../constants/tool-titles';
-import { AgentToolName, type DbAgentToolName } from '../../types';
+// Pure helpers shared with the message layout; exception to the module rule.
+import { CLARIFICATION_TOOLS } from '../../utils/quizAnswers';
+import { agentToolNameOf, resolveToolBlock } from '../../utils/toolBlocks';
 import { BlockMessageQuiz } from '../block-message';
-import { TOOL_COMPONENT_MAP } from './tool-components';
+import AgentSqlApproval from './AgentSqlApproval.vue';
+import { TOOL_BLOCK_COMPONENTS } from './tool-components';
 
-const props = defineProps<{
-  part: ToolUIPart | DynamicToolUIPart;
-}>();
+const props = withDefaults(
+  defineProps<{
+    part: ToolUIPart | DynamicToolUIPart;
+    /**
+     * `result`: the approval card and the rich output only; the call itself
+     * is a line in "Worked for …".
+     */
+    display?: 'full' | 'result';
+    /** The open connection, named on the approval card. */
+    connectionName?: string;
+    /** The reply sent from this call's clarification card, once answered. */
+    quizAnswers?: string;
+  }>(),
+  { display: 'full' }
+);
 
 const emit = defineEmits<{
   approval: [approvalId: string, approved: boolean];
   'quiz-submit': [text: string];
 }>();
 
+const isAnswering = ref(false);
+
 const toolName = computed(() =>
-  props.part.type === 'dynamic-tool'
-    ? props.part.toolName
-    : props.part.type.replace(/^tool-/, '')
+  agentToolNameOf(props.part as unknown as Record<string, unknown>)
 );
 
+const block = computed(() =>
+  resolveToolBlock(props.part as unknown as Record<string, unknown>)
+);
 const dbComponent = computed(() =>
-  props.part.type === 'dynamic-tool'
-    ? null
-    : (TOOL_COMPONENT_MAP[toolName.value as DbAgentToolName] ?? null)
+  block.value ? TOOL_BLOCK_COMPONENTS[block.value.kind] : null
 );
 
 const title = computed(
@@ -54,9 +60,7 @@ const sql = computed(() =>
   typeof input.value?.sql === 'string' ? input.value.sql : ''
 );
 
-const isClarification = computed(
-  () => toolName.value === AgentToolName.AskClarification
-);
+const isClarification = computed(() => CLARIFICATION_TOOLS.has(toolName.value));
 const quiz = computed(
   () =>
     input.value as {
@@ -66,9 +70,25 @@ const quiz = computed(
 );
 
 const approval = computed(() => (props.part as ToolUIPart).approval);
-const hasDbOutput = computed(
-  () => props.part.state === 'output-available' && Boolean(dbComponent.value)
+
+const approvalState = computed(() => {
+  if (props.part.state === 'approval-requested') return 'pending';
+  return approval.value?.approved === false ? 'declined' : 'approved';
+});
+const hasDbOutput = computed(() => Boolean(block.value));
+
+/** In result mode a plain tool call has nothing to show. */
+const hasContent = computed(
+  () =>
+    !isClarification.value &&
+    (props.display !== 'result' || !!approval.value || hasDbOutput.value)
 );
+
+const answerApproval = (approved: boolean) => {
+  if (!approval.value || isAnswering.value) return;
+  isAnswering.value = true;
+  emit('approval', approval.value.id, approved);
+};
 </script>
 
 <template>
@@ -77,11 +97,15 @@ const hasDbOutput = computed(
     :tool-call-id="part.toolCallId"
     :context="String(quiz?.context ?? '')"
     :questions="quiz?.questions ?? []"
+    :answers="quizAnswers"
     @submit="emit('quiz-submit', $event)"
   />
 
-  <div v-else-if="!isClarification" class="flex flex-col gap-2">
-    <Tool :default-open="part.state === 'output-error'">
+  <div v-else-if="hasContent" class="flex flex-col gap-2">
+    <Tool
+      v-if="display !== 'result'"
+      :default-open="part.state === 'output-error'"
+    >
       <ToolHeader
         v-if="part.type === 'dynamic-tool'"
         type="dynamic-tool"
@@ -100,34 +124,15 @@ const hasDbOutput = computed(
       </ToolContent>
     </Tool>
 
-    <Confirmation v-if="approval" :approval="approval" :state="part.state">
-      <ConfirmationTitle>
-        <ConfirmationRequest>
-          This statement changes data. Run it?
-        </ConfirmationRequest>
-        <ConfirmationAccepted>
-          <span>Statement approved.</span>
-        </ConfirmationAccepted>
-        <ConfirmationRejected>
-          <span>Statement declined — nothing was changed.</span>
-        </ConfirmationRejected>
-      </ConfirmationTitle>
-      <ConfirmationRequest>
-        <CodeBlock v-if="sql" :code="sql" language="sql" class="my-2" />
-      </ConfirmationRequest>
-      <ConfirmationActions>
-        <ConfirmationAction
-          variant="outline"
-          @click="emit('approval', approval.id, false)"
-        >
-          Decline
-        </ConfirmationAction>
-        <ConfirmationAction @click="emit('approval', approval.id, true)">
-          Run statement
-        </ConfirmationAction>
-      </ConfirmationActions>
-    </Confirmation>
+    <AgentSqlApproval
+      v-if="approval"
+      :state="approvalState"
+      :sql="sql"
+      :connection-name="connectionName"
+      :busy="isAnswering"
+      @answer="answerApproval"
+    />
 
-    <component :is="dbComponent" v-if="hasDbOutput" :data="part.output" />
+    <component :is="dbComponent" v-if="hasDbOutput" :data="block?.data" />
   </div>
 </template>

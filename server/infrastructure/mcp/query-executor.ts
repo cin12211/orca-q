@@ -31,11 +31,20 @@ export function clampRowLimit(limit?: number) {
   return Math.max(1, Math.min(Math.floor(limit), MCP_MAX_ROW_LIMIT));
 }
 
-function toJsonSafe(value: unknown): unknown {
+export interface ReadQueryOptions {
+  /** Keep long text cells whole (file exports); the model gets them cut. */
+  fullCells?: boolean;
+}
+
+function toJsonSafe(value: unknown, fullCells = false): unknown {
   if (typeof value === 'bigint') return value.toString();
   if (value instanceof Date) return value.toISOString();
   if (Buffer.isBuffer(value)) return `<binary ${value.length} bytes>`;
-  if (typeof value === 'string' && value.length > MAX_CELL_TEXT_LENGTH) {
+  if (
+    !fullCells &&
+    typeof value === 'string' &&
+    value.length > MAX_CELL_TEXT_LENGTH
+  ) {
     return `${value.slice(0, MAX_CELL_TEXT_LENGTH)}… (${value.length} chars)`;
   }
   return value;
@@ -44,14 +53,18 @@ function toJsonSafe(value: unknown): unknown {
 function finalize(
   fetched: FetchedRows,
   limit: number,
-  startedAt: number
+  startedAt: number,
+  options: ReadQueryOptions = {}
 ): McpQueryResult {
   const truncated = fetched.rows.length > limit;
   const rows = fetched.rows
     .slice(0, limit)
     .map(row =>
       Object.fromEntries(
-        Object.entries(row).map(([key, value]) => [key, toJsonSafe(value)])
+        Object.entries(row).map(([key, value]) => [
+          key,
+          toJsonSafe(value, options.fullCells),
+        ])
       )
     );
 
@@ -274,7 +287,8 @@ function hasRawConnectionPool(adapter: IDatabaseAdapter) {
 export async function executeReadOnlyQuery(
   adapter: IDatabaseAdapter,
   sql: string,
-  limit: number
+  limit: number,
+  options: ReadQueryOptions = {}
 ): Promise<McpQueryResult> {
   const startedAt = performance.now();
   const reader = READ_ONLY_READERS[adapter.dbType];
@@ -285,14 +299,20 @@ export async function executeReadOnlyQuery(
     return finalize(
       { columns: Object.keys(result[0] ?? {}), rows: result },
       limit,
-      startedAt
+      startedAt,
+      options
     );
   }
 
   const connection = await adapter.acquireRawConnection();
 
   try {
-    return finalize(await reader(connection, sql, limit + 1), limit, startedAt);
+    return finalize(
+      await reader(connection, sql, limit + 1),
+      limit,
+      startedAt,
+      options
+    );
   } finally {
     await adapter.releaseRawConnection(connection);
   }
@@ -302,7 +322,8 @@ export async function executeReadOnlyQuery(
 export async function executeDuckDbSandboxedQuery(
   filePath: string | undefined,
   sql: string,
-  limit: number
+  limit: number,
+  options: ReadQueryOptions = {}
 ): Promise<McpQueryResult> {
   const startedAt = performance.now();
 
@@ -327,7 +348,7 @@ export async function executeDuckDbSandboxedQuery(
     }
   });
 
-  return finalize(fetched, limit, startedAt);
+  return finalize(fetched, limit, startedAt, options);
 }
 
 // ── Write execution: only for connections with write access. ────────────────

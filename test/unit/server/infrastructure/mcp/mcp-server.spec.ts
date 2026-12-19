@@ -369,7 +369,9 @@ describe('OrcaQ MCP server', () => {
       });
 
       expect(result.isError).toBe(false);
-      expect(JSON.parse(result.text).rowCount).toBeGreaterThan(0);
+      // A summarized plan the chat draws as a tree.
+      const plan = JSON.parse(result.text);
+      expect(plan.rawPlan).toBeTruthy();
     });
 
     it('refuses writes despite the write grant', async () => {
@@ -401,6 +403,35 @@ describe('OrcaQ MCP server', () => {
       expect(result.isError).toBe(true);
       expect(result.text).toContain('in-memory');
     });
+  });
+
+  it('keeps the chat tools out of external MCP sessions', async () => {
+    const server = createOrcaqMcpServer(await getSession(SESSION_TOKEN));
+    const client = new Client({ name: 'test', version: '1.0.0' });
+    const [clientTransport, serverTransport] =
+      InMemoryTransport.createLinkedPair();
+    await Promise.all([
+      server.connect(serverTransport),
+      client.connect(clientTransport),
+    ]);
+
+    try {
+      const names = (await client.listTools()).tools.map(tool => tool.name);
+      expect(names).toContain('run_query');
+      for (const chatTool of [
+        'render_chart',
+        'render_erd',
+        'get_time',
+        'calculate',
+        'export_content',
+        'ask_clarification',
+      ]) {
+        expect(names).not.toContain(chatTool);
+      }
+    } finally {
+      await client.close();
+      await server.close();
+    }
   });
 
   it('registers the read-only RabbitMQ and Kafka tools', async () => {

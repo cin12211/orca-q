@@ -128,7 +128,7 @@ describe('buildSchemaSummary', () => {
     expect(result).toContain('1 views');
     expect(result).toContain('1 functions');
     expect(result).toContain('list_schemas');
-    expect(result).toContain('get_table_schema');
+    expect(result).toContain('describe_table');
   });
 
   it('does not include column-level detail', () => {

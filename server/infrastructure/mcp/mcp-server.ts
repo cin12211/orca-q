@@ -1,10 +1,23 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
+import type { DbAgentDialect } from '~/components/modules/agent/types';
 import { DatabaseClientType } from '~/core/constants/database-client-type';
 import { getConnectionParams } from '~/core/helpers/connection-helper';
 import { McpConnectionAccess, type McpSession } from '~/core/persist/normalize';
+import type { TableDetails } from '~/core/types';
 import type { Connection } from '~/core/types/entities/connection.entity';
 import { isMutationSql } from '~/server/infrastructure/agent/core/sql';
+import type { QueryPlan } from '~/server/infrastructure/agent/core/types';
+import {
+  buildExplainSummary,
+  buildExplainSuggestions,
+  findSlowestPlanNode,
+  formatPlanTree,
+} from '~/server/infrastructure/agent/renderers/explain';
+import {
+  isTextExplainDialect,
+  parseDialectExplain,
+} from '~/server/infrastructure/agent/renderers/explain-dialects';
 import {
   createMetadataAdapter,
   createTableAdapter,
@@ -12,6 +25,7 @@ import {
 import { getDatabaseSource } from '~/server/infrastructure/driver';
 import { DUCKDB_IN_MEMORY_PATH } from '~/server/infrastructure/driver/duckdb.adapter';
 import { registerKafkaTools, registerRabbitTools } from './broker';
+import { registerChatTools, type McpChatContext } from './chat-tools';
 import {
   getMcpConnection,
   getWorkspaceNames,
@@ -26,6 +40,7 @@ import {
   executeReadOnlyQuery,
   executeWriteQuery,
   MCP_MAX_ROW_LIMIT,
+  type ReadQueryOptions,
 } from './query-executor';
 import { assertReadOnlySql } from './read-only-sql';
 
@@ -92,6 +107,8 @@ export interface McpConnectionSource {
     connection: Connection;
     sql: string;
   }): Promise<boolean>;
+  /** Set for an OrcaQ chat: adds the chat tools (chart, ERD, time, …). */
+  chat?: McpChatContext;
 }
 
 export function createDesktopConnectionSource(
@@ -136,6 +153,96 @@ function resolveAccess(connection: Connection, access: McpConnectionAccess) {
 
 function toAdapterParams(connection: Connection) {
   return getConnectionParams(connection);
+}
+
+/** Runs read-only SQL on a connection of the source, DuckDB sandboxed. */
+async function readSqlRows(
+  source: McpConnectionSource,
+  connectionId: string,
+  sql: string,
+  limit: number,
+  options?: ReadQueryOptions
+) {
+  const { connection } = await getSqlConnection(source, connectionId);
+  const safeSql = assertReadOnlySql(sql);
+  if (isDuckDbConnection(connection)) {
+    return executeDuckDbSandboxedQuery(
+      connection.filePath,
+      safeSql,
+      limit,
+      options
+    );
+  }
+  const adapter = await getDatabaseSource(toAdapterParams(connection));
+  return executeReadOnlyQuery(adapter, safeSql, limit, options);
+}
+
+async function loadTableDetails(
+  source: McpConnectionSource,
+  connectionId: string,
+  schemaNames: string[]
+) {
+  const { connection } = await getSqlConnection(source, connectionId);
+  const adapter = await createMetadataAdapter(
+    connection.type,
+    toAdapterParams(connection)
+  );
+  const schemas = new Map<string, TableDetails>();
+  for (const schemaName of schemaNames) {
+    const [metadata] = await adapter.getSchemaMetaData({ schemaName });
+    if (metadata?.table_details)
+      schemas.set(schemaName, metadata.table_details);
+  }
+  return schemas;
+}
+
+function explainDialectOf(connection: Connection): DbAgentDialect | null {
+  switch (connection.type) {
+    case DatabaseClientType.POSTGRES:
+      return 'postgresql';
+    case DatabaseClientType.MYSQL:
+    case DatabaseClientType.MARIADB:
+      return 'mysql';
+    case DatabaseClientType.SQLITE3:
+      return 'sqlite';
+    case DatabaseClientType.DUCKDB:
+      return 'duckdb';
+    default:
+      return null;
+  }
+}
+
+/** A readable plan for the chat's plan block, or the raw rows if none. */
+function summarizePlan(
+  connection: Connection,
+  rows: Record<string, unknown>[]
+) {
+  const dialect = explainDialectOf(connection);
+  try {
+    if (dialect === 'postgresql') {
+      const value = rows[0]?.['QUERY PLAN'];
+      const parsed = typeof value === 'string' ? JSON.parse(value) : value;
+      const plan = (Array.isArray(parsed) ? parsed[0] : parsed) as
+        | { Plan?: QueryPlan }
+        | undefined;
+      if (plan?.Plan) {
+        const slowest = findSlowestPlanNode(plan.Plan);
+        return {
+          rawPlan: formatPlanTree(plan.Plan).join('\n'),
+          summary: buildExplainSummary(slowest),
+          slowestNode: String(slowest['Node Type'] || 'Unknown'),
+          estimatedCost: Number(plan.Plan['Total Cost'] || 0),
+          suggestions: buildExplainSuggestions(slowest),
+        };
+      }
+    }
+    if (isTextExplainDialect(dialect ?? undefined)) {
+      return parseDialectExplain(dialect as never, rows as never);
+    }
+  } catch {
+    // Fall through to the raw rows.
+  }
+  return null;
 }
 
 export function createOrcaqMcpServer(
@@ -343,26 +450,30 @@ export function createOrcaqMcpServer(
         const { connection } = await getSqlConnection(source, connectionId);
         const explainSql = buildExplainSql(connection, assertReadOnlySql(sql));
 
-        if (isDuckDbConnection(connection)) {
-          return jsonResult(
-            await executeDuckDbSandboxedQuery(
+        const result = isDuckDbConnection(connection)
+          ? await executeDuckDbSandboxedQuery(
               connection.filePath,
               explainSql,
               MCP_MAX_ROW_LIMIT
             )
-          );
-        }
+          : await executeReadOnlyQuery(
+              await getDatabaseSource(toAdapterParams(connection)),
+              explainSql,
+              MCP_MAX_ROW_LIMIT
+            );
 
-        const adapter = await getDatabaseSource(toAdapterParams(connection));
-        const result = await executeReadOnlyQuery(
-          adapter,
-          explainSql,
-          MCP_MAX_ROW_LIMIT
-        );
-
-        return jsonResult(result);
+        return jsonResult(summarizePlan(connection, result.rows) ?? result);
       })
   );
+
+  if (source.chat) {
+    registerChatTools(server, source.chat, {
+      readRows: (connectionId, sql, limit, options) =>
+        readSqlRows(source, connectionId, sql, limit, options),
+      loadSchemas: (connectionId, schemaNames) =>
+        loadTableDetails(source, connectionId, schemaNames),
+    });
+  }
 
   registerRabbitTools(server, source);
   registerKafkaTools(server, source);
@@ -375,6 +486,9 @@ export function createOrcaqMcpServer(
 function buildExplainSql(connection: Connection, sql: string) {
   if (connection.type === DatabaseClientType.SQLITE3)
     return `EXPLAIN QUERY PLAN ${sql}`;
+  // JSON gives the plan block its costs; still EXPLAIN, never ANALYZE.
+  if (connection.type === DatabaseClientType.POSTGRES)
+    return `EXPLAIN (FORMAT JSON) ${sql}`;
   if (
     connection.type === DatabaseClientType.ORACLE ||
     connection.type === DatabaseClientType.MSSQL

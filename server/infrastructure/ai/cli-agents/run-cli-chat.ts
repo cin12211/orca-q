@@ -9,7 +9,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { DbAgentRequestBody } from '~/components/modules/agent/types';
-import type { AiLocalToolId } from '~/core/types/ai.types';
+import { AiLocalToolId } from '~/core/types/ai.types';
 import {
   CliProtocol,
   findCliBinary,
@@ -18,14 +18,17 @@ import {
 } from '~/server/infrastructure/ai/local-tools';
 import {
   getAiMemory,
+  renameAiThread,
   setAiThreadMetadata,
 } from '~/server/infrastructure/ai/mastra';
 import { issueMcpChatGrant } from '~/server/infrastructure/mcp';
+import { saveAgentExport } from '../exports';
 import { startAcpTurn } from './acp';
 import { createPendingApproval } from './approvals';
 import { startClaudeTurn } from './claude-code';
 import { startCodexTurn } from './codex';
 import { buildCliAgentSystemPrompt } from './system-prompt';
+import { generateCliThreadTitle } from './thread-title';
 import type {
   CliAgentEvent,
   CliEventSink,
@@ -34,6 +37,11 @@ import type {
 } from './types';
 
 type StoredPart = Record<string, unknown>;
+
+/** A small, fast model for titles where the CLI takes an alias. */
+const TITLE_MODELS: Partial<Record<AiLocalToolId, string>> = {
+  [AiLocalToolId.ClaudeCode]: 'haiku',
+};
 
 const DRIVERS: Partial<
   Record<
@@ -57,13 +65,18 @@ function lastUserText(body: DbAgentRequestBody): { id: string; text: string } {
   return { id: message?.id ?? randomUUID(), text };
 }
 
+/** The user's own words: the `[Tool hints]` block the composer adds is not. */
+const withoutToolHints = (text: string) =>
+  text.replace(/^\[Tool hints\][\s\S]*?\n\n/, '');
+
+/** The chat's thread, and whether this turn created it. */
 async function ensureThread(body: DbAgentRequestBody, title: string) {
   const memory = getAiMemory();
   const existing = await memory.getThreadById({ threadId: body.threadId });
-  if (existing) return existing;
+  if (existing) return { thread: existing, created: false };
 
   const now = new Date();
-  return memory.saveThread({
+  const thread = await memory.saveThread({
     thread: {
       id: body.threadId,
       resourceId: body.resourceId,
@@ -76,13 +89,15 @@ async function ensureThread(body: DbAgentRequestBody, title: string) {
       },
     },
   });
+  return { thread, created: true };
 }
 
 async function saveTurn(
   body: DbAgentRequestBody,
   user: { id: string; text: string },
   assistantId: string,
-  parts: StoredPart[]
+  parts: StoredPart[],
+  metadata?: Record<string, unknown>
 ) {
   const now = Date.now();
   const base = { threadId: body.threadId, resourceId: body.resourceId };
@@ -102,7 +117,11 @@ async function saveTurn(
               id: assistantId,
               role: 'assistant' as const,
               createdAt: new Date(now + 1),
-              content: { format: 2 as const, parts: parts as never },
+              content: {
+                format: 2 as const,
+                parts: parts as never,
+                ...(metadata ? { metadata } : {}),
+              },
             },
           ]
         : []),
@@ -221,6 +240,9 @@ export function createCliStreamBridge(writer: UIMessageStreamWriter) {
         return;
       case 'session':
         return;
+      case 'model':
+        // Written by the runner, which knows the agent and the picked alias.
+        return;
     }
   };
 
@@ -265,7 +287,10 @@ export async function runCliAgentChat(
     throw createError({ statusCode: 400, message: 'The message is empty.' });
   }
 
-  const thread = await ensureThread(body, user.text);
+  const { thread, created } = await ensureThread(
+    body,
+    withoutToolHints(user.text)
+  );
   const metadata = (thread.metadata ?? {}) as Record<string, unknown>;
   // A session belongs to one CLI: switching agents mid-thread starts fresh.
   const sessionId =
@@ -279,10 +304,12 @@ export async function runCliAgentChat(
   const stream = createUIMessageStream({
     execute: async ({ writer }) => {
       writer.write({ type: 'start', messageId: assistantId });
+      const startedAt = Date.now();
 
       const pendingApprovals = new Set<() => void>();
       const grant = issueMcpChatGrant({
         connection,
+        chat: { timeZone: body.timeZone, saveExport: saveAgentExport },
         approveWrite: async ({ sql }) => {
           const approval = createPendingApproval();
           pendingApprovals.add(approval.cancel);
@@ -309,6 +336,28 @@ export async function runCliAgentChat(
       const cwd = mkdtempSync(path.join(tmpdir(), 'orcaq-agent-'));
       const bridge = createCliStreamBridge(writer);
       let newSessionId = sessionId;
+      let cliModel: string | undefined;
+
+      // A new thread gets an LLM title, asked in parallel with the answer.
+      const titleGrant = created
+        ? issueMcpChatGrant({ connection, approveWrite: async () => false })
+        : undefined;
+      const titleJob = titleGrant
+        ? generateCliThreadTitle(
+            driver,
+            {
+              binaryPath,
+              modelId:
+                TITLE_MODELS[toolId] ?? (body.selection.modelId || 'default'),
+              mcpUrl: `${origin}/mcp`,
+              mcpToken: titleGrant.token,
+              env: probeEnv(),
+              acpArgs: definition.acpArgs,
+              acpModelFlag: definition.acpModelFlag,
+            },
+            withoutToolHints(user.text)
+          ).finally(() => titleGrant.revoke())
+        : Promise.resolve(null);
 
       const handle = driver(
         {
@@ -323,9 +372,21 @@ export async function runCliAgentChat(
           cwd,
           env: probeEnv(),
           acpArgs: definition.acpArgs,
+          acpModelFlag: definition.acpModelFlag,
         },
         cliEvent => {
           if (cliEvent.type === 'session') newSessionId = cliEvent.sessionId;
+          if (cliEvent.type === 'model' && cliEvent.model !== cliModel) {
+            cliModel = cliEvent.model;
+            writer.write({
+              type: 'message-metadata',
+              messageMetadata: {
+                cliModel,
+                cliAgentId: toolId,
+                cliModelId: body.selection.modelId || 'default',
+              },
+            });
+          }
           bridge.handle(cliEvent);
         }
       );
@@ -349,9 +410,24 @@ export async function runCliAgentChat(
         bridge.closeBlocks();
       }
 
-      writer.write({ type: 'finish' });
+      const durationMs = Date.now() - startedAt;
+      const cliMetadata = {
+        ...(cliModel
+          ? {
+              cliModel,
+              cliAgentId: toolId,
+              cliModelId: body.selection.modelId || 'default',
+            }
+          : {}),
+        durationMs,
+      };
+      writer.write({ type: 'message-metadata', messageMetadata: cliMetadata });
 
-      await saveTurn(body, user, assistantId, bridge.parts);
+      await saveTurn(body, user, assistantId, bridge.parts, cliMetadata);
+      // Rename before `finish`, so the client's refresh sees the new title.
+      const title = await titleJob;
+      if (title) await renameAiThread(body.threadId, title).catch(() => {});
+      writer.write({ type: 'finish' });
       await setAiThreadMetadata(body.threadId, {
         cliAgentId: toolId,
         cliSessionId: newSessionId,

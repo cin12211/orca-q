@@ -1,11 +1,9 @@
-import { AgentToolName } from '~/components/modules/agent/types';
+import { AgentChatToolName } from '~/components/modules/agent/types';
 import { isMutationSql } from '~/server/infrastructure/agent/core/sql';
 
 /** Tools that run the SQL they are given against the live connection. */
-const SQL_EXECUTING_TOOLS = new Set<string>([
-  AgentToolName.RenderTable,
-  AgentToolName.ExportQueryResult,
-]);
+/** Only `run_query` can change data; the chat tools refuse non-read SQL. */
+const SQL_EXECUTING_TOOLS = new Set<string>([AgentChatToolName.RunQuery]);
 
 /**
  * Same rule as before the overhaul: only SQL that changes data waits for the

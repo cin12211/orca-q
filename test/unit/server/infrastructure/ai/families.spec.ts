@@ -135,25 +135,21 @@ describe('read-only NoSQL helpers', () => {
 });
 
 describe('createFamilyMcpTools', () => {
-  it('exposes only the family tools, without connectionId', async () => {
+  it('exposes the family tools and the chat helpers, without connectionId', async () => {
     const { tools, close } = await createFamilyMcpTools(
       connection(DatabaseClientType.REDIS),
       'redis'
     );
     expect(Object.keys(tools).sort()).toEqual([
+      'ask_clarification',
+      'calculate',
+      'export_content',
+      'get_time',
       'redis_get_key',
       'redis_list_databases',
       'redis_overview',
       'redis_scan_keys',
     ]);
     await close();
-  });
-
-  it('returns no tools for SQL', async () => {
-    const { tools } = await createFamilyMcpTools(
-      connection(DatabaseClientType.POSTGRES),
-      'sql'
-    );
-    expect(tools).toEqual({});
   });
 });

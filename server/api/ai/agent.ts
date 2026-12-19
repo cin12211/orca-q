@@ -2,16 +2,11 @@ import { handleChatStream } from '@mastra/ai-sdk';
 import { createUIMessageStreamResponse, type UIMessage } from 'ai';
 import { createError, defineEventHandler, readBody } from 'h3';
 import {
-  AgentToolName,
+  AgentChatToolName,
   type DbAgentRequestBody,
 } from '~/components/modules/agent/types';
 import { AiAgentKind } from '~/core/types/ai.types';
-import type { DatabaseAdapter } from '~/server/infrastructure/agent/core/types';
 import { buildAgentSystemPrompt } from '~/server/infrastructure/agent/systemPromt';
-import {
-  createDbAgentTools,
-  resolveActiveTools,
-} from '~/server/infrastructure/agent/tools';
 import { assertLocalAiRequest } from '~/server/infrastructure/ai';
 import { runCliAgentChat } from '~/server/infrastructure/ai/cli-agents';
 import {
@@ -33,7 +28,6 @@ import {
   createProviderModel,
   describeProviderError,
 } from '~/server/infrastructure/ai/providers';
-import { getDatabaseSource } from '~/server/infrastructure/driver/db-connection';
 
 /** Model steps per user turn before the agent must answer. */
 const MAX_AGENT_STEPS = 8;
@@ -65,12 +59,6 @@ export default defineEventHandler(async event => {
   }
 
   const family = resolveRequestFamily(body);
-  const hasDbConnection = Boolean(
-    body.dbConnectionString ||
-      body.host ||
-      body.filePath ||
-      (body.providerKind && body.managedSqlite)
-  );
   let closeTools: (() => Promise<void>) | null = null;
 
   try {
@@ -87,7 +75,9 @@ export default defineEventHandler(async event => {
 
     if (family !== 'sql' && body.connection) {
       // Redis, MongoDB, RabbitMQ, Kafka: OrcaQ's read-only MCP tools.
-      const familyTools = await createFamilyMcpTools(body.connection, family);
+      const familyTools = await createFamilyMcpTools(body.connection, family, {
+        timeZone: body.timeZone,
+      });
       closeTools = familyTools.close;
       run = {
         model,
@@ -96,26 +86,20 @@ export default defineEventHandler(async event => {
       };
     } else {
       const dialect = resolveSqlDialect(body);
-      const schemaSnapshots = resolveSchemaSnapshots(body);
-      const adapter: DatabaseAdapter | null = hasDbConnection
-        ? await getDatabaseSource({ ...body, type: resolveSqlClientType(body) })
+      // SQL: the same MCP tools a local agent CLI gets.
+      const sqlTools = body.connection
+        ? await createFamilyMcpTools(body.connection, 'sql', {
+            timeZone: body.timeZone,
+          })
         : null;
-
-      const allTools = createDbAgentTools({
-        model,
-        adapter,
-        dialect,
-        schemaSnapshots,
-      });
-      const activeTools = new Set<string>(
-        resolveActiveTools(adapter, schemaSnapshots, dialect)
-      );
+      closeTools = sqlTools?.close ?? null;
       run = {
         model,
-        tools: Object.fromEntries(
-          Object.entries(allTools).filter(([name]) => activeTools.has(name))
+        tools: sqlTools?.tools ?? {},
+        instructions: buildAgentSystemPrompt(
+          resolveSchemaSnapshots(body),
+          dialect
         ),
-        instructions: buildAgentSystemPrompt(schemaSnapshots, dialect),
       };
     }
 
@@ -153,7 +137,7 @@ export default defineEventHandler(async event => {
         }) =>
           steps.some(step =>
             step.toolCalls?.some(
-              call => call.toolName === AgentToolName.AskClarification
+              call => call.toolName === AgentChatToolName.AskClarification
             )
           ),
       },

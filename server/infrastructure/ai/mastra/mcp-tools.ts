@@ -1,6 +1,7 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { dynamicTool, jsonSchema, type ToolSet } from 'ai';
+import { AgentChatToolName } from '~/components/modules/agent/types';
 import type { Connection } from '~/core/types/entities/connection.entity';
 import {
   createChatGrantSession,
@@ -8,6 +9,7 @@ import {
   createOrcaqMcpServer,
   type McpChatGrant,
 } from '~/server/infrastructure/mcp';
+import { saveAgentExport } from '../exports';
 
 /** Tool name prefixes served per connection family. */
 const FAMILY_TOOL_PREFIX: Record<string, string> = {
@@ -16,6 +18,26 @@ const FAMILY_TOOL_PREFIX: Record<string, string> = {
   rabbitmq: 'rabbitmq_',
   kafka: 'kafka_',
 };
+
+/** SQL connections get the SQL tools and every chat tool. */
+const SQL_CHAT_TOOLS = new Set<string>(Object.values(AgentChatToolName));
+
+/** Chat tools that need no SQL connection. */
+const ANY_FAMILY_CHAT_TOOLS = new Set<string>([
+  AgentChatToolName.AskClarification,
+  AgentChatToolName.GetTime,
+  AgentChatToolName.Calculate,
+  AgentChatToolName.ExportContent,
+]);
+
+function servesTool(family: string, name: string) {
+  if (family === 'sql') return SQL_CHAT_TOOLS.has(name);
+  const prefix = FAMILY_TOOL_PREFIX[family];
+  return (
+    Boolean(prefix && name.startsWith(prefix)) ||
+    ANY_FAMILY_CHAT_TOOLS.has(name)
+  );
+}
 
 type JsonSchemaObject = {
   type?: string;
@@ -50,23 +72,26 @@ function parseToolText(result: {
 }
 
 /**
- * Serves OrcaQ's read-only MCP tools for one non-SQL connection (Redis,
- * MongoDB, RabbitMQ, Kafka) to the API agent through an in-memory MCP
- * client, so API and CLI agents share the same tools.
+ * Serves OrcaQ's MCP tools for the chat's connection to the API agent
+ * through an in-memory MCP client, so API and CLI agents share one tool set.
+ * SQL changes are approved before the call (Mastra's `requireToolApproval`),
+ * so the MCP side lets an approved statement run; other families never write.
  */
 export async function createFamilyMcpTools(
   connection: Connection,
-  family: string
+  family: string,
+  options: { timeZone?: string } = {}
 ): Promise<{ tools: ToolSet; close: () => Promise<void> }> {
-  const prefix = FAMILY_TOOL_PREFIX[family];
-  if (!prefix) return { tools: {}, close: async () => {} };
+  if (family !== 'sql' && !FAMILY_TOOL_PREFIX[family]) {
+    return { tools: {}, close: async () => {} };
+  }
 
   const grant: McpChatGrant = {
     token: '',
     connection,
     expiresAt: Number.POSITIVE_INFINITY,
-    // These tools never write; refuse anything that would.
-    approveWrite: async () => false,
+    approveWrite: async () => family === 'sql',
+    chat: { timeZone: options.timeZone, saveExport: saveAgentExport },
   };
   const server = createOrcaqMcpServer(
     createChatGrantSession(grant),
@@ -83,7 +108,7 @@ export async function createFamilyMcpTools(
   const tools: ToolSet = {};
 
   for (const tool of listed) {
-    if (!tool.name.startsWith(prefix)) continue;
+    if (!servesTool(family, tool.name)) continue;
 
     tools[tool.name] = dynamicTool({
       description: tool.description ?? tool.title ?? tool.name,

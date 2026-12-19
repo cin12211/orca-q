@@ -6,24 +6,9 @@ import { useSchemaStore } from '~/core/stores';
 import { useAgentStore } from '~/core/stores/agentStore';
 import { useAppConfigStore } from '~/core/stores/appConfigStore';
 import { useManagementConnectionStore } from '~/core/stores/managementConnectionStore';
-import {
-  getAgentCommandOptionsByIds,
-  type AgentCommandOptionId,
-} from '../constants/command-options';
 import { agentAiService } from '../services';
-import type { DbAgentMessage } from '../types';
-
-function buildMessageWithCommandHints(
-  text: string,
-  commandOptionIds: AgentCommandOptionId[]
-): string {
-  if (commandOptionIds.length === 0) return text;
-
-  const options = getAgentCommandOptionsByIds(commandOptionIds);
-  const hints = options.map(o => `${o.label}: ${o.promptHint}`).join('\n');
-
-  return `[Tool hints]\n${hints}\n\n${text}`;
-}
+import type { AgentCliModelMetadata, DbAgentMessage } from '../types';
+import { useAgentModelOptions } from './useAgentModelOptions';
 
 /**
  * One chat thread on the open connection. History lives in Mastra memory on
@@ -35,6 +20,7 @@ export function useAgentChat() {
   const agentStore = useAgentStore();
   const appConfigStore = useAppConfigStore();
   const { workspaceId } = useWorkspaceConnectionRoute();
+  const { resolveEffort } = useAgentModelOptions();
 
   const isLoadingThread = ref(false);
   const threadError = ref<string | null>(null);
@@ -57,8 +43,13 @@ export function useAgentChat() {
         // Family routing on the server, and the MCP grant for CLI agents.
         connection,
         schemaSnapshots: schemaStore.activeSchemas || [],
+        // `get_time` answers in the user's own zone.
+        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         sendReasoning: agentStore.showReasoning.value,
-        reasoningEffort: appConfigStore.aiReasoningEffort,
+        reasoningEffort: resolveEffort(
+          appConfigStore.aiReasoningEffort,
+          appConfigStore.aiSelection
+        ),
         ...getConnectionParams(connection),
       };
     },
@@ -88,6 +79,15 @@ export function useAgentChat() {
     }
   };
 
+  // Complete the CLI model list without a trip to Settings > AI.
+  watch(
+    () => agentStore.isAiAvailable.value,
+    available => {
+      if (available) agentStore.refreshLocalToolModels();
+    },
+    { immediate: true }
+  );
+
   watch(
     () => agentStore.activeHistoryId.value,
     threadId => void loadThread(threadId),
@@ -98,18 +98,30 @@ export function useAgentChat() {
   // moment later, so refresh again shortly after.
   watch(chat.status, (next, previous) => {
     if (next === 'ready' && previous !== 'ready') {
+      rememberCliModel();
       void agentStore.refreshThreads();
       setTimeout(() => void agentStore.refreshThreads(), 4000);
     }
   });
 
-  const sendMessage = async (
-    text: string,
-    commandOptionIds: AgentCommandOptionId[] = []
-  ) => {
-    await chat.sendMessage(
-      buildMessageWithCommandHints(text, commandOptionIds)
-    );
+  // Remember which model a CLI alias answered with, for the model picker.
+  // The SDK mutates messages in place, so read them once a turn ends.
+  const rememberCliModel = () => {
+    const last = chat.messages.value.at(-1);
+    if (last?.role !== 'assistant') return;
+    const metadata = last.metadata as AgentCliModelMetadata | undefined;
+    if (!metadata?.cliModel || !metadata.cliAgentId) return;
+    const key = `${metadata.cliAgentId}:${metadata.cliModelId ?? 'default'}`;
+    const resolved = appConfigStore.aiLocalTools.resolvedModels;
+    if (resolved[key] === metadata.cliModel) return;
+    appConfigStore.aiLocalTools.resolvedModels = {
+      ...resolved,
+      [key]: metadata.cliModel,
+    };
+  };
+
+  const sendMessage = async (text: string) => {
+    await chat.sendMessage(text);
   };
 
   const answerCliApproval = (approvalId: string, approved: boolean) =>
