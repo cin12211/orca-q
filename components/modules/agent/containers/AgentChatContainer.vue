@@ -156,7 +156,17 @@ onMounted(() => {
 
 <template>
   <div class="flex h-full min-h-0 flex-col">
-    <Conversation class="min-h-0 flex-1">
+    <AgentEmptyState
+      v-if="emptyState"
+      class="min-h-0 flex-1 overflow-y-auto"
+      :kind="emptyState"
+      :connection-name="connectionName"
+      :suggestions="suggestions"
+      @scan="openAiSettings"
+      @add-provider="openAiSettings"
+      @suggest="onSubmit"
+    />
+    <Conversation v-else class="min-h-0 flex-1">
       <ConversationContent
         :class="
           props.compact
@@ -164,18 +174,8 @@ onMounted(() => {
             : 'mx-auto w-full max-w-4xl gap-6 px-6 py-6'
         "
       >
-        <AgentEmptyState
-          v-if="emptyState"
-          :kind="emptyState"
-          :connection-name="connectionName"
-          :suggestions="suggestions"
-          @scan="openAiSettings"
-          @add-provider="openAiSettings"
-          @suggest="onSubmit"
-        />
         <AgentMessageView
           v-for="(message, index) in messages"
-          v-else
           :key="message.id"
           :message="message"
           :is-streaming="isBusy && index === messages.length - 1"
