@@ -20,8 +20,16 @@ import {
   AgentWorkSummary,
   type AgentEmptyStateKind,
 } from '../components/chat';
+import {
+  AGENT_THINKING_STYLE_KEY,
+  type AgentThinkingStyle,
+} from '../constants';
 import { AGENT_PROMPT_SUGGESTIONS } from '../constants/prompt-suggestions';
-import { useAgentAttachments, useAgentChatLayout } from '../hooks';
+import {
+  useAgentAttachments,
+  useAgentChatLayout,
+  useAttachmentsPanelWidth,
+} from '../hooks';
 import { useAgentModelOptions } from '../hooks/useAgentModelOptions';
 import { useAgentChat } from '../hooks/useDbAgentChat';
 import type { AgentAttachment, AgentModelOption } from '../types';
@@ -35,6 +43,14 @@ const props = defineProps<{
 
 const agentStore = useAgentStore();
 const appConfigStore = useAppConfigStore();
+
+// Settings › AI › Chat: how the "Working…" labels animate.
+provide(
+  AGENT_THINKING_STYLE_KEY,
+  computed(
+    () => appConfigStore.chatUiConfigs.thinkingStyle as AgentThinkingStyle
+  )
+);
 const connectionStore = useManagementConnectionStore();
 const { openSettings } = useSettingsModal();
 const { options, findOption, resolveEffort } = useAgentModelOptions();
@@ -197,6 +213,15 @@ const renameThread = async (title: string) => {
   if (thread) await agentStore.renameHistory(thread.id, title);
 };
 
+const chatShellRef = ref<HTMLElement | null>(null);
+const {
+  width: attachmentsWidth,
+  isResizing: isResizingAttachments,
+  startResize: startAttachmentsResize,
+  nudge: nudgeAttachments,
+  reset: resetAttachmentsWidth,
+} = useAttachmentsPanelWidth(chatShellRef);
+
 const onSelectAttachment = (item: AgentAttachment) => {
   // The narrow panel covers the chat, so get out of the way first.
   if (props.compact) isAttachmentsOpen.value = false;
@@ -212,8 +237,18 @@ onMounted(() => {
 
 <template>
   <!-- The attachments panel sits beside the whole chat column, header included. -->
-  <div class="relative flex h-full min-h-0">
-    <div ref="chatRootRef" class="flex min-h-0 min-w-0 flex-1 flex-col">
+  <!-- Settings › AI › Chat sets the code size (the text size is per message). -->
+  <div
+    ref="chatShellRef"
+    :class="isResizingAttachments ? 'cursor-col-resize select-none' : ''"
+    class="relative flex h-full min-h-0 [&_pre]:text-(length:--chat-code-font-size)! [&_pre_code]:text-(length:--chat-code-font-size)!"
+  >
+    <!-- In the side panel the attachments list takes the chat's place. -->
+    <div
+      v-show="!(compact && isAttachmentsOpen)"
+      ref="chatRootRef"
+      class="flex min-h-0 min-w-0 flex-1 flex-col"
+    >
       <AgentChatHeader
         :title="threadTitle"
         :can-rename="!!agentStore.activeHistory.value"
@@ -333,13 +368,34 @@ onMounted(() => {
         />
       </div>
     </div>
+    <!-- Drag the panel's left edge to resize; double-click resets it. -->
+    <div
+      v-if="isAttachmentsOpen && !compact"
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="Resize attachments"
+      tabindex="0"
+      class="relative z-10 w-px shrink-0 cursor-col-resize bg-border outline-none after:absolute after:inset-y-0 after:-left-1.5 after:w-3 focus-visible:bg-primary"
+      :class="isResizingAttachments ? 'bg-primary' : 'hover:bg-primary/60'"
+      @pointerdown="startAttachmentsResize"
+      @dblclick="resetAttachmentsWidth"
+      @keydown.left.prevent="nudgeAttachments(16)"
+      @keydown.right.prevent="nudgeAttachments(-16)"
+    />
     <AgentAttachmentsPanel
       v-if="isAttachmentsOpen"
       :items="attachments"
-      :class="
+      :compact="compact"
+      :class="compact ? 'min-w-0 flex-1' : 'shrink-0'"
+      :style="
         compact
-          ? 'absolute inset-0 z-10 bg-background'
-          : 'w-[clamp(300px,32%,400px)] shrink-0 border-l'
+          ? undefined
+          : {
+              width: `${attachmentsWidth}px`,
+              // A narrower window shrinks the panel before the chat.
+              maxWidth: 'calc(100% - 420px)',
+              minWidth: '260px',
+            }
       "
       @close="isAttachmentsOpen = false"
       @select="onSelectAttachment"
