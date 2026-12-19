@@ -70,3 +70,19 @@ export enum SpaceDisplay {
   Default = 'default',
   Spacious = 'spacious',
 }
+
+export type AiSettingsTab = 'providers' | 'local' | 'chat';
+
+export type RestoreDataTab = 'file' | 'text';
+
+export interface SettingsSearchItem {
+  id: string;
+  label: string;
+  description: string;
+  navName: string;
+  subTab?: string;
+  subTabLabel?: string;
+  sectionId?: string;
+  keywords: string[];
+  desktopOnly?: boolean;
+}

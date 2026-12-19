@@ -166,6 +166,11 @@ export interface AgentHistorySession {
   workspaceId?: string;
 }
 
+export interface SettingsNavigationState {
+  activeNav: string;
+  subTabs: Record<string, string>;
+}
+
 export interface AppConfigPersistedState {
   id: string;
   layoutSize: number[];
@@ -190,6 +195,7 @@ export interface AppConfigPersistedState {
   activeCustomLayoutId: string | null;
   customLayoutSizes: Record<string, CustomLayoutSizeEntry>;
   mcpServerConfigs: McpServerConfigs;
+  settingsNavigation: SettingsNavigationState;
 }
 
 export interface AgentPersistedState {
@@ -456,7 +462,46 @@ export const createDefaultAppConfigState = (): AppConfigPersistedState => ({
   activeCustomLayoutId: null,
   customLayoutSizes: {},
   mcpServerConfigs: { enabled: false },
+  settingsNavigation: {
+    activeNav: 'Appearance',
+    subTabs: {},
+  },
 });
+
+const normalizeSettingsNavigationState = (
+  value: unknown,
+  fallback: SettingsNavigationState
+): SettingsNavigationState => {
+  if (!isRecord(value)) {
+    return {
+      activeNav: fallback.activeNav,
+      subTabs: { ...fallback.subTabs },
+    };
+  }
+
+  const activeNav =
+    typeof value.activeNav === 'string' && value.activeNav.trim().length > 0
+      ? value.activeNav
+      : fallback.activeNav;
+
+  const subTabs: Record<string, string> = {};
+  if (isRecord(value.subTabs)) {
+    for (const [key, entry] of Object.entries(value.subTabs)) {
+      if (
+        key.trim().length > 0 &&
+        typeof entry === 'string' &&
+        entry.trim().length > 0
+      ) {
+        subTabs[key] = entry;
+      }
+    }
+  }
+
+  return {
+    activeNav,
+    subTabs,
+  };
+};
 
 export const normalizeAppConfigState = (
   value: unknown
@@ -577,6 +622,10 @@ export const normalizeAppConfigState = (
         : fallback.activeCustomLayoutId,
     customLayoutSizes,
     mcpServerConfigs: normalizeMcpServerConfigs(source.mcpServerConfigs),
+    settingsNavigation: normalizeSettingsNavigationState(
+      source.settingsNavigation,
+      fallback.settingsNavigation
+    ),
   };
 };
 

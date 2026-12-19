@@ -1,16 +1,30 @@
 <script setup lang="ts">
 import { useAgentStore } from '~/core/stores/agentStore';
 import { useAppConfigStore } from '~/core/stores/appConfigStore';
+import { AI_SETTINGS_TABS, DEFAULT_AI_SETTINGS_TAB } from '../constants';
 import { useAiLocalTools } from '../hooks/useAiLocalTools';
+import type { AiSettingsTab } from '../types';
 import AgentConfig from './AgentConfig.vue';
 import { AiLocalToolsPanel, AiProvidersPanel } from './ai';
+
+const AI_NAV_NAME = 'AI';
 
 const agentStore = useAgentStore();
 const appConfigStore = useAppConfigStore();
 const { scan, enabledTools, isScanning, scanError, runScan, setToolEnabled } =
   useAiLocalTools();
 
-const tab = ref<'providers' | 'local' | 'chat'>('providers');
+const tab = computed<AiSettingsTab>({
+  get: () => {
+    const saved = appConfigStore.settingsNavigation.subTabs[AI_NAV_NAME];
+    return AI_SETTINGS_TABS.includes(saved as AiSettingsTab)
+      ? (saved as AiSettingsTab)
+      : DEFAULT_AI_SETTINGS_TAB;
+  },
+  set: value => {
+    appConfigStore.setSettingsSubTab(AI_NAV_NAME, value);
+  },
+});
 
 onMounted(() => {
   if (!agentStore.runtime.value) void agentStore.loadRuntime();
@@ -18,15 +32,19 @@ onMounted(() => {
 
 // The user already agreed to scanning: refresh the list when the tab opens
 // instead of asking them to scan again after every restart.
-watch(tab, next => {
-  if (
-    next === 'local' &&
-    !scan.value &&
-    appConfigStore.aiLocalTools.scanConsent
-  ) {
-    void runScan();
-  }
-});
+watch(
+  tab,
+  next => {
+    if (
+      next === 'local' &&
+      !scan.value &&
+      appConfigStore.aiLocalTools.scanConsent
+    ) {
+      void runScan();
+    }
+  },
+  { immediate: true }
+);
 </script>
 
 <template>

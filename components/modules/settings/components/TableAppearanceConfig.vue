@@ -36,7 +36,10 @@ const previewHeaderBg = computed(() =>
 </script>
 
 <template>
-  <div class="flex flex-col gap-4 pb-4">
+  <div
+    data-settings-section="appearance-table"
+    class="flex flex-col gap-4 pb-4"
+  >
     <!-- Section header -->
 
     <div class="flex items-center justify-between">

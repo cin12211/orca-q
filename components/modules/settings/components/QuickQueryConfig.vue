@@ -15,7 +15,7 @@ const appConfigStore = useAppConfigStore();
 
 <template>
   <div class="h-full flex flex-col overflow-y-auto gap-4">
-    <div>
+    <div data-settings-section="quick-query-safe-mode">
       <h4
         class="text-sm font-medium leading-7 text-primary flex items-center gap-1 mb-2"
       >
@@ -45,7 +45,7 @@ const appConfigStore = useAppConfigStore();
       </div>
     </div>
 
-    <div>
+    <div data-settings-section="quick-query-result-ordering">
       <h4
         class="text-sm font-medium leading-7 text-primary flex items-center gap-1 mb-2"
       >

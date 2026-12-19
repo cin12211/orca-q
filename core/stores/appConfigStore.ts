@@ -11,6 +11,7 @@ import {
 import {
   DEFAULT_TABLE_APPEARANCE_CONFIGS,
   DEFAULT_CHAT_UI_CONFIG,
+  DEFAULT_SETTINGS_NAV_NAME,
 } from '~/components/modules/settings/constants';
 import {
   SpaceDisplay,
@@ -28,6 +29,7 @@ import {
   normalizeAppConfigState,
   type AppConfigPersistedState,
   type McpServerConfigs,
+  type SettingsNavigationState,
 } from '~/core/persist/store-state';
 import { createStorageApis } from '~/core/storage';
 import {
@@ -206,6 +208,25 @@ export const useAppConfigStore = defineStore('app-config-store', () => {
     enabled: false,
   });
 
+  // Last visited Settings modal navigation (sidebar nav + inner sub-tabs)
+  const settingsNavigation = reactive<SettingsNavigationState>({
+    activeNav: DEFAULT_SETTINGS_NAV_NAME,
+    subTabs: {},
+  });
+
+  const setSettingsActiveNav = (navName: string) => {
+    if (!navName.trim()) return;
+    settingsNavigation.activeNav = navName;
+  };
+
+  const setSettingsSubTab = (navName: string, subTab: string) => {
+    if (!navName.trim() || !subTab.trim()) return;
+    settingsNavigation.subTabs = {
+      ...settingsNavigation.subTabs,
+      [navName]: subTab,
+    };
+  };
+
   // Space display setting
   const spaceDisplay = ref<SpaceDisplay>(SpaceDisplay.Default);
 
@@ -350,6 +371,7 @@ export const useAppConfigStore = defineStore('app-config-store', () => {
       activeCustomLayoutId: activeCustomLayoutId.value,
       customLayoutSizes: customLayoutSizes.value,
       mcpServerConfigs,
+      settingsNavigation,
     });
 
   const applyPersistedState = (state: AppConfigPersistedState) => {
@@ -378,6 +400,8 @@ export const useAppConfigStore = defineStore('app-config-store', () => {
     activeCustomLayoutId.value = normalized.activeCustomLayoutId;
     customLayoutSizes.value = normalized.customLayoutSizes;
     Object.assign(mcpServerConfigs, normalized.mcpServerConfigs);
+    settingsNavigation.activeNav = normalized.settingsNavigation.activeNav;
+    settingsNavigation.subTabs = { ...normalized.settingsNavigation.subTabs };
   };
 
   const persistState = useDebounceFn(async (state: AppConfigPersistedState) => {
@@ -441,6 +465,9 @@ export const useAppConfigStore = defineStore('app-config-store', () => {
     quickQuerySafeModeEnabled,
     autoDownloadUpdates,
     mcpServerConfigs,
+    settingsNavigation,
+    setSettingsActiveNav,
+    setSettingsSubTab,
     // Custom Layouts
     customLayouts,
     activeCustomLayoutId,

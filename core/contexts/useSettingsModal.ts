@@ -1,14 +1,19 @@
+import { useAppConfigStore } from '~/core/stores/appConfigStore';
+
 /**
  * Global settings modal control
  * Allows opening settings modal from anywhere in the app
  */
 const isSettingsOpen = ref(false);
-const settingsActiveTab = ref<string>('Editor');
 
 export function useSettingsModal() {
-  const openSettings = (tab?: string) => {
+  const openSettings = (tab?: string, subTab?: string) => {
     if (tab) {
-      settingsActiveTab.value = tab;
+      const appConfigStore = useAppConfigStore();
+      appConfigStore.setSettingsActiveNav(tab);
+      if (subTab) {
+        appConfigStore.setSettingsSubTab(tab, subTab);
+      }
     }
     isSettingsOpen.value = true;
   };
@@ -19,7 +24,6 @@ export function useSettingsModal() {
 
   return {
     isSettingsOpen,
-    settingsActiveTab,
     openSettings,
     closeSettings,
   };

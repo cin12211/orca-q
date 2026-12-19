@@ -150,3 +150,11 @@ export const SPACE_DISPLAY_OPTIONS = [
 ] as const;
 
 export const DEFAULT_SPACE_DISPLAY = 'default' as const;
+
+export const DEFAULT_SETTINGS_NAV_NAME = 'Appearance';
+
+export const AI_SETTINGS_TABS = ['providers', 'local', 'chat'] as const;
+export const DEFAULT_AI_SETTINGS_TAB = 'providers' as const;
+
+export const RESTORE_DATA_TABS = ['file', 'text'] as const;
+export const DEFAULT_RESTORE_DATA_TAB = 'file' as const;

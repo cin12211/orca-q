@@ -36,6 +36,7 @@ export type {
   CustomLayoutDefinition,
   McpServerConfigs,
   McpSession,
+  SettingsNavigationState,
 } from './normalize';
 
 // ── Web-renderer-only constants ───────────────────────────────────────────────

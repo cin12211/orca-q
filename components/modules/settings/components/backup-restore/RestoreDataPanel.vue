@@ -11,6 +11,7 @@ import {
   isBackupJsonFile,
   useDataImport,
 } from '../../hooks/useDataImport';
+import type { RestoreDataTab } from '../../types';
 import ImportWarningDialog from './ImportWarningDialog.vue';
 import IncompatibleBackupDialog from './IncompatibleBackupDialog.vue';
 
@@ -23,16 +24,21 @@ const props = withDefaults(
     successActionLabel?: string;
     successActionMode?: SuccessActionMode;
     jsonPlaceholder?: string;
+    activeTab?: RestoreDataTab;
   }>(),
   {
     layout: 'inline',
     successActionLabel: 'Dismiss',
     successActionMode: 'reset',
     jsonPlaceholder: '{"persist":{...}}',
+    activeTab: undefined,
   }
 );
 
-const emit = defineEmits<{ 'success-action': [] }>();
+const emit = defineEmits<{
+  'success-action': [];
+  'update:activeTab': [tab: RestoreDataTab];
+}>();
 
 const {
   isImporting,
@@ -50,7 +56,10 @@ const {
   reset,
 } = useDataImport();
 
-const activeTab = ref<'file' | 'text'>('file');
+const localActiveTab = ref<RestoreDataTab>('file');
+const currentActiveTab = computed<RestoreDataTab>(
+  () => props.activeTab ?? localActiveTab.value
+);
 const pastedJson = ref('');
 const stagedFile = ref<File | null>(null);
 const fileInputRef = ref<HTMLInputElement | null>(null);
@@ -85,7 +94,9 @@ const resetState = () => {
   reset();
   pastedJson.value = '';
   stagedFile.value = null;
-  activeTab.value = 'file';
+  if (props.activeTab === undefined) {
+    localActiveTab.value = 'file';
+  }
 
   if (fileInputRef.value) {
     fileInputRef.value.value = '';
@@ -143,7 +154,12 @@ const startTextImport = async () => {
 const handleTabChange = (val: string | number) => {
   if (isImporting.value) return;
 
-  activeTab.value = val as 'file' | 'text';
+  const nextTab = val as RestoreDataTab;
+  if (props.activeTab === undefined) {
+    localActiveTab.value = nextTab;
+  } else {
+    emit('update:activeTab', nextTab);
+  }
   reset();
   stagedFile.value = null;
 };
@@ -222,7 +238,7 @@ defineExpose({
     :class="isModalLayout ? 'flex-1 flex flex-col gap-4 min-h-0' : 'space-y-3'"
   >
     <Tabs
-      :model-value="activeTab"
+      :model-value="currentActiveTab"
       :class="isModalLayout ? 'flex-1 flex flex-col min-h-0' : undefined"
       @update:model-value="handleTabChange"
     >

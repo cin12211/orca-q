@@ -72,7 +72,7 @@ const canAddLayout = computed(
 <template>
   <div class="h-full flex flex-col overflow-y-auto gap-4">
     <!-- Preset Layouts -->
-    <div>
+    <div data-settings-section="editor-dynamic-layouts">
       <h4
         class="text-sm font-medium leading-7 text-primary flex items-center gap-1 mb-2"
       >
@@ -163,7 +163,7 @@ const canAddLayout = computed(
     </div>
 
     <!-- Custom Layouts -->
-    <div>
+    <div data-settings-section="editor-custom-layouts">
       <div class="flex items-center justify-between mb-2">
         <h4
           class="text-sm font-medium leading-7 text-primary flex items-center gap-1"
@@ -233,7 +233,7 @@ const canAddLayout = computed(
     </div>
 
     <!-- Code Editor Settings -->
-    <div>
+    <div data-settings-section="editor-code-editor">
       <div class="flex items-center justify-between mb-2">
         <h4
           class="text-sm font-medium leading-7 text-primary flex items-center gap-1"
