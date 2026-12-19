@@ -50,6 +50,21 @@ describe('Claude Code driver', () => {
     expect(args.join(' ')).not.toContain('secret-token');
   });
 
+  it('reports the real model from the init frame', () => {
+    const { events, emit } = collect();
+    const map = createClaudeEventMapper(emit);
+    map({
+      type: 'system',
+      subtype: 'init',
+      session_id: 'sess-1',
+      model: 'claude-sonnet-x-y',
+    });
+    expect(events).toContainEqual({
+      type: 'model',
+      model: 'claude-sonnet-x-y',
+    });
+  });
+
   it('maps stream-json frames (captured from Claude Code 2.1.332)', () => {
     const { events, emit } = collect();
     const map = createClaudeEventMapper(emit);

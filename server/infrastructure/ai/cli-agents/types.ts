@@ -3,6 +3,8 @@ import type { AiReasoningEffort } from '~/core/types/ai.types';
 /** What every CLI driver reports, whatever its wire protocol. */
 export type CliAgentEvent =
   | { type: 'session'; sessionId: string }
+  /** The real model the CLI runs, e.g. what the `sonnet` alias points to. */
+  | { type: 'model'; model: string }
   | { type: 'text-delta'; id: string; delta: string }
   | { type: 'reasoning-delta'; id: string; delta: string }
   | {
@@ -25,7 +27,7 @@ export interface CliTurnInput {
   systemPrompt: string;
   /** `default` keeps the CLI's own model setting. */
   modelId: string;
-  /** Thinking level picked in the chat. */
+  /** Effort level picked in the chat. */
   effort?: AiReasoningEffort;
   /** Session to resume, from the thread metadata. */
   sessionId?: string;
@@ -36,6 +38,8 @@ export interface CliTurnInput {
   env: NodeJS.ProcessEnv;
   /** Extra argv for ACP agents (`--acp`, `acp`). */
   acpArgs?: string[];
+  /** Command-line flag for the model (`-m`); else it is set on the session. */
+  acpModelFlag?: string;
 }
 
 export interface CliTurnHandle {

@@ -14,6 +14,8 @@ import {
   AiModelMetadataField,
   AiModelTestStatus,
   AiProviderTemplateId,
+  AiReasoningEffort,
+  type AiLocalToolModel,
   type AiLocalToolsConfigs,
   type AiModelConfig,
   type AiModelMetadata,
@@ -373,7 +375,36 @@ export const createDefaultAiLocalToolsConfigs = (): AiLocalToolsConfigs => ({
   onboardingSeen: false,
   enabledTools: [],
   customAcpCommand: '',
+  discoveredModels: {},
+  resolvedModels: {},
 });
+
+const isStringRecord = (value: unknown): value is Record<string, string> =>
+  isRecord(value) &&
+  Object.values(value).every(item => typeof item === 'string');
+
+function normalizeLocalToolModels(value: unknown): AiLocalToolModel[] | null {
+  if (!Array.isArray(value)) return null;
+  const efforts = Object.values(AiReasoningEffort);
+  const models = value.flatMap(item => {
+    if (!isRecord(item) || typeof item.id !== 'string' || !item.id) return [];
+    return [
+      {
+        id: item.id,
+        label: typeof item.label === 'string' ? item.label : item.id,
+        ...(Array.isArray(item.efforts)
+          ? {
+              efforts: item.efforts.filter(
+                (effort): effort is AiReasoningEffort =>
+                  efforts.includes(effort as AiReasoningEffort)
+              ),
+            }
+          : {}),
+      },
+    ];
+  });
+  return models.length ? models : null;
+}
 
 export function normalizeAiLocalToolsConfigs(
   value: unknown
@@ -405,6 +436,19 @@ export function normalizeAiLocalToolsConfigs(
       typeof value.customAcpCommand === 'string'
         ? value.customAcpCommand
         : fallback.customAcpCommand,
+    discoveredModels: isRecord(value.discoveredModels)
+      ? Object.fromEntries(
+          Object.entries(value.discoveredModels).flatMap(([id, models]) => {
+            const normalized = normalizeLocalToolModels(models);
+            return toolIds.includes(id as AiLocalToolId) && normalized
+              ? [[id, normalized]]
+              : [];
+          })
+        )
+      : fallback.discoveredModels,
+    resolvedModels: isStringRecord(value.resolvedModels)
+      ? value.resolvedModels
+      : fallback.resolvedModels,
   };
 }
 

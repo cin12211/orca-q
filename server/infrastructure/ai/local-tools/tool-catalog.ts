@@ -1,7 +1,12 @@
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { getAiLocalToolMeta } from '~/core/constants/ai-local-tools';
-import { AiLocalToolChatSupport, AiLocalToolId } from '~/core/types/ai.types';
+import {
+  AiLocalToolChatSupport,
+  AiLocalToolId,
+  type AiLocalToolModel,
+} from '~/core/types/ai.types';
+import { parseCodexModelCatalog } from './model-catalog';
 
 export enum CliProtocol {
   /** `claude -p --output-format stream-json` */
@@ -34,7 +39,17 @@ export interface LocalToolDefinition {
   protocol: CliProtocol;
   /** Extra argv to start the ACP server. */
   acpArgs?: string[];
-  models: Array<{ id: string; label: string }>;
+  /**
+   * Flag that picks the model on the ACP command line (Gemini `-m`). Without
+   * it the model is set on the ACP session, which OpenCode needs.
+   */
+  acpModelFlag?: string;
+  models: AiLocalToolModel[];
+  /** Command that prints the models this CLI can use, and how to read it. */
+  listModels?: {
+    args: string[];
+    parse: (stdout: string) => AiLocalToolModel[];
+  };
   chatSupport: AiLocalToolChatSupport;
   note?: string;
 }
@@ -104,6 +119,7 @@ const RAW_TOOL_DEFINITIONS: LocalToolDefinition[] = [
     },
     protocol: CliProtocol.CodexExec,
     models: [DEFAULT_MODEL],
+    listModels: { args: ['debug', 'models'], parse: parseCodexModelCatalog },
     chatSupport: AiLocalToolChatSupport.Supported,
   },
   {
@@ -118,6 +134,7 @@ const RAW_TOOL_DEFINITIONS: LocalToolDefinition[] = [
     ],
     protocol: CliProtocol.Acp,
     acpArgs: ['--acp'],
+    acpModelFlag: '-m',
     models: [
       DEFAULT_MODEL,
       { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro' },

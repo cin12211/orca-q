@@ -5,6 +5,7 @@ import {
   type AgentRuntimeInfo,
   type AgentThreadSummary,
 } from '~/components/modules/agent/services';
+import { useAppConfigStore } from '~/core/stores/appConfigStore';
 import type { AiLocalToolsScanResponse } from '~/core/types/ai.types';
 
 const SECTION_NODE_IDS = {
@@ -61,6 +62,42 @@ export const useAgentStore = createGlobalState(() => {
   );
 
   let runtimeRequest: Promise<void> | null = null;
+  let scanRequest: Promise<AiLocalToolsScanResponse> | null = null;
+
+  /**
+   * Scans for local AI tools and keeps the models each one listed, which the
+   * chat's model picker reads. Calls made while a scan runs share it.
+   */
+  const scanLocalTools = (): Promise<AiLocalToolsScanResponse> => {
+    if (scanRequest) return scanRequest;
+    const appConfigStore = useAppConfigStore();
+    scanRequest = agentAiService
+      .scanLocalTools()
+      .then(result => {
+        localToolsScan.value = result;
+        appConfigStore.aiLocalTools.discoveredModels = Object.fromEntries(
+          result.tools
+            .filter(tool => tool.found && tool.models?.length)
+            .map(tool => [tool.id, tool.models])
+        );
+        return result;
+      })
+      .finally(() => {
+        scanRequest = null;
+      });
+    return scanRequest;
+  };
+
+  /**
+   * Once per app session, when the chat opens, refreshes the models of the
+   * tools the user turned on, so the picker is complete without a visit to
+   * Settings. Only after the user agreed to scanning.
+   */
+  const refreshLocalToolModels = () => {
+    const { scanConsent, enabledTools } = useAppConfigStore().aiLocalTools;
+    if (!scanConsent || !enabledTools.length || localToolsScan.value) return;
+    void scanLocalTools().catch(() => {});
+  };
 
   /**
    * Asks the server whether AI is available. A failed request (server still
@@ -177,5 +214,7 @@ export const useAgentStore = createGlobalState(() => {
     refreshThreads,
     loadRuntime,
     loadPersistData,
+    scanLocalTools,
+    refreshLocalToolModels,
   };
 });

@@ -1,28 +1,40 @@
 <script setup lang="ts">
 import {
-  ModelSelector,
-  ModelSelectorContent,
-  ModelSelectorEmpty,
-  ModelSelectorGroup,
-  ModelSelectorInput,
-  ModelSelectorItem,
-  ModelSelectorList,
-  ModelSelectorName,
-  ModelSelectorTrigger,
-} from '@/components/ai-elements/model-selector';
-import { AiAgentKind, AiModelTestStatus } from '~/core/types/ai.types';
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from '@/components/ui/command';
+import {
+  AiAgentKind,
+  AiModelTestStatus,
+  AiReasoningEffort,
+} from '~/core/types/ai.types';
+import { AGENT_EFFORT_OPTIONS } from '../../constants/reasoning-effort';
 import type { AgentModelOption } from '../../types/model-picker.types';
 
+/**
+ * One compact button for the model and its effort ("Sonnet 5.5 High"). It
+ * opens a popover with the effort levels on top and the models below.
+ */
 const props = defineProps<{
   options: AgentModelOption[];
   kind: AiAgentKind;
   providerId: string;
   modelId: string;
+  effort: AiReasoningEffort;
+  /** False when the selected model has no effort control. */
+  effortSupported: boolean;
+  /** Levels the selected model accepts; all are offered when absent. */
+  effortLevels?: AiReasoningEffort[];
   disabled?: boolean;
 }>();
 
 const emit = defineEmits<{
   select: [option: AgentModelOption];
+  'update:effort': [value: AiReasoningEffort];
   manage: [];
 }>();
 
@@ -46,10 +58,28 @@ const current = computed(() =>
     option =>
       option.kind === props.kind &&
       option.providerId === props.providerId &&
-      (option.kind === AiAgentKind.Cli || option.modelId === props.modelId) &&
-      (option.kind !== AiAgentKind.Cli ||
-        option.modelId === (props.modelId || 'default'))
+      option.modelId ===
+        (option.kind === AiAgentKind.Cli
+          ? props.modelId || 'default'
+          : props.modelId)
   )
+);
+
+const effortOptions = computed(() =>
+  props.effortLevels
+    ? AGENT_EFFORT_OPTIONS.filter(
+        option =>
+          option.value === AiReasoningEffort.Auto ||
+          props.effortLevels?.includes(option.value)
+      )
+    : AGENT_EFFORT_OPTIONS
+);
+
+const effortLabel = computed(() =>
+  props.effortSupported
+    ? (AGENT_EFFORT_OPTIONS.find(option => option.value === props.effort)
+        ?.label ?? 'Auto')
+    : undefined
 );
 
 const choose = (option: AgentModelOption) => {
@@ -66,72 +96,99 @@ const statusClass = (status?: AiModelTestStatus) =>
 </script>
 
 <template>
-  <ModelSelector v-model:open="open">
-    <ModelSelectorTrigger as-child>
+  <Popover v-model:open="open">
+    <PopoverTrigger as-child>
       <Button
         variant="ghost"
         size="xs"
-        class="max-w-56 gap-1.5 text-muted-foreground"
+        class="h-8 max-w-72 gap-1.5 rounded-full px-3 text-[13px] font-medium"
         :disabled="disabled"
+        :title="current?.detail ?? current?.label"
       >
-        <Icon
-          :name="current?.icon ?? 'hugeicons:ai-brain-01'"
-          class="size-3.5!"
-        />
         <span class="truncate">
-          {{ current ? current.label : 'Choose a model' }}
+          {{ current ? current.shortLabel : 'Choose a model' }}
         </span>
         <span
-          v-if="current?.kind === AiAgentKind.Cli"
-          class="rounded border px-1 text-[10px] leading-4"
-          >CLI</span
+          v-if="effortLabel"
+          class="shrink-0 font-normal text-muted-foreground"
         >
-        <Icon name="hugeicons:arrow-down-01" class="size-3!" />
+          {{ effortLabel }}
+        </span>
+        <Icon
+          name="hugeicons:arrow-down-01"
+          class="size-3! shrink-0 text-muted-foreground"
+        />
       </Button>
-    </ModelSelectorTrigger>
+    </PopoverTrigger>
 
-    <ModelSelectorContent title="Choose a model" class="sm:max-w-md">
-      <ModelSelectorInput placeholder="Search models and agents…" />
-      <ModelSelectorList>
-        <ModelSelectorEmpty>No model found.</ModelSelectorEmpty>
-        <ModelSelectorGroup
-          v-for="group in groups"
-          :key="group.id"
-          :heading="group.label"
-        >
-          <ModelSelectorItem
-            v-for="option in group.items"
-            :key="option.key"
-            :value="option.key"
-            class="gap-2"
-            @select="choose(option)"
+    <PopoverContent align="end" side="top" class="w-80 overflow-hidden p-0">
+      <div v-if="effortSupported" class="flex flex-col gap-1.5 border-b p-2.5">
+        <p class="px-0.5 text-[11px] font-medium text-muted-foreground">
+          Effort
+        </p>
+        <div class="flex gap-1 rounded-lg bg-muted p-0.5">
+          <button
+            v-for="option in effortOptions"
+            :key="option.value"
+            type="button"
+            class="flex-1 rounded-md px-2 py-1 text-xs transition-colors"
+            :class="
+              option.value === effort
+                ? 'bg-background font-medium text-foreground shadow-xs'
+                : 'text-muted-foreground hover:text-foreground'
+            "
+            :title="option.description"
+            @click="emit('update:effort', option.value)"
           >
-            <Icon :name="option.icon" class="size-4! shrink-0" />
-            <ModelSelectorName class="truncate">{{
-              option.label
-            }}</ModelSelectorName>
-            <span
-              class="ml-auto rounded border px-1 text-[10px] leading-4 text-muted-foreground"
-              >{{ option.kind === AiAgentKind.Cli ? 'CLI' : 'API' }}</span
+            {{ option.label }}
+          </button>
+        </div>
+      </div>
+
+      <Command class="rounded-none">
+        <CommandInput placeholder="Search models and agents…" />
+        <CommandList class="max-h-72">
+          <CommandEmpty>No model found.</CommandEmpty>
+          <CommandGroup
+            v-for="group in groups"
+            :key="group.id"
+            :heading="group.label"
+          >
+            <CommandItem
+              v-for="option in group.items"
+              :key="option.key"
+              :value="option.key"
+              class="gap-2"
+              @select="choose(option)"
             >
-            <span
-              v-if="option.kind === AiAgentKind.Api"
-              class="size-1.5 rounded-full"
-              :class="statusClass(option.testStatus)"
-            />
-            <Icon
-              v-if="option.key === current?.key"
-              name="hugeicons:tick-02"
-              class="size-3.5!"
-            />
-          </ModelSelectorItem>
-        </ModelSelectorGroup>
-      </ModelSelectorList>
-      <div class="border-t p-1.5">
+              <Icon :name="option.icon" class="size-4! shrink-0" />
+              <span class="truncate">{{ option.rowLabel }}</span>
+              <span
+                v-if="option.detail"
+                class="truncate text-xs text-muted-foreground"
+                >{{ option.detail }}</span
+              >
+              <span
+                v-if="option.kind === AiAgentKind.Api"
+                class="ml-auto size-1.5 shrink-0 rounded-full"
+                :class="statusClass(option.testStatus)"
+              />
+              <Icon
+                v-if="option.key === current?.key"
+                name="hugeicons:tick-02"
+                class="size-3.5! shrink-0"
+                :class="option.kind === AiAgentKind.Api ? '' : 'ml-auto'"
+              />
+            </CommandItem>
+          </CommandGroup>
+        </CommandList>
+      </Command>
+
+      <div class="border-t p-1">
         <Button
           variant="ghost"
           size="xs"
-          class="w-full justify-start"
+          class="w-full justify-start text-muted-foreground"
           @click="
             open = false;
             emit('manage');
@@ -141,6 +198,6 @@ const statusClass = (status?: AiModelTestStatus) =>
           Manage providers and local agents
         </Button>
       </div>
-    </ModelSelectorContent>
-  </ModelSelector>
+    </PopoverContent>
+  </Popover>
 </template>

@@ -1,10 +1,14 @@
-import { AiLocalToolChatSupport, AiLocalToolId } from '../types/ai.types';
+import {
+  AiLocalToolChatSupport,
+  AiLocalToolId,
+  type AiLocalToolModel,
+} from '../types/ai.types';
 
 export interface AiLocalToolMeta {
   id: AiLocalToolId;
   label: string;
   icon: string;
-  models: Array<{ id: string; label: string }>;
+  models: AiLocalToolModel[];
   chatSupport: AiLocalToolChatSupport;
   note?: string;
 }
@@ -19,9 +23,10 @@ export const AI_LOCAL_TOOLS: AiLocalToolMeta[] = [
     icon: 'hugeicons:claude',
     models: [
       DEFAULT_MODEL,
-      { id: 'sonnet', label: 'Sonnet' },
-      { id: 'opus', label: 'Opus' },
-      { id: 'haiku', label: 'Haiku' },
+      // Claude Code has no model list; these are the aliases' current models.
+      { id: 'sonnet', label: 'Sonnet', resolvesTo: 'claude-sonnet-5-5' },
+      { id: 'opus', label: 'Opus', resolvesTo: 'claude-opus-5-5' },
+      { id: 'haiku', label: 'Haiku', resolvesTo: 'claude-haiku-5-5' },
     ],
     chatSupport: AiLocalToolChatSupport.Supported,
   },

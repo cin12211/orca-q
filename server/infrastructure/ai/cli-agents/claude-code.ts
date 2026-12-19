@@ -59,6 +59,9 @@ export function createClaudeEventMapper(emit: CliEventSink) {
         if (frame.subtype === 'init' && typeof frame.session_id === 'string') {
           emit({ type: 'session', sessionId: frame.session_id });
         }
+        if (frame.subtype === 'init' && typeof frame.model === 'string') {
+          emit({ type: 'model', model: frame.model });
+        }
         return;
       case 'stream_event': {
         const event = frame.event ?? {};

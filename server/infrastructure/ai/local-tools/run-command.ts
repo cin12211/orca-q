@@ -36,7 +36,9 @@ export interface CommandResult {
 export function runCommand(
   file: string,
   args: string[],
-  timeoutMs = 10_000
+  timeoutMs = 10_000,
+  /** Raise for commands with large output, such as a model catalog. */
+  maxBuffer = 256 * 1024
 ): Promise<CommandResult> {
   return new Promise(resolve => {
     execFile(
@@ -45,7 +47,7 @@ export function runCommand(
       {
         timeout: timeoutMs,
         killSignal: 'SIGKILL',
-        maxBuffer: 256 * 1024,
+        maxBuffer,
         env: probeEnv(),
         windowsHide: true,
       },

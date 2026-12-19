@@ -7,9 +7,12 @@ import {
   type AiLocalToolScanResult,
   type AiLocalToolsScanResponse,
 } from '~/core/types/ai.types';
+import { probeAcpModels } from './acp-probe';
 import { findCliBinary } from './augmented-path';
+import type { AcpSessionModels } from './model-catalog';
 import { runCommand, type CommandResult } from './run-command';
 import {
+  CliProtocol,
   LOCAL_TOOL_DEFINITIONS,
   type LocalToolDefinition,
 } from './tool-catalog';
@@ -19,15 +22,32 @@ export interface DetectDeps {
   platform: NodeJS.Platform;
   findBinary: (name: string) => string | null;
   exists: (filePath: string) => boolean;
-  run: (file: string, args: string[]) => Promise<CommandResult>;
+  run: (
+    file: string,
+    args: string[],
+    options?: { maxBuffer?: number }
+  ) => Promise<CommandResult>;
+  /** Opens an empty ACP session to read the agent's models. */
+  probeAcp: (
+    file: string,
+    acpArgs: string[]
+  ) => Promise<AcpSessionModels | null>;
 }
+
+/** `codex debug models` prints about 1 MB of JSON. */
+const MODEL_LIST_MAX_BUFFER = 16 * 1024 * 1024;
+const MODEL_LIST_TIMEOUT_MS = 20_000;
 
 const defaultDeps = (): DetectDeps => ({
   home: homedir(),
   platform: process.platform,
   findBinary: name => findCliBinary(name),
   exists: existsSync,
-  run: (file, args) => runCommand(file, args),
+  run: (file, args, options) =>
+    options?.maxBuffer
+      ? runCommand(file, args, MODEL_LIST_TIMEOUT_MS, options.maxBuffer)
+      : runCommand(file, args),
+  probeAcp: (file, acpArgs) => probeAcpModels(file, acpArgs),
 });
 
 /** `~/…` for display, so the UI does not print the user name. */
@@ -44,6 +64,18 @@ const AUTH_STATE: Record<string, AiLocalToolAuthState> = {
   'signed-out': AiLocalToolAuthState.SignedOut,
   unknown: AiLocalToolAuthState.Unknown,
 };
+
+/** Keeps the CLI-default entry first, then the models the CLI listed. */
+const withDefaultFirst = (
+  staticModels: LocalToolDefinition['models'],
+  listed: LocalToolDefinition['models']
+) => [
+  ...staticModels.filter(
+    model =>
+      model.id === 'default' && !listed.some(item => item.id === model.id)
+  ),
+  ...listed,
+];
 
 export async function detectLocalTool(
   tool: LocalToolDefinition,
@@ -65,6 +97,7 @@ export async function detectLocalTool(
   let version: string | undefined;
   let auth = AiLocalToolAuthState.Unknown;
   let authSource: string | undefined;
+  let models = tool.models;
 
   if (binaryPath) {
     const name = path.basename(binaryPath);
@@ -78,6 +111,26 @@ export async function detectLocalTool(
       const authResult = await deps.run(binaryPath, tool.auth.args);
       auth =
         AUTH_STATE[tool.auth.parse(authResult)] ?? AiLocalToolAuthState.Unknown;
+    }
+
+    if (tool.listModels) {
+      commandsRun.push(`${name} ${tool.listModels.args.join(' ')}`);
+      const listResult = await deps.run(binaryPath, tool.listModels.args, {
+        maxBuffer: MODEL_LIST_MAX_BUFFER,
+      });
+      const listed = listResult.ok
+        ? tool.listModels.parse(listResult.stdout)
+        : [];
+      // Keep the CLI-default entry first; fall back when the CLI cannot list.
+      if (listed.length) models = withDefaultFirst(tool.models, listed);
+    } else if (tool.protocol === CliProtocol.Acp && tool.acpArgs) {
+      commandsRun.push(
+        `${name} ${tool.acpArgs.join(' ')} (opens an empty session to list models)`
+      );
+      const session = await deps.probeAcp(binaryPath, tool.acpArgs);
+      if (session?.models.length) {
+        models = withDefaultFirst(tool.models, session.models);
+      }
     }
   }
 
@@ -99,7 +152,7 @@ export async function detectLocalTool(
     auth,
     authSource,
     chatSupport,
-    models: tool.models,
+    models,
     checkedPaths,
     commandsRun,
     note: tool.note,

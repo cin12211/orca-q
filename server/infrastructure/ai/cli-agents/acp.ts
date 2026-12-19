@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { readAcpSessionModels } from '~/server/infrastructure/ai/local-tools/model-catalog';
 import { parseJsonLine, readLines } from './line-reader';
 import {
   ORCAQ_MCP_SERVER_NAME,
@@ -99,8 +100,10 @@ export function startAcpTurn(
   emit: CliEventSink
 ): CliTurnHandle {
   const args = [...(input.acpArgs ?? [])];
-  if (input.modelId && input.modelId !== 'default') {
-    args.push('-m', input.modelId);
+  const pickedModel =
+    input.modelId && input.modelId !== 'default' ? input.modelId : undefined;
+  if (pickedModel && input.acpModelFlag) {
+    args.push(input.acpModelFlag, pickedModel);
   }
 
   const child = spawn(input.binaryPath, args, {
@@ -222,10 +225,11 @@ export function startAcpTurn(
     ];
 
     let sessionId: string | undefined;
+    let sessionResult: Json = {};
     let resumed = false;
     if (input.sessionId && capabilities.loadSession) {
       try {
-        await request('session/load', {
+        sessionResult = await request('session/load', {
           sessionId: input.sessionId,
           cwd: input.cwd,
           mcpServers,
@@ -237,13 +241,34 @@ export function startAcpTurn(
       }
     }
     if (!sessionId) {
-      const created = await request('session/new', {
+      sessionResult = await request('session/new', {
         cwd: input.cwd,
         mcpServers,
       });
-      sessionId = String(created.sessionId);
+      sessionId = String(sessionResult.sessionId);
     }
     emit({ type: 'session', sessionId });
+
+    // Pick the model on the session when the command line could not.
+    const session = readAcpSessionModels(sessionResult);
+    let model = session?.current;
+    if (
+      session &&
+      pickedModel &&
+      !input.acpModelFlag &&
+      pickedModel !== session.current &&
+      session.models.some(item => item.id === pickedModel)
+    ) {
+      await (session.via === 'config'
+        ? request('session/set_config_option', {
+            sessionId,
+            configId: session.configId,
+            value: pickedModel,
+          })
+        : request('session/set_model', { sessionId, modelId: pickedModel }));
+      model = pickedModel;
+    }
+    if (model) emit({ type: 'model', model });
 
     const text = resumed
       ? input.prompt

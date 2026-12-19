@@ -1,4 +1,3 @@
-import { agentAiService } from '~/components/modules/agent/services';
 import { useAgentStore } from '~/core/stores/agentStore';
 import { useAppConfigStore } from '~/core/stores/appConfigStore';
 import {
@@ -22,8 +21,7 @@ export function useAiLocalTools() {
     isScanning.value = true;
     scanError.value = null;
     try {
-      const result = await agentAiService.scanLocalTools();
-      agentStore.localToolsScan.value = result;
+      const result = await agentStore.scanLocalTools();
 
       // First scan: turn on every signed-in tool OrcaQ can drive.
       if (!appConfigStore.aiLocalTools.enabledTools.length) {

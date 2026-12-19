@@ -191,6 +191,30 @@ describe('normalization and legacy migration', () => {
       onboardingSeen: false,
       enabledTools: [AiLocalToolId.Codex],
       customAcpCommand: '',
+      discoveredModels: {},
+      resolvedModels: {},
+    });
+  });
+
+  it('keeps scanned CLI models and resolved aliases', () => {
+    const configs = normalizeAiLocalToolsConfigs({
+      discoveredModels: {
+        codex: [
+          { id: 'gpt-x', label: 'GPT X', efforts: ['low', 'bogus'] },
+          { label: 'no id' },
+        ],
+        bogus: [{ id: 'a', label: 'A' }],
+      },
+      resolvedModels: { 'claude-code:sonnet': 'claude-sonnet-x' },
+    });
+
+    expect(configs.discoveredModels).toEqual({
+      [AiLocalToolId.Codex]: [
+        { id: 'gpt-x', label: 'GPT X', efforts: ['low'] },
+      ],
+    });
+    expect(configs.resolvedModels).toEqual({
+      'claude-code:sonnet': 'claude-sonnet-x',
     });
   });
 

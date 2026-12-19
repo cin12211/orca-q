@@ -43,7 +43,8 @@ const AUTH_LABEL: Record<AiLocalToolAuthState, string> = {
           OrcaQ can run chats on Claude Code, Codex, Gemini CLI or OpenCode with
           the account you already signed in with. The scan only checks which
           programs and config files exist and asks each CLI whether it is signed
-          in. It never opens your config files or reads API keys.
+          in and which models it offers. It never opens your config files or
+          reads API keys.
         </p>
       </div>
       <Button

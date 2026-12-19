@@ -6,6 +6,7 @@ import {
   AiLocalToolAuthState,
   AiLocalToolChatSupport,
   AiLocalToolId,
+  AiReasoningEffort,
 } from '~/core/types/ai.types';
 import {
   detectLocalTool,
@@ -81,6 +82,7 @@ const deps = (overrides: Partial<DetectDeps> = {}): DetectDeps => ({
           code: 0,
           timedOut: false,
         },
+  probeAcp: async () => null,
   ...overrides,
 });
 
@@ -125,6 +127,91 @@ describe('detectLocalTool', () => {
     );
     expect(result.auth).toBe(AiLocalToolAuthState.SignedIn);
     expect(result.version).toBe('codex-cli 0.172.0');
+  });
+
+  it('lists codex models from its own catalog', async () => {
+    const catalog = JSON.stringify({
+      models: [
+        {
+          slug: 'gpt-new',
+          display_name: 'GPT-New',
+          visibility: 'list',
+          supported_reasoning_levels: [
+            { effort: 'low' },
+            { effort: 'high' },
+            { effort: 'xhigh' },
+          ],
+        },
+        { slug: 'gpt-hidden', display_name: 'Hidden', visibility: 'hide' },
+      ],
+    });
+    const calls: Array<{ args: string[]; maxBuffer?: number }> = [];
+    const result = await detectLocalTool(
+      getLocalToolDefinition(AiLocalToolId.Codex)!,
+      deps({
+        findBinary: () => '/usr/local/bin/codex',
+        run: async (_file, args, options) => {
+          calls.push({ args, maxBuffer: options?.maxBuffer });
+          return {
+            ok: true,
+            stdout: args[0] === 'debug' ? catalog : 'codex-cli 0.178.0\n',
+            stderr: '',
+            code: 0,
+            timedOut: false,
+          };
+        },
+      })
+    );
+
+    expect(result.models).toEqual([
+      { id: 'default', label: 'CLI default' },
+      {
+        id: 'gpt-new',
+        label: 'GPT-New',
+        efforts: [AiReasoningEffort.Low, AiReasoningEffort.High],
+      },
+    ]);
+    expect(result.commandsRun).toContain('codex debug models');
+    expect(calls.find(call => call.args[0] === 'debug')?.maxBuffer).toBe(
+      16 * 1024 * 1024
+    );
+  });
+
+  it('keeps the static codex list when the catalog fails', async () => {
+    const result = await detectLocalTool(
+      getLocalToolDefinition(AiLocalToolId.Codex)!,
+      deps({
+        findBinary: () => '/usr/local/bin/codex',
+        run: async (_file, args) => ({
+          ok: args[0] !== 'debug',
+          stdout: args[0] === 'debug' ? '' : 'codex-cli 0.100.0\n',
+          stderr: 'unknown command',
+          code: args[0] === 'debug' ? 2 : 0,
+          timedOut: false,
+        }),
+      })
+    );
+    expect(result.models).toEqual([{ id: 'default', label: 'CLI default' }]);
+  });
+
+  it('lists OpenCode models from an empty ACP session', async () => {
+    const result = await detectLocalTool(
+      getLocalToolDefinition(AiLocalToolId.OpenCode)!,
+      deps({
+        findBinary: () => '/usr/local/bin/opencode',
+        probeAcp: async () => ({
+          current: 'p/a',
+          models: [{ id: 'p/a', label: 'P/A' }],
+          via: 'config',
+          configId: 'model',
+        }),
+      })
+    );
+    expect(result.models).toEqual([
+      { id: 'default', label: 'CLI default' },
+      { id: 'p/a', label: 'P/A' },
+    ]);
+    expect(result.commandsRun.at(-1)).toContain('opencode acp');
   });
 
   it('marks app-only installs as detect-only', async () => {

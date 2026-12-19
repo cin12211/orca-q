@@ -114,6 +114,26 @@ export interface AiLocalToolsConfigs {
   enabledTools: AiLocalToolId[];
   /** Custom ACP command (`my-agent acp`), empty when unused. */
   customAcpCommand: string;
+  /** Models the last scan read from each CLI, when it can list them. */
+  discoveredModels: Partial<Record<AiLocalToolId, AiLocalToolModel[]>>;
+  /**
+   * The real model a CLI answered with, keyed `toolId:modelId`, so aliases
+   * such as `sonnet` or `default` can show their version.
+   */
+  resolvedModels: Record<string, string>;
+}
+
+/** A model choice for a local CLI agent. */
+export interface AiLocalToolModel {
+  id: string;
+  label: string;
+  /** Effort levels the model accepts; absent when the CLI does not say. */
+  efforts?: AiReasoningEffort[];
+  /**
+   * Model an alias points to today, shown before a chat has run. What the
+   * CLI reports in a chat replaces it.
+   */
+  resolvesTo?: string;
 }
 
 /** Provider payload the client sends with a chat or test request. */
@@ -157,7 +177,7 @@ export interface AiLocalToolScanResult {
   authSource?: string;
   chatSupport: AiLocalToolChatSupport;
   /** Model choices for the picker; `default` uses the CLI's own setting. */
-  models: Array<{ id: string; label: string }>;
+  models: AiLocalToolModel[];
   checkedPaths: AiLocalToolCheckedPath[];
   /** Commands the scan ran, for the "what was read" list. */
   commandsRun: string[];
