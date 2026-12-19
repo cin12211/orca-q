@@ -265,6 +265,20 @@ const restoreCursorPos = (allowScroll = true) => {
 
 const isEditorLoading = ref(!rawQueryFileContent.isFromCache);
 
+// SQL added from outside (the AI chat): show where it went.
+watch(rawQueryFileContent.externalEditRevision, async () => {
+  await nextTick();
+  const editor = codeEditorRef.value;
+  if (!editor?.editorView) return;
+  // The editor syncs v-model on a debounce: write now so the cursor lands,
+  // and keep it in history so Cmd+Z takes the added SQL back out.
+  if (editor.code !== fileContents.value) editor.setContent(fileContents.value);
+  const selection = rawQueryFileContent.externalEditSelection.value;
+  if (!selection) return;
+  editor.setCursorPosition({ ...selection, allowScroll: true });
+  rawQueryFileContent.updateFileCursorPos(selection);
+});
+
 onMounted(async () => {
   if (isEditorLoading.value) {
     await rawQueryFileContent.loadFileContent();

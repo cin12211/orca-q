@@ -12,7 +12,7 @@ export function useAgentAttachments(
   messages: Ref<DbAgentMessage[]>,
   scrollRoot: Ref<HTMLElement | null>
 ) {
-  const { openNewSqlFileTab } = useTabManagement();
+  const { appendToStarterSqlFile } = useTabManagement();
   const { downloadFile } = useFileDownload();
   const { copy } = useClipboard({ legacy: true });
 
@@ -41,7 +41,7 @@ export function useAgentAttachments(
   };
 
   const openInSqlEditor = (item: AgentAttachment) => {
-    if (item.code) void openNewSqlFileTab(item.code);
+    if (item.code) void appendToStarterSqlFile(item.code);
   };
 
   const download = (item: AgentAttachment) => {
