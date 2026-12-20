@@ -9,6 +9,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { DbAgentRequestBody } from '~/components/modules/agent/types';
+import { withoutChatAttachments } from '~/core/helpers/chat-attachments';
 import { AiLocalToolId } from '~/core/types/ai.types';
 import {
   CliProtocol,
@@ -69,6 +70,10 @@ function lastUserText(body: DbAgentRequestBody): { id: string; text: string } {
 /** The user's own words: the `[Tool hints]` block the composer adds is not. */
 const withoutToolHints = (text: string) =>
   text.replace(/^\[Tool hints\][\s\S]*?\n\n/, '');
+
+/** For the thread title: the person's words, not attached files. */
+const titleText = (text: string) =>
+  withoutChatAttachments(withoutToolHints(text));
 
 /** The chat's thread, and whether this turn created it. */
 async function ensureThread(body: DbAgentRequestBody, title: string) {
@@ -288,10 +293,7 @@ export async function runCliAgentChat(
     throw createError({ statusCode: 400, message: 'The message is empty.' });
   }
 
-  const { thread, created } = await ensureThread(
-    body,
-    withoutToolHints(user.text)
-  );
+  const { thread, created } = await ensureThread(body, titleText(user.text));
   const metadata = (thread.metadata ?? {}) as Record<string, unknown>;
   // A session belongs to one CLI: switching agents mid-thread starts fresh.
   const sessionId =
@@ -364,7 +366,7 @@ export async function runCliAgentChat(
               acpArgs: definition.acpArgs,
               acpModelFlag: definition.acpModelFlag,
             },
-            withoutToolHints(user.text)
+            titleText(user.text)
           ).finally(() => titleGrant.revoke())
         : Promise.resolve(null);
 

@@ -6,6 +6,11 @@ import {
 } from '@/components/ai-elements/conversation';
 import { resolveConnectionFamily } from '~/core/constants/connection-capabilities';
 import { useSettingsModal } from '~/core/contexts/useSettingsModal';
+import {
+  CHAT_TEXT_FILE_MAX_BYTES,
+  formatChatAttachment,
+  type ChatTextAttachment,
+} from '~/core/helpers/chat-attachments';
 import { useAgentStore } from '~/core/stores/agentStore';
 import { useAppConfigStore } from '~/core/stores/appConfigStore';
 import { useManagementConnectionStore } from '~/core/stores/managementConnectionStore';
@@ -194,11 +199,46 @@ function selectModel(option: AgentModelOption) {
   };
 }
 
-const onSubmit = async (text: string) => {
+const onSubmit = async (text: string, files: ChatTextAttachment[] = []) => {
   if (!hasApiKey.value || isBusy.value) return;
   clearError();
   cliApprovalError.value = null;
-  await sendMessage(text);
+  // Files ride inside the message text, so every agent reads them alike.
+  await sendMessage(
+    [text, ...files.map(formatChatAttachment)].filter(Boolean).join('\n\n')
+  );
+};
+
+const promptBoxRef = ref<InstanceType<typeof AgentPromptBox> | null>(null);
+/** Counts enter/leave pairs, which fire for every child the drag crosses. */
+const fileDragDepth = ref(0);
+const isDraggingFiles = computed(() => fileDragDepth.value > 0);
+
+const hasFiles = (event: DragEvent) =>
+  !!event.dataTransfer?.types?.includes('Files');
+
+const onFileDragEnter = (event: DragEvent) => {
+  if (!hasFiles(event) || !canChat.value) return;
+  event.preventDefault();
+  fileDragDepth.value += 1;
+};
+
+const onFileDragLeave = (event: DragEvent) => {
+  if (!hasFiles(event)) return;
+  fileDragDepth.value = Math.max(0, fileDragDepth.value - 1);
+};
+
+const onFileDragOver = (event: DragEvent) => {
+  if (hasFiles(event) && canChat.value) event.preventDefault();
+};
+
+const onFileDrop = (event: DragEvent) => {
+  if (!hasFiles(event)) return;
+  event.preventDefault();
+  fileDragDepth.value = 0;
+  if (canChat.value && event.dataTransfer?.files.length) {
+    promptBoxRef.value?.addFiles(event.dataTransfer.files);
+  }
 };
 
 const onToolApproval = (approvalId: string, approved: boolean) => {
@@ -255,8 +295,24 @@ onMounted(() => {
     <div
       v-show="!(compact && isAttachmentsOpen)"
       ref="chatRootRef"
-      class="flex min-h-0 min-w-0 flex-1 flex-col"
+      class="relative flex min-h-0 min-w-0 flex-1 flex-col"
+      @dragenter="onFileDragEnter"
+      @dragleave="onFileDragLeave"
+      @dragover="onFileDragOver"
+      @drop="onFileDrop"
+      @drop.capture="fileDragDepth = 0"
     >
+      <div
+        v-if="isDraggingFiles"
+        class="pointer-events-none absolute inset-2 z-20 flex flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed border-primary/40 bg-background/85 text-sm backdrop-blur-[1px]"
+      >
+        <Icon name="hugeicons:file-upload" class="size-6! text-primary" />
+        <span class="font-medium">Drop text files to attach</span>
+        <span class="text-xs text-muted-foreground">
+          SQL, CSV, JSON, Markdown, logs… up to
+          {{ CHAT_TEXT_FILE_MAX_BYTES / 1024 }} KB each
+        </span>
+      </div>
       <AgentChatHeader
         :title="threadTitle"
         :can-rename="!!agentStore.activeHistory.value"
@@ -354,6 +410,7 @@ onMounted(() => {
           </Button>
         </div>
         <AgentPromptBox
+          ref="promptBoxRef"
           :status="status"
           :disabled="!hasApiKey"
           :options="options"

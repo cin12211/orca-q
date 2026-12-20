@@ -11,6 +11,7 @@ import {
   SourcesContent,
   SourcesTrigger,
 } from '@/components/ai-elements/sources';
+import { splitChatAttachments } from '~/core/helpers/chat-attachments';
 import type {
   AgentCliModelMetadata,
   AgentPartSlot,
@@ -25,6 +26,7 @@ import {
 } from '../../utils/agentWorkSteps';
 import { shortModelName, slotAgentMessageParts } from '../../utils/chatDisplay';
 import { isQuizAnswers, parseQuizAnswers } from '../../utils/quizAnswers';
+import AgentAttachedFile from './AgentAttachedFile.vue';
 import AgentCliApprovalCard, {
   type AgentCliApprovalData,
 } from './AgentCliApprovalCard.vue';
@@ -183,9 +185,21 @@ const copyAnswer = async () => {
             Skipped the questions
           </dd>
         </dl>
-        <p v-else-if="part.type === 'text'" class="whitespace-pre-wrap">
-          {{ stripHints(part.text) }}
-        </p>
+        <template v-else-if="part.type === 'text'">
+          <template
+            v-for="(segment, segmentIndex) in splitChatAttachments(
+              stripHints(part.text)
+            )"
+            :key="segmentIndex"
+          >
+            <AgentAttachedFile
+              v-if="segment.kind === 'file'"
+              :name="segment.name"
+              :content="segment.content"
+            />
+            <p v-else class="whitespace-pre-wrap">{{ segment.text }}</p>
+          </template>
+        </template>
       </template>
     </MessageContent>
 
