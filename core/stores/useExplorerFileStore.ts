@@ -7,6 +7,7 @@ import {
 } from '~/components/base/tree-folder/treeManagement';
 import { useWorkspaceConnectionRoute } from '~/core/composables/useWorkspaceConnectionRoute';
 import { uuidv4 } from '~/core/helpers';
+import { QUERY_FILE_ICON } from '~/core/helpers/query-file-icons';
 import { createStorageApis } from '~/core/storage';
 import { useTabViewsStore } from './useTabViewsStore';
 
@@ -17,7 +18,7 @@ export interface RowQueryFileContent {
   contents: string;
 }
 
-const RAW_QUERY_FILE_ICON = 'lucide:file';
+const RAW_QUERY_FILE_ICON = QUERY_FILE_ICON;
 
 export interface QueryFileNamingConfig {
   starterFileName: string;

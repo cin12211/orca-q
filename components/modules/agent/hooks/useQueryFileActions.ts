@@ -4,6 +4,11 @@ import { waitForRawQueryRunner } from '~/core/composables/useRawQueryRunners';
 import { useTabManagement } from '~/core/composables/useTabManagement';
 import { useWorkspaceConnectionRoute } from '~/core/composables/useWorkspaceConnectionRoute';
 import { uuidv4 } from '~/core/helpers';
+import {
+  QUERY_FILE_ICON,
+  QUERY_FOLDER_ICON,
+  QUERY_FOLDER_OPEN_ICON,
+} from '~/core/helpers/query-file-icons';
 import { useExplorerFileStore } from '~/core/stores/useExplorerFileStore';
 import { useTabViewsStore } from '~/core/stores/useTabViewsStore';
 import {
@@ -21,7 +26,7 @@ import {
   assertItemInWorkspace,
 } from '../utils/queryFileScope';
 
-const FILE_ICON = 'lucide:file';
+const FILE_ICON = QUERY_FILE_ICON;
 
 const asString = (value: unknown) =>
   typeof value === 'string' ? value : undefined;
@@ -204,8 +209,8 @@ export function useQueryFileActions() {
       const folder: TreeFileSystemItem = {
         title: name,
         id: uuidv4(),
-        icon: 'lucide:folder-open',
-        closeIcon: 'lucide:folder',
+        icon: QUERY_FOLDER_OPEN_ICON,
+        closeIcon: QUERY_FOLDER_ICON,
         workspaceId: workspaceId.value,
         createdAt: dayjs().toISOString(),
         isFolder: true,

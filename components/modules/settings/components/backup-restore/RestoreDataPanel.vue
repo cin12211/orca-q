@@ -245,7 +245,9 @@ defineExpose({
       <TabsList class="w-full shrink-0">
         <TabsTrigger value="file" class="flex-1">
           <Icon
-            :name="isModalLayout ? 'hugeicons:folder-add' : 'lucide:file-up'"
+            :name="
+              isModalLayout ? 'hugeicons:folder-add' : 'hugeicons:file-upload'
+            "
             class="size-3.5! mr-1.5"
           />
           Upload File
@@ -315,7 +317,7 @@ defineExpose({
           class="flex items-center gap-3 rounded-lg border border-border bg-muted/40 px-3 py-2.5"
         >
           <Icon
-            :name="isModalLayout ? 'hugeicons:file-01' : 'lucide:file-json-2'"
+            :name="isModalLayout ? 'hugeicons:file-01' : 'hugeicons:file-code'"
             class="size-5! text-muted-foreground shrink-0"
           />
           <div class="flex-1 min-w-0">

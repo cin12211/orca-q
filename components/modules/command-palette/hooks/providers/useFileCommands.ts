@@ -1,4 +1,5 @@
 import { useWorkspaceConnectionRoute } from '~/core/composables/useWorkspaceConnectionRoute';
+import { resolveQueryFileIcon } from '~/core/helpers/query-file-icons';
 import { useExplorerFileStore } from '~/core/stores/useExplorerFileStore';
 import { TabViewType, useTabViewsStore } from '~/core/stores/useTabViewsStore';
 import type {
@@ -37,7 +38,7 @@ export function useFileCommands(): CommandProvider {
         .map(file => ({
           id: `file-${file.id}`,
           label: file.title,
-          icon: file.icon || 'hugeicons:document-code',
+          icon: resolveQueryFileIcon(file.icon) || 'hugeicons:document-code',
           group: 'Files',
           execute: async () => {
             if (!connectionId.value || !workspaceId.value) return;
@@ -45,7 +46,8 @@ export function useFileCommands(): CommandProvider {
             await tabViewsStore.openTab({
               id: file.id,
               name: file.title,
-              icon: file.icon || 'hugeicons:document-code',
+              icon:
+                resolveQueryFileIcon(file.icon) || 'hugeicons:document-code',
               type: TabViewType.CodeQuery,
               routeName: 'workspaceId-connectionId-explorer-fileId',
               routeParams: { fileId: file.id },

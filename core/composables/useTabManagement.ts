@@ -2,6 +2,7 @@ import { storeToRefs } from 'pinia';
 import type { RoutesNamesList } from '@typed-router/__routes';
 import { useWorkspaceConnectionRoute } from '~/core/composables/useWorkspaceConnectionRoute';
 import { appendSqlToContents } from '~/core/helpers/append-sql';
+import { QUERY_FILE_ICON } from '~/core/helpers/query-file-icons';
 import { useManagementConnectionStore } from '~/core/stores/managementConnectionStore';
 import { useExplorerFileStore } from '~/core/stores/useExplorerFileStore';
 import { TabViewType, useTabViewsStore } from '~/core/stores/useTabViewsStore';
@@ -95,7 +96,7 @@ export const useTabManagement = () => {
     await openTab({
       id: params.id,
       name: params.name,
-      icon: params.icon || 'lucide:file',
+      icon: params.icon || QUERY_FILE_ICON,
       type: TabViewType.CodeQuery,
       routeName: 'workspaceId-connectionId-explorer-fileId',
       routeParams: {

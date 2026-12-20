@@ -40,7 +40,7 @@ const emit = defineEmits<{
           :disabled="actionDisabled"
           @click="emit('action')"
         >
-          <Icon name="lucide:folder-open" class="size-4 mr-2" />
+          <Icon name="hugeicons:folder-open" class="size-4 mr-2" />
           {{ actionLabel }}
         </Button>
         <span class="text-sm font-medium">{{ progress }}%</span>

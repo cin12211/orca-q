@@ -15,6 +15,12 @@ import { useTabManagement } from '~/core/composables/useTabManagement';
 import { useWorkspaceConnectionRoute } from '~/core/composables/useWorkspaceConnectionRoute';
 import { DEFAULT_DEBOUNCE_INPUT } from '~/core/constants';
 import { uuidv4 } from '~/core/helpers';
+import {
+  QUERY_FILE_ICON,
+  QUERY_FOLDER_ICON,
+  QUERY_FOLDER_OPEN_ICON,
+  resolveQueryFileIcon,
+} from '~/core/helpers/query-file-icons';
 import { useExplorerFileStore } from '~/core/stores';
 import { useExplorerContextMenu } from './useExplorerContextMenu';
 
@@ -43,8 +49,8 @@ const mapTreeToFileNodes = (tree: TreeFileSystem): Record<string, FileNode> => {
         name: item.title,
         type: item.isFolder ? 'folder' : 'file',
         depth,
-        iconOpen: item.icon,
-        iconClose: item.closeIcon || item.icon,
+        iconOpen: resolveQueryFileIcon(item.icon),
+        iconClose: resolveQueryFileIcon(item.closeIcon || item.icon),
         iconClass: item.iconClass,
         children: item.isFolder ? childIds : undefined,
       };
@@ -110,8 +116,8 @@ export const useManagementExplorerTree = ({
     const defaultFolder = {
       title: '',
       id: uuidv4(),
-      icon: 'lucide:folder-open',
-      closeIcon: 'lucide:folder',
+      icon: QUERY_FOLDER_OPEN_ICON,
+      closeIcon: QUERY_FOLDER_ICON,
       workspaceId: workspaceId.value,
       createdAt: dayjs().toISOString(),
       isFolder: true,
@@ -122,7 +128,7 @@ export const useManagementExplorerTree = ({
     const defaultFile = {
       title: '',
       id: uuidv4(),
-      icon: 'hugeicons:file-01',
+      icon: QUERY_FILE_ICON,
       workspaceId: workspaceId.value,
       createdAt: dayjs().toISOString(),
       isFolder: false,

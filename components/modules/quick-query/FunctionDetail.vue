@@ -284,7 +284,7 @@ const extensions = [
     <AlertDialogContent size="preview">
       <AlertDialogHeader>
         <AlertDialogTitle class="flex items-center text-base font-medium">
-          <Icon name="lucide:file-search" class="size-4 mr-2" />
+          <Icon name="hugeicons:file-search" class="size-4 mr-2" />
           {{ previewTitle }}
         </AlertDialogTitle>
         <AlertDialogDescription>

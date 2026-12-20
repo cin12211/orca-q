@@ -649,7 +649,7 @@ const stepTitles = ['User Info', 'Database', 'Schemas', 'Objects', 'Review'];
             >
               <div class="flex items-center gap-2">
                 <Icon
-                  name="lucide:folder"
+                  name="hugeicons:folder-01"
                   class="size-4 text-muted-foreground"
                 />
                 <span class="text-sm font-medium">{{ schema.schemaName }}</span>
@@ -695,7 +695,7 @@ const stepTitles = ['User Info', 'Database', 'Schemas', 'Objects', 'Review'];
             v-else
             class="flex flex-col items-center justify-center py-8 text-muted-foreground"
           >
-            <Icon name="lucide:folder" class="size-12 mb-2 opacity-50" />
+            <Icon name="hugeicons:folder-01" class="size-12 mb-2 opacity-50" />
             <p class="text-sm">No schemas found</p>
           </div>
 

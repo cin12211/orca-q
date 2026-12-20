@@ -39,7 +39,7 @@ export const useExplorerContextMenu = (options: ExplorerContextMenuOptions) => {
     if (canCreateInCurrentNode) {
       items.push({
         title: 'Add new file',
-        icon: 'lucide:file-plus-2',
+        icon: 'hugeicons:file-add',
         type: ContextMenuItemType.ACTION,
         select: () => {
           const targetNodeId = selectedItem.value?.id;
@@ -49,7 +49,7 @@ export const useExplorerContextMenu = (options: ExplorerContextMenuOptions) => {
 
       items.push({
         title: 'Add new folder',
-        icon: 'lucide:folder-plus',
+        icon: 'hugeicons:folder-add',
         type: ContextMenuItemType.ACTION,
         select: () => {
           const targetNodeId = selectedItem.value?.id;
