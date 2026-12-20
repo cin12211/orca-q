@@ -70,8 +70,6 @@ export const useManagementAgentHistoryTree = (
           name: history.title,
           type: 'file',
           depth: 0,
-          iconOpen: 'hugeicons:bubble-chat',
-          iconClose: 'hugeicons:bubble-chat',
           data: {
             preview: history.preview,
             updatedAt: history.updatedAt,

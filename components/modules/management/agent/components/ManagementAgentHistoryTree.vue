@@ -59,6 +59,7 @@ defineExpose({
           :search-query="searchQuery"
           :allow-drag-and-drop="false"
           :allow-sort="false"
+          flat
           :validate-rename="validateRename"
           @click="nodeId => emit('click-node', nodeId)"
           @contextmenu="nodeId => emit('context-node', nodeId)"

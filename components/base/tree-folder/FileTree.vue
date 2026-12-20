@@ -30,6 +30,8 @@ interface Props {
   persistenceExtension?: TreePersistenceExtension;
   searchQuery?: string;
   autoExpandOnSearch?: boolean;
+  /** Rows without chevron space or icons, for lists with no nesting. */
+  flat?: boolean;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -199,6 +201,7 @@ defineExpose({
             props.indentSize,
             props.baseIndent,
             props.allowDragAndDrop,
+            props.flat,
             renameErrors[visibleNodeIds[item.index]],
           ]"
           :node="nodes[visibleNodeIds[item.index]]"
@@ -217,6 +220,7 @@ defineExpose({
           :indent-size="props.indentSize"
           :base-indent="props.baseIndent"
           :allow-drag-and-drop="props.allowDragAndDrop"
+          :flat="props.flat"
           @click="handleRowClick($event, visibleNodeIds[item.index])"
           @dblclick="handleRowDblClick(visibleNodeIds[item.index])"
           @toggle="handleToggle(visibleNodeIds[item.index])"
