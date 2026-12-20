@@ -44,7 +44,7 @@ const STEP_LABELS: Record<string, StepLabel> = {
     running: 'Listing schemas',
   },
   list_tables: {
-    icon: 'hugeicons:table-01',
+    icon: 'hugeicons:table',
     done: 'Listed tables',
     running: 'Listing tables',
     many: count => `Listed tables ${count} times`,

@@ -239,7 +239,7 @@ function dataItem(
           ? output.rows.length
           : 0;
     return {
-      icon: 'hugeicons:table-01',
+      icon: 'hugeicons:table',
       title: sql ? firstLine(sql) : 'Query result',
       meta: `${count.toLocaleString()} ${count === 1 ? 'row' : 'rows'}`,
     };

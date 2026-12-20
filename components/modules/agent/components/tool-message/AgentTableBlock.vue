@@ -59,7 +59,7 @@ const meta = computed(() => {
 
 <template>
   <AgentBlockFrame
-    icon="hugeicons:table-01"
+    icon="hugeicons:table"
     title="Result"
     :meta="meta"
     :sql="data.sql || undefined"

@@ -114,9 +114,7 @@ const tableHeaders = computed(() =>
             @click="showTable = !showTable"
           >
             <Icon
-              :name="
-                showTable ? 'hugeicons:chart-bar-line' : 'hugeicons:table-01'
-              "
+              :name="showTable ? 'hugeicons:chart-bar-line' : 'hugeicons:table'"
               class="size-3.5!"
             />
           </Button>
