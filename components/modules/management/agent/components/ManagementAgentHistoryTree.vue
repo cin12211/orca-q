@@ -44,7 +44,7 @@ defineExpose({
 </script>
 
 <template>
-  <div class="h-full w-full overflow-y-auto">
+  <div class="h-full w-full overflow-y-auto px-2">
     <BaseContextMenu
       :context-menu-items="contextMenuItems"
       @on-clear-context-menu="emit('clear-context-menu')"
