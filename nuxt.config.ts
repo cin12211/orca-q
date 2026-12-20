@@ -131,6 +131,14 @@ export default defineNuxtConfig({
   ],
   nitro: {
     watchOptions: devWatchOptions,
+    externals: {
+      traceOptions: {
+        // @mastra/core looks up CLIs under node_modules/.bin at runtime, so
+        // the tracer would copy every bin target (Electron, Playwright...)
+        // into the server output. None of them is needed there.
+        ignore: (path: string) => path.includes('node_modules/.bin/'),
+      },
+    },
   },
   css: ['~/assets/css/tailwind.css', 'vue-json-pretty/lib/styles.css'],
   colorMode: {
