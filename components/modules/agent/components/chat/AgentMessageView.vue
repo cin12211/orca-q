@@ -222,6 +222,7 @@ const copyAnswer = async () => {
         <MessageResponse
           v-if="part.type === 'text' && part.text.trim()"
           :content="part.text"
+          :mode="isStreaming ? 'streaming' : 'static'"
           class="agent-answer text-(length:--chat-font-size) leading-relaxed [&_h1]:text-[1.3em]! [&_h2]:text-[1.15em]! [&_h3]:text-[1em]! [&_table]:rounded-none! [&_table]:border-0! [&_td]:px-3! [&_td]:py-1.5! [&_td]:font-normal! [&_th]:px-3! [&_th]:py-1.5! [&_th]:font-medium! [&_th]:text-muted-foreground [&_thead]:bg-transparent!"
         />
 
