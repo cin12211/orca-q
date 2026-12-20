@@ -263,8 +263,11 @@ onMounted(() => {
         :attachment-count="attachments.length"
         :attachments-open="isAttachmentsOpen"
         :compact="compact"
+        :threads="agentStore.histories.value"
+        :active-thread-id="agentStore.activeHistoryId.value"
         @rename="renameThread"
         @new-thread="agentStore.startNewChat()"
+        @open-thread="agentStore.openThread($event)"
         @toggle-attachments="isAttachmentsOpen = !isAttachmentsOpen"
       />
       <AgentEmptyState

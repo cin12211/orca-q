@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import AgentThreadHistoryMenu from './AgentThreadHistoryMenu.vue';
+
 const props = defineProps<{
   title: string;
   /** A saved thread can be renamed; a new chat cannot. */
@@ -7,11 +9,15 @@ const props = defineProps<{
   attachmentsOpen?: boolean;
   /** Narrow layout for the right-side panel. */
   compact?: boolean;
+  /** Earlier threads, listed in the side panel's history menu. */
+  threads?: { id: string; title: string; preview: string; updatedAt: string }[];
+  activeThreadId?: string;
 }>();
 
 const emit = defineEmits<{
   rename: [title: string];
   newThread: [];
+  openThread: [threadId: string];
   toggleAttachments: [];
 }>();
 
@@ -67,6 +73,13 @@ const save = () => {
     </div>
 
     <div class="flex shrink-0 items-center gap-1">
+      <!-- The side panel has no thread list of its own. -->
+      <AgentThreadHistoryMenu
+        v-if="compact"
+        :threads="threads ?? []"
+        :active-id="activeThreadId ?? ''"
+        @open="emit('openThread', $event)"
+      />
       <Button
         size="xxs"
         variant="outline"

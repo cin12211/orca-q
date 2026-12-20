@@ -10,3 +10,4 @@ export { default as AgentSqlApproval } from './AgentSqlApproval.vue';
 export type { AgentEmptyStateKind } from './AgentEmptyState.vue';
 export { default as AgentChatHeader } from './AgentChatHeader.vue';
 export { default as AgentAttachmentsPanel } from './AgentAttachmentsPanel.vue';
+export { default as AgentThreadHistoryMenu } from './AgentThreadHistoryMenu.vue';
