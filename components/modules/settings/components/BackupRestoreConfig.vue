@@ -1,16 +1,34 @@
 <script setup lang="ts">
+import { useAppConfigStore } from '~/core/stores/appConfigStore';
+import { DEFAULT_RESTORE_DATA_TAB, RESTORE_DATA_TABS } from '../constants';
 import { useDataExport } from '../hooks/useDataExport';
 import { useResetAllData } from '../hooks/useResetAllData';
+import type { RestoreDataTab } from '../types';
 import { RestoreDataPanel } from './backup-restore';
 
+const BACKUP_RESTORE_NAV_NAME = 'Backup & Restore';
 const RESET_CONFIRMATION_PHRASE = 'Reset all data';
 
+const appConfigStore = useAppConfigStore();
 const { isExporting, exportProgress, exportData } = useDataExport();
 const { isResetting, resetAllData } = useResetAllData();
 
 const isResetDialogOpen = ref(false);
 const resetConfirmationValue = ref('');
 const resetInputRef = ref<{ $el?: HTMLInputElement } | null>(null);
+
+const restoreTab = computed<RestoreDataTab>({
+  get: () => {
+    const saved =
+      appConfigStore.settingsNavigation.subTabs[BACKUP_RESTORE_NAV_NAME];
+    return RESTORE_DATA_TABS.includes(saved as RestoreDataTab)
+      ? (saved as RestoreDataTab)
+      : DEFAULT_RESTORE_DATA_TAB;
+  },
+  set: value => {
+    appConfigStore.setSettingsSubTab(BACKUP_RESTORE_NAV_NAME, value);
+  },
+});
 
 const isResetConfirmationValid = computed(
   () => resetConfirmationValue.value === RESET_CONFIRMATION_PHRASE
@@ -42,7 +60,7 @@ const handleConfirmReset = async () => {
 <template>
   <div class="h-full flex flex-col overflow-y-auto gap-6">
     <!-- Export section -->
-    <div>
+    <div data-settings-section="backup-create">
       <h4
         class="text-sm font-medium leading-7 text-primary flex items-center gap-1 mb-2"
       >
@@ -94,7 +112,7 @@ const handleConfirmReset = async () => {
     <Separator />
 
     <!-- Import section -->
-    <div>
+    <div data-settings-section="backup-restore">
       <h4
         class="text-sm font-medium leading-7 text-primary flex items-center gap-1 mb-2"
       >
@@ -109,6 +127,7 @@ const handleConfirmReset = async () => {
       </p>
 
       <RestoreDataPanel
+        v-model:active-tab="restoreTab"
         layout="inline"
         json-placeholder='Paste your backup JSON here… for example: {"persist":{...}}'
       />
@@ -116,7 +135,7 @@ const handleConfirmReset = async () => {
 
     <Separator />
 
-    <div>
+    <div data-settings-section="backup-reset-all">
       <h4
         class="text-sm font-medium leading-7 text-primary flex items-center gap-1 mb-2"
       >

@@ -14,9 +14,9 @@ Tài liệu này mô tả chi tiết 5 tools core của agent theo nguyên lý 8
 
 ```typescript
 {
-  prompt:  string   // câu hỏi của user
-  schema:  string   // schema context hiện tại
-  dialect: 'postgresql' | 'mysql' | 'sqlite'  // default: postgresql
+  prompt: string; // câu hỏi của user
+  schema: string; // schema context hiện tại
+  dialect: 'postgresql' | 'mysql' | 'sqlite'; // default: postgresql
 }
 ```
 
@@ -24,9 +24,9 @@ Tài liệu này mô tả chi tiết 5 tools core của agent theo nguyên lý 8
 
 ```typescript
 {
-  sql:         string   // câu SQL được sinh ra
-  isMutation:  boolean  // true nếu INSERT/UPDATE/DELETE/DROP/TRUNCATE/ALTER
-  explanation: string   // giải thích query làm gì bằng plain text
+  sql: string; // câu SQL được sinh ra
+  isMutation: boolean; // true nếu INSERT/UPDATE/DELETE/DROP/TRUNCATE/ALTER
+  explanation: string; // giải thích query làm gì bằng plain text
 }
 ```
 
@@ -61,8 +61,8 @@ Badge `MUTATION` màu đỏ thay cho `READ ONLY` nếu `isMutation: true`.
 
 ```typescript
 {
-  sql:   string  // SELECT query cần chạy
-  limit: number  // default: 100
+  sql: string; // SELECT query cần chạy
+  limit: number; // default: 100
 }
 ```
 
@@ -70,10 +70,14 @@ Badge `MUTATION` màu đỏ thay cho `READ ONLY` nếu `isMutation: true`.
 
 ```typescript
 {
-  columns:  { name: string; type: string }[]
-  rows:     Record<string, unknown>[]
-  rowCount: number
-  truncated: boolean  // true nếu kết quả bị cắt do limit
+  columns: {
+    name: string;
+    type: string;
+  }
+  [];
+  rows: Record < string, unknown > [];
+  rowCount: number;
+  truncated: boolean; // true nếu kết quả bị cắt do limit
 }
 ```
 
@@ -101,13 +105,13 @@ Badge `MUTATION` màu đỏ thay cho `READ ONLY` nếu `isMutation: true`.
 
 **Mục đích:** Chạy `EXPLAIN ANALYZE` và dịch output thành ngôn ngữ dễ hiểu.
 
-Giải quyết câu hỏi phổ biến nhất của cả 2 nhóm user: *"Query này sao chạy chậm vậy?"*
+Giải quyết câu hỏi phổ biến nhất của cả 2 nhóm user: _"Query này sao chạy chậm vậy?"_
 
 ### Input schema
 
 ```typescript
 {
-  sql: string  // query cần explain
+  sql: string; // query cần explain
 }
 ```
 
@@ -179,12 +183,12 @@ Giải quyết câu hỏi phổ biến nhất của cả 2 nhóm user: *"Query n
 
 ### Check logic
 
-| Check | Query pattern |
-|-------|--------------|
-| `nulls` | `SELECT COUNT(*) WHERE col IS NULL` cho từng NOT NULL column |
-| `duplicates` | `GROUP BY ... HAVING COUNT(*) > 1` |
-| `orphan_fk` | `LEFT JOIN ... WHERE fk_table.id IS NULL` |
-| `outliers` | Z-score hoặc IQR cho numeric columns |
+| Check        | Query pattern                                                |
+| ------------ | ------------------------------------------------------------ |
+| `nulls`      | `SELECT COUNT(*) WHERE col IS NULL` cho từng NOT NULL column |
+| `duplicates` | `GROUP BY ... HAVING COUNT(*) > 1`                           |
+| `orphan_fk`  | `LEFT JOIN ... WHERE fk_table.id IS NULL`                    |
+| `outliers`   | Z-score hoặc IQR cho numeric columns                         |
 
 ### UI block: `AgentAnomalyBlock`
 
@@ -217,7 +221,7 @@ Giải quyết blocker đầu tiên của non-tech user khi mở một bảng l�
 
 ```typescript
 {
-  tableName: string
+  tableName: string;
 }
 ```
 
@@ -282,12 +286,12 @@ WHERE c.table_name = $1
 
 ## Tool Priority Matrix
 
-| Tool | Non-tech | Dev | Phase |
-|------|----------|-----|-------|
-| `generate_query` | ⭐ Must | ⭐ Must | 1 |
-| `render_table` | ⭐ Must | ⭐ Must | 1 |
-| `explain_query` | ✅ | ⭐ Must | 1 |
-| `detect_anomaly` | ⭐ | ⭐ | 1 |
-| `describe_table` | ⭐ Must | ✅ | 1 |
+| Tool             | Non-tech | Dev     | Phase |
+| ---------------- | -------- | ------- | ----- |
+| `generate_query` | ⭐ Must  | ⭐ Must | 1     |
+| `render_table`   | ⭐ Must  | ⭐ Must | 1     |
+| `explain_query`  | ✅       | ⭐ Must | 1     |
+| `detect_anomaly` | ⭐       | ⭐      | 1     |
+| `describe_table` | ⭐ Must  | ✅      | 1     |
 
 Tất cả 5 tools đều thuộc Phase 1 vì chúng giải quyết nhu cầu cốt lõi nhất của 2 nhóm user.

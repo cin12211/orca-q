@@ -111,9 +111,18 @@ interface ElectronWindowAPI {
   onConfirmBeforeQuitChanged?: (cb: (enabled: boolean) => void) => () => void;
 }
 
+interface ElectronSecretsAPI {
+  isAvailable: () => Promise<boolean>;
+  /** Returns an `orcaq-safe:v1:` ciphertext, or the input when no keychain. */
+  encrypt: (value: string) => Promise<string>;
+  /** Returns the plain value, or '' when it cannot be decrypted. */
+  decrypt: (value: string) => Promise<string>;
+}
+
 interface ElectronAPI {
   runtime?: { platform: string; arch: string };
   persist: ElectronPersistAPI;
+  secrets?: ElectronSecretsAPI;
   updater: ElectronUpdaterAPI;
   window: ElectronWindowAPI;
 }

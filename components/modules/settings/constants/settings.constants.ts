@@ -24,9 +24,9 @@ export const SETTINGS_NAV_ITEMS: SettingsNavItem[] = [
     componentKey: SettingsComponentKey.QuickQueryConfig,
   },
   {
-    name: 'Agent',
-    icon: 'hugeicons:chat-bot',
-    componentKey: SettingsComponentKey.AgentConfig,
+    name: 'AI',
+    icon: 'hugeicons:ai-brain-01',
+    componentKey: SettingsComponentKey.AiConfig,
   },
   {
     name: 'Desktop',
@@ -99,8 +99,11 @@ export const NULL_ORDER_OPTIONS: Array<{
 
 export const DEFAULT_NULL_ORDER_PREFERENCE = NullOrderPreference.Unset;
 
-export const CHAT_FONT_SIZES = [10, 11, 12, 13, 14, 15, 16];
-export const CHAT_CODE_FONT_SIZES = [10, 11, 12, 13, 14, 15, 16];
+// The saved config is snapped to these lists on load, so they live with it.
+export {
+  CHAT_CODE_FONT_SIZES,
+  CHAT_FONT_SIZES,
+} from '~/core/persist/normalize';
 
 export const THEME_MODE_OPTIONS = [
   { label: 'Light', value: 'light', icon: 'hugeicons:sun-03' },
@@ -124,8 +127,8 @@ export const DEFAULT_TABLE_APPEARANCE_CONFIGS: TableAppearanceConfigs = {
 };
 
 export const DEFAULT_CHAT_UI_CONFIG: ChatUiConfigs = {
-  fontSize: 12,
-  codeFontSize: 12,
+  fontSize: 14,
+  codeFontSize: 13,
   thinkingStyle: ThinkingStyle.Shimmer,
 };
 
@@ -150,3 +153,11 @@ export const SPACE_DISPLAY_OPTIONS = [
 ] as const;
 
 export const DEFAULT_SPACE_DISPLAY = 'default' as const;
+
+export const DEFAULT_SETTINGS_NAV_NAME = 'Appearance';
+
+export const AI_SETTINGS_TABS = ['providers', 'local', 'chat'] as const;
+export const DEFAULT_AI_SETTINGS_TAB = 'providers' as const;
+
+export const RESTORE_DATA_TABS = ['file', 'text'] as const;
+export const DEFAULT_RESTORE_DATA_TAB = 'file' as const;

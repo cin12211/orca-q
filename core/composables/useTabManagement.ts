@@ -1,6 +1,8 @@
 import { storeToRefs } from 'pinia';
 import type { RoutesNamesList } from '@typed-router/__routes';
 import { useWorkspaceConnectionRoute } from '~/core/composables/useWorkspaceConnectionRoute';
+import { appendSqlToContents } from '~/core/helpers/append-sql';
+import { QUERY_FILE_ICON } from '~/core/helpers/query-file-icons';
 import { useManagementConnectionStore } from '~/core/stores/managementConnectionStore';
 import { useExplorerFileStore } from '~/core/stores/useExplorerFileStore';
 import { TabViewType, useTabViewsStore } from '~/core/stores/useTabViewsStore';
@@ -94,7 +96,7 @@ export const useTabManagement = () => {
     await openTab({
       id: params.id,
       name: params.name,
-      icon: params.icon || 'lucide:file',
+      icon: params.icon || QUERY_FILE_ICON,
       type: TabViewType.CodeQuery,
       routeName: 'workspaceId-connectionId-explorer-fileId',
       routeParams: {
@@ -126,11 +128,42 @@ export const useTabManagement = () => {
     });
   };
 
-  const openNewSqlFileTab = async () => {
+  /**
+   * Adds SQL to the end of the starter file (`sample.sql`, made if missing)
+   * and opens it with the cursor on the new SQL, e.g. from the AI chat.
+   */
+  const appendToStarterSqlFile = async (sql: string) => {
+    const file = await explorerFileStore.ensureStarterSqlFile();
+    if (!file) return;
+
+    const { contents } = await explorerFileStore.getFileContentById(file.id);
+    const { contents: next, selection } = appendSqlToContents(contents, sql);
+
+    // A closed editor restores the saved cursor; an open one takes `selection`.
+    await explorerFileStore.updateFile({ id: file.id, cursorPos: selection });
+    await explorerFileStore.setFileContentFromOutside(file.id, next, selection);
+
+    await openCodeQueryTab({
+      id: file.id,
+      name: file.title,
+      icon: file.icon,
+      metadata: {
+        fileSource: WorkspaceSqlFileSource.Starter,
+        openAction: WorkspaceTabOpenAction.SqlShortcut,
+      },
+    });
+  };
+
+  /** Opens a new SQL file; `contents` fills it, e.g. SQL from the AI chat. */
+  const openNewSqlFileTab = async (contents?: string) => {
     const file = await explorerFileStore.createNextSqlFile();
 
     if (!file) {
       return;
+    }
+
+    if (typeof contents === 'string' && contents) {
+      await explorerFileStore.updateFileContent({ id: file.id, contents });
     }
 
     await openCodeQueryTab({
@@ -384,6 +417,7 @@ export const useTabManagement = () => {
     openCodeQueryTab,
     openStarterSqlTab,
     openNewSqlFileTab,
+    appendToStarterSqlFile,
     openSchemaItemTab,
     openRedisTab,
     openBrokerTab,

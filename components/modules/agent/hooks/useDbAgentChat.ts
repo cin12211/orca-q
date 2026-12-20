@@ -1,74 +1,175 @@
 import { lastAssistantMessageIsCompleteWithApprovalResponses } from 'ai';
 import { useAiChat } from '~/core/composables/useAiChat';
+import { useWorkspaceConnectionRoute } from '~/core/composables/useWorkspaceConnectionRoute';
 import { getConnectionParams } from '~/core/helpers/connection-helper';
 import { useSchemaStore } from '~/core/stores';
+import { useAgentStore } from '~/core/stores/agentStore';
+import { useAppConfigStore } from '~/core/stores/appConfigStore';
 import { useManagementConnectionStore } from '~/core/stores/managementConnectionStore';
-import {
-  getAgentCommandOptionsByIds,
-  type AgentCommandOptionId,
-} from '../constants/command-options';
-import type { DbAgentMessage } from '../types';
-import {
-  hasIncompleteDbAgentMessages,
-  sanitizeDbAgentMessages,
-} from '../utils/sanitizeDbAgentMessages';
+import { agentAiService } from '../services';
+import type {
+  AgentCliModelMetadata,
+  AgentQueryFileActionData,
+  DbAgentMessage,
+} from '../types';
+import { useAgentModelOptions } from './useAgentModelOptions';
+import { useQueryFileActions } from './useQueryFileActions';
 
-function buildMessageWithCommandHints(
-  text: string,
-  commandOptionIds: AgentCommandOptionId[]
-): string {
-  if (commandOptionIds.length === 0) return text;
-
-  const options = getAgentCommandOptionsByIds(commandOptionIds);
-  const hints = options.map(o => `${o.label}: ${o.promptHint}`).join('\n');
-
-  return `[Tool hints]\n${hints}\n\n${text}`;
-}
-
-export function useAgentChat(sendReasoning?: Ref<boolean>) {
+/**
+ * One chat thread on the open connection. History lives in Mastra memory on
+ * the local server, so each request carries only the newest message.
+ */
+export function useAgentChat(
+  options: {
+    /** The AI sidebar of a raw-query file: tell the agent which file it is. */
+    openQueryFileId?: () => string | undefined;
+  } = {}
+) {
   const schemaStore = useSchemaStore();
   const connectionStore = useManagementConnectionStore();
+  const agentStore = useAgentStore();
+  const appConfigStore = useAppConfigStore();
+  const { workspaceId } = useWorkspaceConnectionRoute();
+  const { resolveEffort } = useAgentModelOptions();
+  const queryFileActions = useQueryFileActions();
+
+  /** Does what the agent's file tools ask, and answers the server. */
+  const onQueryFileAction = async (
+    id: string,
+    data: AgentQueryFileActionData
+  ) => {
+    try {
+      const result = await queryFileActions.runAction(data);
+      await agentAiService.answerQueryFileAction(id, { ok: true, result });
+    } catch (error) {
+      await agentAiService
+        .answerQueryFileAction(id, {
+          ok: false,
+          error: error instanceof Error ? error.message : String(error),
+        })
+        .catch(() => {});
+    }
+  };
+
+  const isLoadingThread = ref(false);
+  const threadError = ref<string | null>(null);
+
+  watchEffect(() => {
+    if (workspaceId.value)
+      agentStore.currentWorkspaceId.value = workspaceId.value;
+  });
 
   const chat = useAiChat<DbAgentMessage>({
     api: '/api/ai/agent',
-    body: () => ({
-      schemaSnapshots: schemaStore.activeSchemas || [],
-      sendReasoning: sendReasoning?.value ?? true,
-      ...getConnectionParams(connectionStore.selectedConnection),
-    }),
+    sendLastMessageOnly: true,
+    body: () => {
+      const connection = connectionStore.selectedConnection;
+      const openQueryFileId = options.openQueryFileId?.();
+      return {
+        threadId: agentStore.activeHistoryId.value,
+        resourceId: workspaceId.value || agentStore.currentWorkspaceId.value,
+        connectionId: connection?.id,
+        connectionName: connection?.name,
+        // Family routing on the server, and the MCP grant for CLI agents.
+        connection,
+        schemaSnapshots: schemaStore.activeSchemas || [],
+        // `get_time` answers in the user's own zone.
+        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        sendReasoning: agentStore.showReasoning.value,
+        reasoningEffort: resolveEffort(
+          appConfigStore.aiReasoningEffort,
+          appConfigStore.aiSelection
+        ),
+        openQueryFile: openQueryFileId
+          ? queryFileActions.describeOpenFile(openQueryFileId)
+          : undefined,
+        ...getConnectionParams(connection),
+      };
+    },
     sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
+    onData: part => {
+      if (part.type === 'data-query-file-action' && part.id) {
+        void onQueryFileAction(part.id, part.data as AgentQueryFileActionData);
+      }
+    },
   });
 
-  const repairIncompleteMessages = () => {
-    if (!hasIncompleteDbAgentMessages(chat.messages.value)) {
+  const loadThread = async (threadId: string) => {
+    threadError.value = null;
+    const known = agentStore.threads.value.some(
+      thread => thread.id === threadId
+    );
+    if (!known) {
+      chat.resetChat(threadId, []);
       return;
     }
 
-    const sanitizedMessages = sanitizeDbAgentMessages(chat.messages.value);
-
-    chat.messages.value.splice(
-      0,
-      chat.messages.value.length,
-      ...sanitizedMessages
-    );
+    isLoadingThread.value = true;
+    try {
+      const { messages } = await agentAiService.getThread(threadId);
+      chat.resetChat(threadId, messages as DbAgentMessage[]);
+    } catch (error) {
+      threadError.value =
+        error instanceof Error ? error.message : 'Could not open this chat.';
+      chat.resetChat(threadId, []);
+    } finally {
+      isLoadingThread.value = false;
+    }
   };
 
-  const sendMessage = async (
-    text: string,
-    nextSelectedCommandOptions: AgentCommandOptionId[] = []
-  ) => {
-    repairIncompleteMessages();
+  // Complete the CLI model list without a trip to Settings > AI.
+  watch(
+    () => agentStore.isAiAvailable.value,
+    available => {
+      if (available) agentStore.refreshLocalToolModels();
+    },
+    { immediate: true }
+  );
 
-    const messageText = buildMessageWithCommandHints(
-      text,
-      nextSelectedCommandOptions
-    );
+  watch(
+    () => agentStore.activeHistoryId.value,
+    threadId => void loadThread(threadId),
+    { immediate: true }
+  );
 
-    await chat.sendMessage(messageText);
+  // A finished turn may have created the thread; its generated title lands a
+  // moment later, so refresh again shortly after.
+  watch(chat.status, (next, previous) => {
+    if (next === 'ready' && previous !== 'ready') {
+      rememberCliModel();
+      void agentStore.refreshThreads();
+      setTimeout(() => void agentStore.refreshThreads(), 4000);
+    }
+  });
+
+  // Remember which model a CLI alias answered with, for the model picker.
+  // The SDK mutates messages in place, so read them once a turn ends.
+  const rememberCliModel = () => {
+    const last = chat.messages.value.at(-1);
+    if (last?.role !== 'assistant') return;
+    const metadata = last.metadata as AgentCliModelMetadata | undefined;
+    if (!metadata?.cliModel || !metadata.cliAgentId) return;
+    const key = `${metadata.cliAgentId}:${metadata.cliModelId ?? 'default'}`;
+    const resolved = appConfigStore.aiLocalTools.resolvedModels;
+    if (resolved[key] === metadata.cliModel) return;
+    appConfigStore.aiLocalTools.resolvedModels = {
+      ...resolved,
+      [key]: metadata.cliModel,
+    };
   };
+
+  const sendMessage = async (text: string) => {
+    await chat.sendMessage(text);
+  };
+
+  const answerCliApproval = (approvalId: string, approved: boolean) =>
+    agentAiService.answerCliApproval(approvalId, approved);
 
   return {
     ...chat,
+    isLoadingThread,
+    threadError,
     sendMessage,
+    answerCliApproval,
   };
 }

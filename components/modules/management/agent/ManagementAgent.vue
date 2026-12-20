@@ -25,13 +25,11 @@ const {
   filteredHistoryTreeData,
   historySectionId,
   historyStorageKey,
-  isExpandedAll,
   onClearContextMenu,
   onClickNode,
   onCreateThread,
   onDeleteHistory,
   onRenameHistory,
-  onToggleCollapseHistory,
   onTreeContextMenu,
   debouncedSearch,
   searchInput,
@@ -43,12 +41,9 @@ const {
   onRename: nodeId => treePanelRef.value?.startEditing(nodeId),
 });
 
-const isTreeCollapsed = computed(() => !isExpandedAll.value);
-
-const isHistoryEmpty = computed(() => {
-  const sectionNode = filteredHistoryTreeData.value[historySectionId];
-  return !sectionNode || (sectionNode.children?.length ?? 0) === 0;
-});
+const isHistoryEmpty = computed(
+  () => Object.keys(filteredHistoryTreeData.value).length === 0
+);
 </script>
 
 <template>
@@ -70,28 +65,6 @@ const isHistoryEmpty = computed(() => {
             </Button>
           </TooltipTrigger>
           <TooltipContent> New thread </TooltipContent>
-        </Tooltip>
-
-        <Tooltip>
-          <TooltipTrigger as-child>
-            <Button
-              size="iconSm"
-              variant="ghost"
-              @click="onToggleCollapseHistory"
-            >
-              <Icon
-                :name="
-                  isTreeCollapsed
-                    ? 'hugeicons:unfold-more'
-                    : 'hugeicons:unfold-less'
-                "
-                class="size-4"
-              />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>
-            {{ isTreeCollapsed ? 'Expand all' : 'Collapse all' }}
-          </TooltipContent>
         </Tooltip>
       </template>
     </ManagementSidebarHeader>

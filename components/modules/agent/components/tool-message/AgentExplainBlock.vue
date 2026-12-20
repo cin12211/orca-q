@@ -1,52 +1,64 @@
 <script setup lang="ts">
 import type { AgentExplainQueryResult } from '../../types';
+import AgentBlockFrame from './AgentBlockFrame.vue';
 
-defineProps<{
+const props = defineProps<{
   data: AgentExplainQueryResult;
 }>();
+
+const showRaw = ref(false);
+
+const meta = computed(() => {
+  const { slowestNode, estimatedCost, estimatedRows } = props.data;
+  if (typeof estimatedCost === 'number') {
+    return `${slowestNode} · cost ${estimatedCost.toFixed(2)}`;
+  }
+  if (typeof estimatedRows === 'number') {
+    return `${slowestNode} · ~${estimatedRows.toLocaleString()} rows`;
+  }
+  return slowestNode;
+});
 </script>
 
 <template>
-  <div class="space-y-4 rounded-xl border border-border/70 bg-muted/20 p-4">
-    <div class="flex flex-wrap items-center gap-2">
-      <Badge variant="secondary" class="text-xxs tracking-[0.16em]">
-        {{ data.slowestNode }}
-      </Badge>
-      <Badge variant="outline" class="text-xxs tracking-[0.16em]">
-        Cost {{ data.estimatedCost.toFixed(2) }}
-      </Badge>
-    </div>
+  <AgentBlockFrame
+    icon="hugeicons:flow-connection"
+    title="Query plan"
+    :meta="meta"
+  >
+    <p class="text-sm leading-6">{{ data.summary }}</p>
 
-    <p class="text-sm leading-6 text-foreground/90">
-      {{ data.summary }}
-    </p>
-
-    <div v-if="data.suggestions.length > 0" class="space-y-2">
-      <div
-        class="text-[11px] font-medium uppercase tracking-[0.18em] text-muted-foreground"
+    <ul v-if="data.suggestions.length" class="mt-2.5 space-y-1.5">
+      <li
+        v-for="suggestion in data.suggestions"
+        :key="suggestion"
+        class="flex gap-2 text-sm leading-6"
       >
-        Suggestions
-      </div>
+        <Icon
+          name="hugeicons:idea-01"
+          class="mt-1 size-3.5! shrink-0 text-amber-500"
+        />
+        <span>{{ suggestion }}</span>
+      </li>
+    </ul>
 
-      <ul class="space-y-2 text-sm leading-6">
-        <li
-          v-for="suggestion in data.suggestions"
-          :key="suggestion"
-          class="rounded-2xl border bg-background/80 px-3 py-2"
-        >
-          {{ suggestion }}
-        </li>
-      </ul>
-    </div>
-
-    <details class="rounded-2xl border bg-background/90">
-      <summary class="cursor-pointer px-3 py-2 text-sm font-medium">
-        Raw EXPLAIN output
-      </summary>
-      <pre
-        class="overflow-x-auto border-t px-3 py-3 leading-6 chat-code-text"
-        >{{ data.rawPlan }}</pre
-      >
-    </details>
-  </div>
+    <button
+      type="button"
+      class="mt-2.5 flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+      :aria-expanded="showRaw"
+      @click="showRaw = !showRaw"
+    >
+      Raw plan
+      <Icon
+        name="hugeicons:arrow-right-01"
+        class="size-3.5! transition-transform"
+        :class="showRaw ? 'rotate-90' : ''"
+      />
+    </button>
+    <pre
+      v-if="showRaw"
+      class="chat-code-text mt-2 max-h-72 overflow-auto rounded-lg bg-muted/60 px-3 py-2 leading-6"
+      >{{ data.rawPlan }}</pre
+    >
+  </AgentBlockFrame>
 </template>

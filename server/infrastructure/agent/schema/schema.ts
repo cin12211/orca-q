@@ -353,7 +353,7 @@ export function buildSchemaSummary(
 
   lines.push('');
   lines.push(
-    'Use `list_schemas` to see table names, and `get_table_schema` for detailed column/key information.'
+    'Use `list_schemas` to see table names, `list_tables` for one schema, and `describe_table` for column and key details.'
   );
 
   return lines.join('\n');

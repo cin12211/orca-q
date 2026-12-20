@@ -7,6 +7,7 @@ import {
 } from '~/components/base/tree-folder/treeManagement';
 import { useWorkspaceConnectionRoute } from '~/core/composables/useWorkspaceConnectionRoute';
 import { uuidv4 } from '~/core/helpers';
+import { QUERY_FILE_ICON } from '~/core/helpers/query-file-icons';
 import { createStorageApis } from '~/core/storage';
 import { useTabViewsStore } from './useTabViewsStore';
 
@@ -17,7 +18,7 @@ export interface RowQueryFileContent {
   contents: string;
 }
 
-const RAW_QUERY_FILE_ICON = 'lucide:file';
+const RAW_QUERY_FILE_ICON = QUERY_FILE_ICON;
 
 export interface QueryFileNamingConfig {
   starterFileName: string;
@@ -87,6 +88,30 @@ export const useExplorerFileStore = defineStore(
         contents: fileContent.contents,
       });
       await storageApis.rowQueryFileStorage.updateFileContent(fileContent);
+    };
+
+    /** The last content written from outside the editor, e.g. by the AI chat. */
+    const externalContentEdit = ref<{
+      id: string;
+      contents: string;
+      /** Where to put the cursor, e.g. on the SQL that was added. */
+      selection?: { from: number; to: number };
+      revision: number;
+    } | null>(null);
+
+    /** Writes a file's content and tells an open editor to show it. */
+    const setFileContentFromOutside = async (
+      id: string,
+      contents: string,
+      selection?: { from: number; to: number }
+    ) => {
+      await updateFileContent({ id, contents });
+      externalContentEdit.value = {
+        id,
+        contents,
+        selection,
+        revision: (externalContentEdit.value?.revision ?? 0) + 1,
+      };
     };
 
     const deleteFiles = async (fileIds: string[]) => {
@@ -305,6 +330,8 @@ export const useExplorerFileStore = defineStore(
       flatNodes,
       updateFile,
       updateFileContent,
+      externalContentEdit,
+      setFileContentFromOutside,
 
       getFileById,
       getFileByTitle,

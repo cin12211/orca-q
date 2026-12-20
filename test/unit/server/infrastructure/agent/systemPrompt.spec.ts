@@ -22,13 +22,13 @@ describe('buildAgentSystemPrompt', () => {
     expect(prompt).toContain('2 tables');
     // Should reference schema tools
     expect(prompt).toContain('list_schemas');
-    expect(prompt).toContain('get_table_schema');
+    expect(prompt).toContain('describe_table');
   });
 
   it('includes new tools in available tools section', () => {
     const prompt = buildAgentSystemPrompt([mockSnapshot]);
     expect(prompt).toContain('`list_schemas`');
-    expect(prompt).toContain('`get_table_schema`');
+    expect(prompt).toContain('`describe_table`');
     expect(prompt).toContain('`render_erd`');
   });
 

@@ -1,3 +1,4 @@
+import { resolveQueryFileIcon } from '~/core/helpers/query-file-icons';
 import { useTabViewsStore } from '~/core/stores/useTabViewsStore';
 import type {
   CommandItem,
@@ -29,7 +30,7 @@ export function useTabCommands(): CommandProvider {
         .map(tab => ({
           id: `tab-${tab.id}`,
           label: tab.name,
-          icon: tab.icon || 'hugeicons:file-02',
+          icon: resolveQueryFileIcon(tab.icon) || 'hugeicons:file-02',
           iconClass: tab.iconClass,
           group: 'Open Tabs',
           execute: async () => {

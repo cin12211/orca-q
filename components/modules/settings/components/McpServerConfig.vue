@@ -165,7 +165,7 @@ const handleDeleteSession = (session: McpSession) => {
 
 <template>
   <div class="h-full flex flex-col overflow-y-auto gap-4">
-    <div>
+    <div data-settings-section="mcp-server-enable">
       <h4
         class="text-sm font-medium leading-7 text-primary flex items-center gap-1 mb-2"
       >
@@ -214,7 +214,10 @@ const handleDeleteSession = (session: McpSession) => {
         </p>
       </div>
 
-      <div class="flex flex-col gap-2">
+      <div
+        data-settings-section="mcp-server-sessions"
+        class="flex flex-col gap-2"
+      >
         <div class="flex items-center justify-between gap-4">
           <div class="flex flex-col gap-0.5">
             <p class="text-sm">Sessions</p>

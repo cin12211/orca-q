@@ -5,6 +5,7 @@ export enum SettingsComponentKey {
   EditorConfig = 'EditorConfig',
   QuickQueryConfig = 'QuickQueryConfig',
   AgentConfig = 'AgentConfig',
+  AiConfig = 'AiConfig',
   AppearanceConfig = 'AppearanceConfig',
   TableAppearanceConfig = 'TableAppearanceConfig',
   BackupRestoreConfig = 'BackupRestoreConfig',
@@ -43,22 +44,6 @@ export interface CustomLayoutSizeEntry {
   innerPanels: number[];
 }
 
-export enum AIProvider {
-  OpenAI = 'openai',
-  Google = 'google',
-  Anthropic = 'anthropic',
-  XAI = 'xai',
-  OpenRouter = 'openrouter',
-}
-
-export interface AgentApiKeyConfigs {
-  openai: string;
-  google: string;
-  anthropic: string;
-  xai: string;
-  openrouter: string;
-}
-
 export enum NullOrderPreference {
   Unset = 'unset',
   NullsFirst = 'nulls-first',
@@ -84,4 +69,20 @@ export enum SpaceDisplay {
   Compact = 'compact',
   Default = 'default',
   Spacious = 'spacious',
+}
+
+export type AiSettingsTab = 'providers' | 'local' | 'chat';
+
+export type RestoreDataTab = 'file' | 'text';
+
+export interface SettingsSearchItem {
+  id: string;
+  label: string;
+  description: string;
+  navName: string;
+  subTab?: string;
+  subTabLabel?: string;
+  sectionId?: string;
+  keywords: string[];
+  desktopOnly?: boolean;
 }

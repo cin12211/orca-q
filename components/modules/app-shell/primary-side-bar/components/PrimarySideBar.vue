@@ -84,6 +84,11 @@ watch(
 
 //TODO: refactor let remove check by currentFamily.value,currentFamily.value only keep activityStore.activityActive
 const current = computed(() => {
+  // The AI Agent shows for every family.
+  if (activityStore.activityActive === ActivityBarItemType.Agent) {
+    return ManagementAgent;
+  }
+
   if (currentFamily.value === EConnectionFamily.MONGODB) {
     if (activityStore.activityActive === ActivityBarItemType.Schemas) {
       return ManagementMongoSchemas;
@@ -129,10 +134,6 @@ const current = computed(() => {
       return ManagementRedisTools;
     }
 
-    if (activityStore.activityActive === ActivityBarItemType.Agent) {
-      return ManagementAgent;
-    }
-
     return null;
   }
 
@@ -151,10 +152,6 @@ const current = computed(() => {
   if (activityStore.activityActive === ActivityBarItemType.DatabaseTools) {
     return ManagementDatabaseTools;
   }
-  if (activityStore.activityActive === ActivityBarItemType.Agent) {
-    return ManagementAgent;
-  }
-
   return null;
 });
 

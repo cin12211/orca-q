@@ -18,13 +18,14 @@ const ALL_ITEMS = [
 
 describe('SQL Server and CockroachDB feature gating', () => {
   it.each([DatabaseClientType.MSSQL, DatabaseClientType.COCKROACHDB])(
-    'hides Users & Roles and the AI agent for %s',
+    'hides Users & Roles but keeps the AI agent for %s',
     type => {
       expect(getVisibleActivityItems([...ALL_ITEMS], type)).toEqual([
         ActivityBarItemType.Explorer,
         ActivityBarItemType.Schemas,
         ActivityBarItemType.ErdDiagram,
         ActivityBarItemType.DatabaseTools,
+        ActivityBarItemType.Agent,
       ]);
     }
   );

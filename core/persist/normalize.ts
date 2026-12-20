@@ -12,6 +12,20 @@
  * are defined here. Do NOT import from ~/components/ or ~/core/stores/ —
  * those pull in browser-bundled code that crashes the Electron main process.
  */
+import {
+  createDefaultAiLocalToolsConfigs,
+  migrateLegacyAgentConfig,
+  normalizeAiLocalToolsConfigs,
+  normalizeAiProviders,
+  normalizeAiSelection,
+  resolveAiSelection,
+} from '../helpers/ai-provider';
+import {
+  AiReasoningEffort,
+  type AiLocalToolsConfigs,
+  type AiProviderConfig,
+  type AiSelection,
+} from '../types/ai.types';
 
 // ── Enums ─────────────────────────────────────────────────────────────────────
 
@@ -38,14 +52,6 @@ export enum RawQueryEditorLayout {
 export enum ThinkingStyle {
   Shimmer = 'shimmer',
   Scramble = 'scramble',
-}
-
-export enum AIProvider {
-  OpenAI = 'openai',
-  Google = 'google',
-  Anthropic = 'anthropic',
-  XAI = 'xai',
-  OpenRouter = 'openrouter',
 }
 
 export enum SpaceDisplay {
@@ -87,14 +93,6 @@ export interface ChatUiConfigs {
   fontSize: number;
   codeFontSize: number;
   thinkingStyle: ThinkingStyle;
-}
-
-export interface AgentApiKeyConfigs {
-  openai: string;
-  google: string;
-  anthropic: string;
-  xai: string;
-  openrouter: string;
 }
 
 export interface TableAppearanceConfigs {
@@ -168,6 +166,11 @@ export interface AgentHistorySession {
   workspaceId?: string;
 }
 
+export interface SettingsNavigationState {
+  activeNav: string;
+  subTabs: Record<string, string>;
+}
+
 export interface AppConfigPersistedState {
   id: string;
   layoutSize: number[];
@@ -179,9 +182,10 @@ export interface AppConfigPersistedState {
   editorLayoutInnerVariableSizes: [number, number];
   codeEditorConfigs: CodeEditorConfigs;
   chatUiConfigs: ChatUiConfigs;
-  agentApiKeyConfigs: AgentApiKeyConfigs;
-  agentSelectedProvider: AIProvider;
-  agentSelectedModel: string;
+  aiProviders: AiProviderConfig[];
+  aiSelection: AiSelection | null;
+  aiLocalTools: AiLocalToolsConfigs;
+  aiReasoningEffort: AiReasoningEffort;
   quickQuerySafeModeEnabled: boolean;
   autoDownloadUpdates: boolean;
   /** Desktop: ask before Cmd+Q / Ctrl+Q quits the app. */
@@ -193,6 +197,7 @@ export interface AppConfigPersistedState {
   activeCustomLayoutId: string | null;
   customLayoutSizes: Record<string, CustomLayoutSizeEntry>;
   mcpServerConfigs: McpServerConfigs;
+  settingsNavigation: SettingsNavigationState;
 }
 
 export interface AgentPersistedState {
@@ -235,10 +240,45 @@ const DEFAULT_EDITOR_CONFIG = {
   theme: EditorTheme.Tomorrow,
 };
 
+/** Sizes offered in Settings › AI › Chat, in px. */
+export const CHAT_FONT_SIZES = [11, 12, 13, 14, 15, 16, 17, 18, 20];
+export const CHAT_CODE_FONT_SIZES = [10, 11, 12, 13, 14, 15, 16, 17, 18];
+
 const DEFAULT_CHAT_UI_CONFIG = {
-  fontSize: 12,
-  codeFontSize: 12,
+  fontSize: 14,
+  codeFontSize: 13,
   thinkingStyle: ThinkingStyle.Shimmer,
+};
+
+/** A saved size not in the list (or not a number) becomes the nearest one. */
+export const snapToSize = (
+  value: unknown,
+  sizes: readonly number[],
+  fallback: number
+): number => {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
+  return sizes.reduce((best, size) =>
+    Math.abs(size - value) < Math.abs(best - value) ? size : best
+  );
+};
+
+const normalizeChatUiConfigs = (
+  value: unknown,
+  fallback: ChatUiConfigs
+): ChatUiConfigs => {
+  const merged = normalizeObject(value, fallback);
+  return {
+    ...merged,
+    fontSize: snapToSize(merged.fontSize, CHAT_FONT_SIZES, fallback.fontSize),
+    codeFontSize: snapToSize(
+      merged.codeFontSize,
+      CHAT_CODE_FONT_SIZES,
+      fallback.codeFontSize
+    ),
+    thinkingStyle: Object.values(ThinkingStyle).includes(merged.thinkingStyle)
+      ? merged.thinkingStyle
+      : fallback.thinkingStyle,
+  };
 };
 
 const DEFAULT_TABLE_APPEARANCE_CONFIGS = {
@@ -446,15 +486,10 @@ export const createDefaultAppConfigState = (): AppConfigPersistedState => ({
     codeFontSize: DEFAULT_CHAT_UI_CONFIG.codeFontSize,
     thinkingStyle: DEFAULT_CHAT_UI_CONFIG.thinkingStyle,
   },
-  agentApiKeyConfigs: {
-    openai: '',
-    google: '',
-    anthropic: '',
-    xai: '',
-    openrouter: '',
-  },
-  agentSelectedProvider: AIProvider.Google,
-  agentSelectedModel: 'gemini-2.5-flash',
+  aiProviders: [],
+  aiSelection: null,
+  aiLocalTools: createDefaultAiLocalToolsConfigs(),
+  aiReasoningEffort: AiReasoningEffort.Auto,
   quickQuerySafeModeEnabled: false,
   autoDownloadUpdates: true,
   confirmBeforeQuit: true,
@@ -465,7 +500,46 @@ export const createDefaultAppConfigState = (): AppConfigPersistedState => ({
   activeCustomLayoutId: null,
   customLayoutSizes: {},
   mcpServerConfigs: { enabled: false },
+  settingsNavigation: {
+    activeNav: 'Appearance',
+    subTabs: {},
+  },
 });
+
+const normalizeSettingsNavigationState = (
+  value: unknown,
+  fallback: SettingsNavigationState
+): SettingsNavigationState => {
+  if (!isRecord(value)) {
+    return {
+      activeNav: fallback.activeNav,
+      subTabs: { ...fallback.subTabs },
+    };
+  }
+
+  const activeNav =
+    typeof value.activeNav === 'string' && value.activeNav.trim().length > 0
+      ? value.activeNav
+      : fallback.activeNav;
+
+  const subTabs: Record<string, string> = {};
+  if (isRecord(value.subTabs)) {
+    for (const [key, entry] of Object.entries(value.subTabs)) {
+      if (
+        key.trim().length > 0 &&
+        typeof entry === 'string' &&
+        entry.trim().length > 0
+      ) {
+        subTabs[key] = entry;
+      }
+    }
+  }
+
+  return {
+    activeNav,
+    subTabs,
+  };
+};
 
 export const normalizeAppConfigState = (
   value: unknown
@@ -479,11 +553,19 @@ export const normalizeAppConfigState = (
     ? (source.codeEditorLayout as RawQueryEditorLayout)
     : fallback.codeEditorLayout;
 
-  const provider = Object.values(AIProvider).includes(
-    source.agentSelectedProvider as AIProvider
-  )
-    ? (source.agentSelectedProvider as AIProvider)
-    : fallback.agentSelectedProvider;
+  // Pre-registry configs only carry `agentApiKeyConfigs`: migrate them once.
+  const legacyAi = Array.isArray(source.aiProviders)
+    ? null
+    : migrateLegacyAgentConfig(source);
+  const aiProviders = legacyAi
+    ? legacyAi.providers
+    : normalizeAiProviders(source.aiProviders);
+  const aiLocalTools = normalizeAiLocalToolsConfigs(source.aiLocalTools);
+  const aiSelection = resolveAiSelection(
+    legacyAi ? legacyAi.selection : normalizeAiSelection(source.aiSelection),
+    aiProviders,
+    aiLocalTools.enabledTools
+  );
 
   const spaceDisplay = Object.values(SpaceDisplay).includes(
     source.spaceDisplay as SpaceDisplay
@@ -542,19 +624,18 @@ export const normalizeAppConfigState = (
       source.codeEditorConfigs,
       fallback.codeEditorConfigs
     ),
-    chatUiConfigs: normalizeObject(
+    chatUiConfigs: normalizeChatUiConfigs(
       source.chatUiConfigs,
       fallback.chatUiConfigs
     ),
-    agentApiKeyConfigs: normalizeObject(
-      source.agentApiKeyConfigs,
-      fallback.agentApiKeyConfigs
-    ),
-    agentSelectedProvider: provider,
-    agentSelectedModel:
-      typeof source.agentSelectedModel === 'string'
-        ? source.agentSelectedModel
-        : fallback.agentSelectedModel,
+    aiProviders,
+    aiSelection,
+    aiLocalTools,
+    aiReasoningEffort: Object.values(AiReasoningEffort).includes(
+      source.aiReasoningEffort as AiReasoningEffort
+    )
+      ? (source.aiReasoningEffort as AiReasoningEffort)
+      : fallback.aiReasoningEffort,
     quickQuerySafeModeEnabled:
       typeof source.quickQuerySafeModeEnabled === 'boolean'
         ? source.quickQuerySafeModeEnabled
@@ -583,6 +664,10 @@ export const normalizeAppConfigState = (
         : fallback.activeCustomLayoutId,
     customLayoutSizes,
     mcpServerConfigs: normalizeMcpServerConfigs(source.mcpServerConfigs),
+    settingsNavigation: normalizeSettingsNavigationState(
+      source.settingsNavigation,
+      fallback.settingsNavigation
+    ),
   };
 };
 

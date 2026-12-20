@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Tooltip, TooltipContent, TooltipTrigger } from '#components';
 import RedisDBSelector from '~/components/modules/selectors/RedisDBSelector.vue';
+import { resolveQueryFileIcon } from '~/core/helpers/query-file-icons';
 import { type Connection, type RowQueryFile } from '~/core/stores';
 import type { RedisDatabaseOption } from '~/core/types/redis-workspace.types';
 import PureConnectionSelector from '../../selectors/PureConnectionSelector.vue';
@@ -56,7 +57,7 @@ const openConfigModal = () => {
         <BreadcrumbList class="gap-0!">
           <BreadcrumbItem>
             <BreadcrumbLink class="flex items-center gap-0.5">
-              <Icon :name="currentFileInfo?.icon" />
+              <Icon :name="resolveQueryFileIcon(currentFileInfo?.icon) ?? ''" />
               {{ currentFileInfo?.title }}
             </BreadcrumbLink>
           </BreadcrumbItem>

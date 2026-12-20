@@ -1,5 +1,5 @@
 import { useStorage } from '@vueuse/core';
-import { onMounted, type Ref, watch } from 'vue';
+import { onMounted, ref, type Ref, watch } from 'vue';
 import dayjs from 'dayjs';
 import { driver } from 'driver.js';
 import 'driver.js/dist/driver.css';
@@ -28,8 +28,12 @@ export function useWorkspaceTour({
     getPlatformStorage()
   );
 
+  /** True while the driver.js tour is on screen. */
+  const isTourActive = ref(false);
+
   const startTour = () => {
     hasSeenTour.value = true;
+    isTourActive.value = true;
     const btnId = document.getElementById('tour-new-workspace-btn')
       ? '#tour-new-workspace-btn'
       : '#tour-new-workspace-btn-empty';
@@ -238,6 +242,9 @@ export function useWorkspaceTour({
           },
         },
       ],
+      onDestroyed: () => {
+        isTourActive.value = false;
+      },
       onDestroyStarted: () => {
         isOpenCreateWSModal.value = false;
         isOpenSelectConnectionModal.value = false;
@@ -255,11 +262,12 @@ export function useWorkspaceTour({
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
 
         driverObj.destroy();
+        isTourActive.value = false;
       },
     });
 
     driverObj.drive();
   };
 
-  return { startTour };
+  return { startTour, isTourActive, hasSeenTour };
 }

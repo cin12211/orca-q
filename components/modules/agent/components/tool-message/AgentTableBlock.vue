@@ -6,7 +6,7 @@ import {
 } from '~/components/base/data-grid/utils';
 import type { MappedRawColumn } from '~/core/types/mapped-column.types';
 import type { AgentRenderTableResult } from '../../types';
-import AgentToolSqlPreview from './AgentToolSqlPreview.vue';
+import AgentBlockFrame from './AgentBlockFrame.vue';
 
 const props = defineProps<{
   data: AgentRenderTableResult;
@@ -37,49 +37,59 @@ const columnDefs = computed(() =>
 );
 
 const rowData = computed(() => buildDynamicRowData(rows.value, false));
-const sqlPreviewId = computed(
-  () => `agent-render-table-${props.data.sql || ''}`
-);
+/** Grids up to this many rows grow to fit; longer ones scroll. */
+const AUTO_HEIGHT_ROWS = 10;
+const SCROLL_HEIGHT = 380;
 
-const tableHeight = computed(() => {
-  const ROW_HEIGHT = 32;
-  const HEADER_HEIGHT = 48;
-  const MIN_HEIGHT = 120;
-  const MAX_HEIGHT = 420;
-  const calculatedHeight = HEADER_HEIGHT + rows.value.length * ROW_HEIGHT;
+const fitsWithoutScroll = computed(() => rows.value.length <= AUTO_HEIGHT_ROWS);
 
-  return Math.max(MIN_HEIGHT, Math.min(calculatedHeight, MAX_HEIGHT));
+const gridOptions = computed(() => ({
+  domLayout: fitsWithoutScroll.value ? ('autoHeight' as const) : undefined,
+  autoSizeStrategy: { type: 'fitGridWidth' as const, defaultMinWidth: 110 },
+}));
+
+const meta = computed(() => {
+  const count = props.data.rowCount ?? rows.value.length;
+  const columns = props.data.columns?.length ?? 0;
+  const parts = [`${count.toLocaleString()} ${count === 1 ? 'row' : 'rows'}`];
+  if (columns) parts.push(`${columns} ${columns === 1 ? 'column' : 'columns'}`);
+  return parts.join(' · ');
 });
 </script>
 
 <template>
-  <AgentToolSqlPreview
-    v-if="data.sql"
-    :id="sqlPreviewId"
-    :sql="data.sql"
-    label="View SQL"
-  />
-
-  <div
-    v-if="data.truncated"
-    class="text-xs text-muted-foreground border-l-2 pl-2 mb-1"
+  <AgentBlockFrame
+    icon="hugeicons:table"
+    title="Result"
+    :meta="meta"
+    :sql="data.sql || undefined"
+    flush
   >
-    Showing only the first {{ data.rowCount }} rows.
-  </div>
-
-  <div
-    class="overflow-hidden rounded-lg border max-h-96"
-    :style="{ height: `${tableHeight}px` }"
-  >
-    <BaseDataGrid
-      :column-defs="columnDefs"
-      :row-data="rowData"
-      :column-types="DYNAMIC_COLUMN_TYPES"
-      class="h-full w-full"
-    />
-  </div>
-
-  <div class="text-xs text-muted-foreground mt-1">
-    Showing {{ rows.length }} row{{ rows.length === 1 ? '' : 's' }}
-  </div>
+    <div
+      :style="fitsWithoutScroll ? undefined : { height: `${SCROLL_HEIGHT}px` }"
+    >
+      <BaseDataGrid
+        :column-defs="columnDefs"
+        :row-data="rowData"
+        :column-types="DYNAMIC_COLUMN_TYPES"
+        :grid-options="gridOptions"
+        class="w-full"
+        :class="fitsWithoutScroll ? '' : 'h-full'"
+      />
+    </div>
+    <p
+      v-if="data.truncated"
+      class="border-t px-3 py-1.5 text-xs text-muted-foreground"
+    >
+      Showing the first {{ rows.length.toLocaleString() }} rows.
+    </p>
+  </AgentBlockFrame>
 </template>
+
+<style scoped>
+/* AG Grid keeps a minimum body height in auto-height mode; fit the rows. */
+:deep(.ag-layout-auto-height .ag-center-cols-viewport),
+:deep(.ag-layout-auto-height .ag-center-cols-container) {
+  min-height: 0 !important;
+}
+</style>

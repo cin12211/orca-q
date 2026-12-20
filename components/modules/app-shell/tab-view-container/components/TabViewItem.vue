@@ -15,6 +15,7 @@ import { preserveOffsetOnSource } from '@atlaskit/pragmatic-drag-and-drop/elemen
 import { setCustomNativeDragPreview } from '@atlaskit/pragmatic-drag-and-drop/element/set-custom-native-drag-preview';
 import { X } from 'lucide-vue-next';
 import { cn } from '@/lib/utils';
+import { resolveQueryFileIcon } from '~/core/helpers/query-file-icons';
 import type { TabView } from '~/core/stores';
 import TabViewItemPreview from './TabViewItemPreview.vue';
 
@@ -65,7 +66,7 @@ watchEffect(onCleanup => {
               h(
                 TabViewItemPreview,
                 {
-                  icon: props.tab.icon,
+                  icon: resolveQueryFileIcon(props.tab.icon),
                   name: props.tab.name,
                 },
                 props.tab.name
@@ -161,7 +162,10 @@ watchEffect(onCleanup => {
         @click.left="selectTab(tab.id)"
         :id="tab.id"
       >
-        <Icon :name="tab.icon" :class="cn('size-4 min-w-4', tab.iconClass)" />
+        <Icon
+          :name="resolveQueryFileIcon(tab.icon)"
+          :class="cn('size-4 min-w-4', tab.iconClass)"
+        />
 
         <Tooltip :id="tab.id">
           <TooltipTrigger as-child>

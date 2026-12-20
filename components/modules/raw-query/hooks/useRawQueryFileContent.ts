@@ -98,6 +98,19 @@ export function useRawQueryFileContent() {
 
   const isFromCache = cachedContent !== null;
 
+  /** Bumped when the open file was changed outside the editor. */
+  const externalEditRevision = ref(0);
+  const externalEditSelection = ref<{ from: number; to: number } | null>(null);
+  watch(
+    () => explorerFileStore.externalContentEdit,
+    edit => {
+      if (!edit || edit.id !== currentFile.value?.id) return;
+      fileContents.value = edit.contents;
+      externalEditSelection.value = edit.selection ?? null;
+      externalEditRevision.value = edit.revision;
+    }
+  );
+
   const loadFileContent = async () => {
     const { contents } = await explorerFileStore.getFileContentById(
       route.params.fileId as string
@@ -131,5 +144,7 @@ export function useRawQueryFileContent() {
     updateFileCursorPos,
     loadFileContent,
     isFromCache,
+    externalEditRevision,
+    externalEditSelection,
   };
 }

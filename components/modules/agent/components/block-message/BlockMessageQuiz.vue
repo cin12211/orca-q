@@ -1,15 +1,20 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
-import { Badge } from '@/components/ui/badge';
+import { computed, ref, useId } from 'vue';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import type { QuizQuestion } from '../../types';
+// Exception to the module rule: the answer format is a pure helper shared
+// with the chat layout, which reads it back to mark the card answered.
+import { formatQuizAnswers, parseQuizAnswers } from '../../utils/quizAnswers';
+import AgentBlockFrame from '../tool-message/AgentBlockFrame.vue';
 
 const props = defineProps<{
   toolCallId: string;
   context: string;
   questions: QuizQuestion[];
+  /** The reply already sent from this card, e.g. after a reload. */
+  answers?: string;
 }>();
 
 const emit = defineEmits<{
@@ -18,329 +23,232 @@ const emit = defineEmits<{
 
 type QuizAnswer = string | string[];
 
+const uid = useId();
+
 const answers = ref<Record<string, QuizAnswer>>({});
 const currentIndex = ref(0);
-const submitted = ref(false);
+const sentText = ref<string | null>(null);
 
 const currentQuestion = computed(() => props.questions[currentIndex.value]);
-const isOnLastQuestion = computed(
+const isLast = computed(
   () => currentIndex.value === props.questions.length - 1
 );
+
+/** Sent here or found in the next message: the card is done either way. */
+const replyText = computed(() => props.answers ?? sentText.value);
+const answeredLines = computed(() =>
+  replyText.value ? parseQuizAnswers(replyText.value) : []
+);
+
+const isAnswered = (question: QuizQuestion) => {
+  const answer = answers.value[question.id];
+  return Array.isArray(answer) ? answer.length > 0 : !!answer?.trim();
+};
+
 const canSubmit = computed(() =>
-  props.questions.every(q => !q.required || isAnswered(q.id))
+  props.questions.every(question => !question.required || isAnswered(question))
+);
+const canGoOn = computed(() =>
+  currentQuestion.value
+    ? !currentQuestion.value.required || isAnswered(currentQuestion.value)
+    : false
 );
 
-// Local text input value synced with current question's text answer
-const textInput = ref('');
+/** Text typed for a question with choices replaces the choice. */
+const otherText = computed({
+  get: () => {
+    const question = currentQuestion.value;
+    if (!question) return '';
+    const answer = answers.value[question.id];
+    if (typeof answer !== 'string') return '';
+    return question.suggestions?.includes(answer) ? '' : answer;
+  },
+  set: value => {
+    const question = currentQuestion.value;
+    if (!question) return;
+    answers.value = {
+      ...answers.value,
+      [question.id]: question.type === 'multiple' && !value ? [] : value,
+    };
+  },
+});
 
-function syncText() {
-  if (!currentQuestion.value) return;
-  const answer = answers.value[currentQuestion.value.id];
-  textInput.value = typeof answer === 'string' ? answer : '';
-}
+const singleValue = computed({
+  get: () => {
+    const question = currentQuestion.value;
+    const answer = question ? answers.value[question.id] : undefined;
+    return typeof answer === 'string' ? answer : '';
+  },
+  set: value => {
+    const question = currentQuestion.value;
+    if (question) answers.value = { ...answers.value, [question.id]: value };
+  },
+});
 
-function isAnswered(questionId: string): boolean {
-  const answer = answers.value[questionId];
-  if (Array.isArray(answer)) return answer.length > 0;
-  return !!answer?.trim();
-}
+const isChecked = (choice: string) => {
+  const question = currentQuestion.value;
+  const answer = question ? answers.value[question.id] : undefined;
+  return Array.isArray(answer) && answer.includes(choice);
+};
 
-function isChipSelected(value: string): boolean {
-  const q = currentQuestion.value;
-  if (!q) return false;
-  const answer = answers.value[q.id];
-  if (q.type === 'multiple')
-    return Array.isArray(answer) && answer.includes(value);
-  return answer === value;
-}
+const toggleChoice = (choice: string, checked: boolean | 'indeterminate') => {
+  const question = currentQuestion.value;
+  if (!question) return;
+  const current = answers.value[question.id];
+  const list = Array.isArray(current) ? current : [];
+  answers.value = {
+    ...answers.value,
+    [question.id]:
+      checked === true
+        ? [...list.filter(item => item !== choice), choice]
+        : list.filter(item => item !== choice),
+  };
+};
 
-function toggleChip(value: string) {
-  const q = currentQuestion.value;
-  if (!q) return;
-  if (q.type === 'single') {
-    answers.value = { ...answers.value, [q.id]: value };
-    textInput.value = '';
-  } else if (q.type === 'multiple') {
-    const current = (answers.value[q.id] as string[] | undefined) ?? [];
-    const updated = current.includes(value)
-      ? current.filter(v => v !== value)
-      : [...current, value];
-    answers.value = { ...answers.value, [q.id]: updated };
-  }
-}
+/** Ids unique per card and question, so labels never point elsewhere. */
+const optionId = (index: number) =>
+  `${uid}-${currentQuestion.value?.id ?? 'q'}-${index}`;
 
-function onTextInput(event: Event) {
-  const q = currentQuestion.value;
-  if (!q) return;
-  const value = (event.target as HTMLInputElement).value;
-  textInput.value = value;
-  answers.value = { ...answers.value, [q.id]: value };
-}
+const submit = () => {
+  if (!canSubmit.value || replyText.value) return;
+  const text = formatQuizAnswers(props.questions, answers.value);
+  sentText.value = text;
+  emit('submit', text);
+};
 
-function goTo(index: number) {
-  if (index >= 0 && index < props.questions.length) {
-    currentIndex.value = index;
-    syncText();
-  }
-}
+const next = () => {
+  if (isLast.value) submit();
+  else currentIndex.value += 1;
+};
 
-function handlePrev() {
-  if (currentIndex.value > 0) {
-    currentIndex.value--;
-    syncText();
-  }
-}
-
-function handleNext() {
-  if (isOnLastQuestion.value) {
-    handleSubmit();
-  } else {
-    currentIndex.value++;
-    syncText();
-  }
-}
-
-function handleSkip() {
-  if (isOnLastQuestion.value) {
-    handleSubmit();
-  } else {
-    currentIndex.value++;
-    syncText();
-  }
-}
-
-function formatAnswers(): string {
-  const parts = props.questions
-    .filter(q => isAnswered(q.id))
-    .map(q => {
-      const answer = answers.value[q.id];
-      const formatted = Array.isArray(answer) ? answer.join(', ') : answer;
-      return `${q.id}: ${formatted}`;
-    });
-  return `[Quiz answers] ${parts.join(' | ')}`;
-}
-
-function handleSubmit() {
-  if (!canSubmit.value) return;
-  submitted.value = true;
-  emit('submit', formatAnswers());
-}
-
-const answeredSummary = computed(() =>
-  props.questions
-    .filter(q => isAnswered(q.id))
-    .map(q => {
-      const answer = answers.value[q.id];
-      return Array.isArray(answer) ? answer.join(', ') : answer;
-    })
-    .join(' · ')
-);
+const back = () => {
+  if (currentIndex.value > 0) currentIndex.value -= 1;
+};
 </script>
 
 <template>
-  <!-- Submitted state: compact summary -->
+  <!-- Answered: one line; the answers show in the reply below. -->
   <div
-    v-if="submitted"
-    class="flex items-center gap-2 rounded-xl border border-border/60 bg-muted/30 px-3 py-2"
+    v-if="replyText"
+    class="flex h-9 items-center gap-2 rounded-xl border bg-muted/30 px-3 text-sm"
   >
-    <Icon name="lucide:check-circle-2" class="size-3.5 shrink-0 text-primary" />
-    <span class="text-xs text-muted-foreground truncate">
-      <span class="font-medium text-foreground">Answered</span>
-      <template v-if="answeredSummary"> · {{ answeredSummary }}</template>
+    <Icon
+      name="hugeicons:checkmark-circle-02"
+      class="size-3.5! shrink-0 text-muted-foreground"
+    />
+    <span class="min-w-0 truncate">{{ context || 'Questions' }}</span>
+    <span class="ml-auto shrink-0 text-xs text-muted-foreground">
+      {{
+        answeredLines.length
+          ? `Answered ${answeredLines.length} of ${questions.length}`
+          : 'Skipped'
+      }}
     </span>
   </div>
 
-  <!-- Active quiz card -->
-  <div
-    v-else-if="questions.length > 0"
-    class="rounded-2xl border border-border/70 bg-background/80 overflow-hidden"
+  <AgentBlockFrame
+    v-else-if="questions.length > 0 && currentQuestion"
+    icon="hugeicons:help-circle"
+    :title="context || 'A few questions'"
+    :meta="
+      questions.length > 1
+        ? `${currentIndex + 1} / ${questions.length}`
+        : undefined
+    "
   >
-    <!-- Card header -->
-    <div class="px-4 pt-4">
-      <div class="flex items-center justify-between gap-2 mb-2">
-        <div class="flex items-center gap-2 min-w-0">
-          <Badge variant="outline" class="text-xs px-1">
-            <Icon name="lucide:help-circle" class="size-3 text-primary" />
-            Clarification
-          </Badge>
+    <div :key="currentQuestion.id" class="flex flex-col gap-3">
+      <p class="text-sm">
+        {{ currentQuestion.question }}
+        <span
+          v-if="currentQuestion.required"
+          class="text-destructive"
+          aria-label="required"
+          >*</span
+        >
+      </p>
 
-          <span
-            v-if="context"
-            class="text-xs text-muted-foreground truncate"
-            :title="context"
-          >
-            {{ context }}
-          </span>
-        </div>
-        <span class="shrink-0 text-[11px] text-muted-foreground">
-          {{ currentIndex + 1 }} / {{ questions.length }}
-        </span>
-      </div>
-
-      <!-- Progress bar -->
-      <div class="h-0.5 rounded-full bg-muted overflow-hidden">
-        <div
-          class="h-full rounded-full bg-primary transition-all duration-300"
-          :style="{
-            width: `${((currentIndex + 1) / questions.length) * 100}%`,
-          }"
-        />
-      </div>
-    </div>
-
-    <!-- Question body -->
-    <div class="px-4 py-3">
-      <Transition name="quiz-slide" mode="out-in">
-        <div v-if="currentQuestion" :key="currentQuestion.id" class="space-y-3">
-          <!-- Question text -->
-          <p class="text-sm leading-relaxed">
-            {{ currentQuestion.question }}
-            <span
-              v-if="currentQuestion.required"
-              class="text-destructive ml-0.5"
-              aria-label="required"
-              >*</span
-            >
-          </p>
-
-          <!-- Suggestion items -->
-          <template v-if="currentQuestion.suggestions?.length">
-            <!-- Single choice -->
-            <RadioGroup
-              v-if="currentQuestion.type === 'single'"
-              :model-value="answers[currentQuestion.id] as string"
-              @update:model-value="(v: any) => toggleChip(String(v))"
-              class="flex flex-col gap-3 py-1"
-            >
-              <div
-                v-for="chip in currentQuestion.suggestions"
-                :key="chip"
-                class="flex items-center space-x-2"
-              >
-                <RadioGroupItem :id="chip" :value="chip" />
-                <Label
-                  :for="chip"
-                  class="cursor-pointer text-sm font-normal leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-                  >{{ chip }}</Label
-                >
-              </div>
-            </RadioGroup>
-
-            <!-- Multiple choice -->
-            <div
-              v-else-if="currentQuestion.type === 'multiple'"
-              class="flex flex-col gap-3 py-1"
-            >
-              <div
-                v-for="chip in currentQuestion.suggestions"
-                :key="chip"
-                class="flex items-center space-x-2"
-              >
-                <Checkbox
-                  :id="chip"
-                  :checked="isChipSelected(chip)"
-                  @update:checked="toggleChip(chip)"
-                />
-                <Label
-                  :for="chip"
-                  class="cursor-pointer text-sm font-normal leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-                  >{{ chip }}</Label
-                >
-              </div>
-            </div>
-
-            <!-- Default to RadioGroup if type is missing/unknown but suggestions exist -->
-            <RadioGroup
-              v-else
-              :model-value="answers[currentQuestion.id] as string"
-              @update:model-value="(v: any) => toggleChip(String(v))"
-              class="flex flex-col gap-3 py-1"
-            >
-              <div
-                v-for="chip in currentQuestion.suggestions"
-                :key="chip"
-                class="flex items-center space-x-2"
-              >
-                <RadioGroupItem :id="chip" :value="chip" />
-                <Label
-                  :for="chip"
-                  class="cursor-pointer text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-                  >{{ chip }}</Label
-                >
-              </div>
-            </RadioGroup>
-          </template>
-
-          <!-- Text input -->
-          <input
-            :value="textInput"
-            type="text"
-            class="w-full rounded-lg border border-border bg-muted/30 px-3 py-1.5 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/40 focus:border-primary/50 transition-all"
-            :placeholder="
-              currentQuestion.type === 'open'
-                ? 'Type your answer…'
-                : 'Or type a custom answer…'
-            "
-            @input="onTextInput"
-          />
-        </div>
-      </Transition>
-    </div>
-
-    <!-- Footer navigation -->
-    <div class="px-4 pb-4 flex items-center justify-between gap-2">
-      <Button
-        v-if="currentIndex > 0"
-        variant="ghost"
-        size="sm"
-        class="text-xs h-7"
-        @click="handlePrev"
+      <div
+        v-if="
+          currentQuestion.type === 'multiple' &&
+          currentQuestion.suggestions?.length
+        "
+        class="flex flex-col gap-2.5"
       >
-        <Icon name="lucide:arrow-left" class="size-3 mr-1" />
-        Back
-      </Button>
-      <div v-else />
+        <div
+          v-for="(choice, index) in currentQuestion.suggestions"
+          :key="choice"
+          class="flex items-center gap-2"
+        >
+          <Checkbox
+            :id="optionId(index)"
+            :model-value="isChecked(choice)"
+            @update:model-value="value => toggleChoice(choice, value)"
+          />
+          <Label :for="optionId(index)" class="cursor-pointer font-normal">
+            {{ choice }}
+          </Label>
+        </div>
+      </div>
 
-      <div class="flex items-center gap-1.5">
+      <RadioGroup
+        v-else-if="currentQuestion.suggestions?.length"
+        v-model="singleValue"
+        class="flex flex-col gap-2.5"
+      >
+        <div
+          v-for="(choice, index) in currentQuestion.suggestions"
+          :key="choice"
+          class="flex items-center gap-2"
+        >
+          <RadioGroupItem :id="optionId(index)" :value="choice" />
+          <Label :for="optionId(index)" class="cursor-pointer font-normal">
+            {{ choice }}
+          </Label>
+        </div>
+      </RadioGroup>
+
+      <Input
+        v-if="
+          currentQuestion.type !== 'multiple' ||
+          !currentQuestion.suggestions?.length
+        "
+        v-model="otherText"
+        class="h-8 text-sm"
+        :placeholder="
+          currentQuestion.suggestions?.length
+            ? 'Or type your own answer'
+            : 'Type your answer'
+        "
+        @keydown.enter.prevent="canGoOn && next()"
+      />
+
+      <div class="flex items-center gap-1.5 pt-1">
+        <Button v-if="currentIndex > 0" size="sm" variant="ghost" @click="back">
+          <Icon name="hugeicons:arrow-left-01" class="size-3.5!" />
+          Back
+        </Button>
         <Button
-          v-if="!currentQuestion?.required && !isOnLastQuestion"
+          v-if="!currentQuestion.required"
+          size="sm"
           variant="ghost"
-          size="xs"
-          @click="handleSkip"
+          class="ml-auto text-muted-foreground"
+          @click="next"
         >
           Skip
         </Button>
         <Button
-          size="xs"
-          :disabled="isOnLastQuestion && !canSubmit"
-          @click="handleNext"
+          size="sm"
+          :class="currentQuestion.required ? 'ml-auto' : ''"
+          :disabled="isLast ? !canSubmit : !canGoOn"
+          @click="next"
         >
-          {{ isOnLastQuestion ? 'Submit' : 'Next' }}
+          {{ isLast ? 'Send answers' : 'Next' }}
           <Icon
-            v-if="!isOnLastQuestion"
-            name="lucide:arrow-right"
-            class="size-3 ml-1"
+            :name="isLast ? 'hugeicons:sent' : 'hugeicons:arrow-right-01'"
+            class="size-3.5!"
           />
-          <Icon v-else name="lucide:send" class="size-3 ml-1" />
         </Button>
       </div>
     </div>
-  </div>
+  </AgentBlockFrame>
 </template>
-
-<style scoped>
-.quiz-slide-enter-active,
-.quiz-slide-leave-active {
-  transition:
-    opacity 0.15s ease,
-    transform 0.15s ease;
-}
-.quiz-slide-enter-from {
-  opacity: 0;
-  transform: translateX(12px);
-}
-.quiz-slide-leave-to {
-  opacity: 0;
-  transform: translateX(-12px);
-}
-</style>

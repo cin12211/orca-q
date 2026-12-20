@@ -186,7 +186,7 @@ onMounted(() => {
 
 <template>
   <div class="h-full flex flex-col overflow-y-auto gap-4">
-    <div>
+    <div data-settings-section="desktop-updates">
       <h4
         class="text-sm font-medium leading-7 text-primary flex items-center gap-1 mb-2"
       >
@@ -348,7 +348,7 @@ onMounted(() => {
       </div>
     </div>
 
-    <div>
+    <div data-settings-section="desktop-data-location">
       <h4
         class="text-sm font-medium leading-7 text-primary flex items-center gap-1 mb-2"
       >

@@ -3,7 +3,7 @@ import type { DatabaseClientType } from '~/core/constants/database-client-type';
 import type { BrokerMessage } from '~/core/types/broker-message.types';
 import type { Connection } from '~/core/types/entities/connection.entity';
 import type { BrokerConnectionInput } from '~/server/infrastructure/nosql/broker/broker-connection';
-import { getMcpConnection } from '../desktop-store';
+import type { McpConnectionSource } from '../mcp-server';
 
 export const MCP_DEFAULT_MESSAGE_COUNT = 20;
 /** Long payloads would flood the agent's context; the UI shows them in full. */
@@ -15,12 +15,12 @@ export const brokerConnectionIdSchema = z
 
 /** Resolve a connection the session can see and check it is of `type`. */
 export async function getBrokerConnection(
-  sessionId: string,
+  source: McpConnectionSource,
   connectionId: string,
   type: DatabaseClientType,
   label: string
 ): Promise<BrokerConnectionInput> {
-  const { connection } = await getMcpConnection(sessionId, connectionId);
+  const { connection } = await source.get(connectionId);
 
   if (connection.type !== type) {
     throw new Error(

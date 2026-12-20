@@ -1,82 +1,101 @@
 <script setup lang="ts">
 import type {
-  AgentAnomalyIssue,
   AgentAnomalySeverity,
   AgentDetectAnomalyResult,
 } from '../../types';
+import AgentBlockFrame from './AgentBlockFrame.vue';
 
-defineProps<{
+const props = defineProps<{
   data: AgentDetectAnomalyResult;
 }>();
 
-const severityVariantMap: Record<
-  AgentAnomalySeverity,
-  'destructive' | 'secondary' | 'outline'
-> = {
-  high: 'destructive',
-  medium: 'secondary',
-  low: 'outline',
+const SEVERITY_DOT: Record<AgentAnomalySeverity, string> = {
+  high: 'bg-red-500',
+  medium: 'bg-amber-500',
+  low: 'bg-muted-foreground/50',
 };
 
-const getSeverityVariant = (severity: AgentAnomalyIssue['severity']) =>
-  severityVariantMap[severity];
+const SEVERITY_ORDER: Record<AgentAnomalySeverity, number> = {
+  high: 0,
+  medium: 1,
+  low: 2,
+};
+
+const openFix = ref<number | null>(null);
+
+/** Worst issues first. */
+const issues = computed(() =>
+  [...props.data.issues].sort(
+    (a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]
+  )
+);
+
+const meta = computed(
+  () =>
+    `Score ${props.data.cleanScore}/100 · ${props.data.scannedRows.toLocaleString()} rows scanned`
+);
+
+const toggleFix = (index: number) => {
+  openFix.value = openFix.value === index ? null : index;
+};
 </script>
 
 <template>
-  <div class="space-y-4 rounded-xl border border-border/70 bg-muted/20 p-4">
-    <div class="flex flex-wrap items-center gap-2">
-      <Badge variant="secondary" class="text-xxs tracking-[0.16em]">
-        Clean Score {{ data.cleanScore }}/100
-      </Badge>
-      <Badge variant="outline" class="text-xxs tracking-[0.16em]">
-        {{ data.scannedRows }} rows scanned
-      </Badge>
-    </div>
-
-    <div
+  <AgentBlockFrame
+    icon="hugeicons:search-01"
+    title="Data check"
+    :meta="meta"
+    flush
+  >
+    <p
       v-if="data.issues.length === 0"
-      class="rounded-2xl border bg-background/80 px-3 py-3 text-sm"
+      class="px-3 py-2.5 text-sm text-muted-foreground"
     >
-      No anomalies were detected in the requested checks.
-    </div>
-
-    <div v-else class="space-y-3">
-      <div
-        v-for="(issue, index) in data.issues"
+      No anomalies found in the requested checks.
+    </p>
+    <ul v-else class="divide-y">
+      <li
+        v-for="(issue, index) in issues"
         :key="`${issue.type}-${issue.column || index}`"
-        class="rounded-2xl border bg-background/90 p-3"
+        class="px-3 py-2.5"
       >
-        <div class="flex flex-wrap items-center gap-2">
-          <Badge
-            :variant="getSeverityVariant(issue.severity)"
-            class="text-xxs tracking-[0.16em]"
-          >
-            {{ issue.severity.toUpperCase() }}
-          </Badge>
-          <Badge variant="outline" class="text-xxs tracking-[0.16em]">
-            {{ issue.type }}
-          </Badge>
-          <span v-if="issue.column" class="text-xs text-muted-foreground">
-            {{ issue.column }}
-          </span>
+        <div class="flex items-start gap-2.5">
+          <span
+            class="mt-2 size-2 shrink-0 rounded-full"
+            :class="SEVERITY_DOT[issue.severity]"
+            :title="`${issue.severity} severity`"
+          />
+          <div class="min-w-0 flex-1">
+            <p class="text-sm leading-6">{{ issue.description }}</p>
+            <p class="text-xs text-muted-foreground">
+              <span class="capitalize">{{ issue.severity }}</span>
+              · {{ issue.type }}
+              <template v-if="issue.column">
+                · <span class="font-mono">{{ issue.column }}</span>
+              </template>
+            </p>
+            <button
+              v-if="issue.fixSql"
+              type="button"
+              class="mt-1 flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+              :aria-expanded="openFix === index"
+              @click="toggleFix(index)"
+            >
+              Suggested fix
+              <Icon
+                name="hugeicons:arrow-right-01"
+                class="size-3.5! transition-transform"
+                :class="openFix === index ? 'rotate-90' : ''"
+              />
+            </button>
+            <pre
+              v-if="issue.fixSql && openFix === index"
+              class="chat-code-text mt-1.5 overflow-x-auto rounded-lg bg-muted/60 px-3 py-2 leading-6 whitespace-pre-wrap"
+              >{{ issue.fixSql }}</pre
+            >
+          </div>
         </div>
-
-        <p class="mt-3 text-sm leading-6">
-          {{ issue.description }}
-        </p>
-
-        <details v-if="issue.fixSql" class="mt-3 rounded-xl border bg-muted/30">
-          <summary
-            class="cursor-pointer px-3 py-2 text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground"
-          >
-            Fix suggestion
-          </summary>
-          <pre
-            class="overflow-x-auto border-t px-3 py-3 leading-6 chat-code-text"
-            >{{ issue.fixSql }}</pre
-          >
-        </details>
-      </div>
-    </div>
-  </div>
+      </li>
+    </ul>
+  </AgentBlockFrame>
 </template>

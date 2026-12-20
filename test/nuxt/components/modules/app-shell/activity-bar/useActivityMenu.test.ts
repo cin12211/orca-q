@@ -86,10 +86,11 @@ describe('useActivityMenu', () => {
       ActivityBarItemType.Explorer,
       ActivityBarItemType.Schemas,
       ActivityBarItemType.DatabaseTools,
+      ActivityBarItemType.Agent,
     ]);
   });
 
-  it('hides users and agent activity items for a SQLite connection', () => {
+  it('hides users activity items for a SQLite connection', () => {
     routeMock.params.workspaceId = 'ws-sqlite';
     routeMock.params.connectionId = 'conn-sqlite';
 
@@ -113,10 +114,11 @@ describe('useActivityMenu', () => {
       ActivityBarItemType.Schemas,
       ActivityBarItemType.ErdDiagram,
       ActivityBarItemType.DatabaseTools,
+      ActivityBarItemType.Agent,
     ]);
   });
 
-  it('hides the users, roles, and agent activity items for a MySQL connection', () => {
+  it('hides the users and roles activity items for a MySQL connection', () => {
     routeMock.params.workspaceId = 'ws-mysql';
     routeMock.params.connectionId = 'conn-mysql';
 
@@ -140,10 +142,11 @@ describe('useActivityMenu', () => {
       ActivityBarItemType.Schemas,
       ActivityBarItemType.ErdDiagram,
       ActivityBarItemType.DatabaseTools,
+      ActivityBarItemType.Agent,
     ]);
   });
 
-  it('hides the users, roles, and agent activity items for a MariaDB connection', () => {
+  it('hides the users and roles activity items for a MariaDB connection', () => {
     routeMock.params.workspaceId = 'ws-mariadb';
     routeMock.params.connectionId = 'conn-mariadb';
 
@@ -167,6 +170,7 @@ describe('useActivityMenu', () => {
       ActivityBarItemType.Schemas,
       ActivityBarItemType.ErdDiagram,
       ActivityBarItemType.DatabaseTools,
+      ActivityBarItemType.Agent,
     ]);
   });
 });

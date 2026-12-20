@@ -8,7 +8,8 @@ import RawQuery from '~/components/modules/raw-query/RawQuery.vue';
 definePageMeta({
   keepalive: true,
   notAllowBottomPanel: true,
-  notAllowRightPanel: true,
+  // No row preview here: the right panel only holds the AI chat.
+  rightPanelAgentOnly: true,
 });
 </script>
 

@@ -20,28 +20,27 @@ const handleOpenPreview = () => {
   }
 };
 
-//TODO: fix convert to use hugeicons
 const formatIcon = computed(() => {
   switch (props.data.format) {
     case 'json':
-      return 'lucide:braces';
+      return 'hugeicons:braces';
     case 'sql':
-      return 'lucide:database';
+      return 'hugeicons:database-01';
     case 'markdown':
-      return 'lucide:file-text';
+      return 'hugeicons:file-02';
     case 'xml':
-      return 'lucide:code-xml';
+      return 'hugeicons:xml-01';
     case 'yaml':
-      return 'lucide:settings-2';
+      return 'hugeicons:file-script';
     case 'html':
-      return 'lucide:globe';
+      return 'hugeicons:html-5';
     case 'tsv':
     case 'csv':
-      return 'lucide:table-2';
+      return 'hugeicons:csv-01';
     case 'txt':
-      return 'lucide:file';
+      return 'hugeicons:txt-01';
     default:
-      return 'lucide:file-text';
+      return 'hugeicons:file-01';
   }
 });
 
@@ -51,11 +50,12 @@ const fileSizeLabel = computed(() => {
 });
 
 const description = computed(() => {
-  if (props.data.error) {
-    return props.data.error;
+  if (props.data.error) return props.data.error;
+  const parts = [props.data.format.toUpperCase(), fileSizeLabel.value];
+  if (props.data.preview?.truncated) {
+    parts.push(`first ${props.data.preview.rows.length} rows shown`);
   }
-
-  return `Preview available before download`;
+  return parts.join(' · ');
 });
 
 const handleDownload = async () => {
@@ -64,48 +64,49 @@ const handleDownload = async () => {
 </script>
 
 <template>
-  <button
-    type="button"
-    class="flex w-full items-center gap-2 rounded-xl border border-border/70 bg-muted/20 p-4 text-left transition-colors hover:bg-muted/35"
-    :class="
-      props.data.error ? 'cursor-not-allowed opacity-80' : 'cursor-pointer'
-    "
-    :disabled="!!props.data.error"
-    @click="handleOpenPreview"
-  >
-    <div class="flex items-center min-w-0 gap-2 flex-1">
-      <Icon
-        name="hugeicons:document-attachment"
-        class="size-5! shrink-0 text-foreground"
-      />
-      <div class="flex flex-col">
-        <h3 class="truncate text-sm leading-4 font-normal text-foreground">
-          {{ props.data.filename }}
-        </h3>
-
-        <p
-          v-if="props.data.preview.truncated"
-          class="text-xxs text-muted-foreground truncate shrink-0"
-        >
-          First {{ props.data.preview.rows.length }} rows
+  <!-- A container query keeps the actions on one line in the narrow side panel. -->
+  <div class="@container shrink-0">
+    <div
+      class="flex items-center gap-2 rounded-xl border bg-background px-3 py-2.5 @sm:gap-3"
+    >
+      <span
+        class="hidden size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground @xs:flex"
+      >
+        <Icon :name="formatIcon" class="size-4!" />
+      </span>
+      <div class="min-w-0 flex-1">
+        <p class="truncate text-sm" :title="data.filename">
+          {{ data.filename }}
         </p>
-        <p v-else class="text-xxs text-muted-foreground truncate shrink-0">
-          size: {{ fileSizeLabel }} • type: {{ props.data.format }}
+        <p
+          class="truncate text-xs text-muted-foreground"
+          :class="data.error ? 'text-destructive' : ''"
+        >
+          {{ description }}
         </p>
       </div>
+      <Button
+        size="sm"
+        variant="ghost"
+        class="h-8 shrink-0 rounded-full px-2 font-normal @sm:px-3"
+        aria-label="Preview"
+        :disabled="!!data.error"
+        @click="handleOpenPreview"
+      >
+        <Icon name="hugeicons:view" class="size-4!" />
+        <span class="hidden @sm:inline">Preview</span>
+      </Button>
+      <Button
+        size="sm"
+        variant="outline"
+        class="h-8 shrink-0 rounded-full px-2 font-normal @sm:px-3"
+        aria-label="Download"
+        :disabled="!!data.error"
+        @click="handleDownload"
+      >
+        <Icon name="hugeicons:download-04" class="size-4!" />
+        <span class="hidden @sm:inline">Download</span>
+      </Button>
     </div>
-
-    <Button :disabled="!!props.data.error" size="xs" variant="outline">
-      view <Icon name="lucide:eye" class="size-3" />
-    </Button>
-
-    <Button
-      @click.stop="handleDownload"
-      :disabled="!!props.data.error"
-      size="xs"
-      variant="outline"
-    >
-      Download <Icon name="lucide:download" class="size-3" />
-    </Button>
-  </button>
+  </div>
 </template>

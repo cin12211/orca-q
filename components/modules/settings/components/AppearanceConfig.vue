@@ -11,7 +11,7 @@ const appConfigStore = useAppConfigStore();
 <template>
   <div class="h-full flex flex-col overflow-y-auto gap-4">
     <!-- Theme section -->
-    <div>
+    <div data-settings-section="appearance-theme">
       <h4
         class="text-sm font-medium leading-7 text-primary flex items-center gap-1 mb-2"
       >
@@ -47,7 +47,7 @@ const appConfigStore = useAppConfigStore();
     </div>
 
     <!-- Space display section -->
-    <div>
+    <div data-settings-section="appearance-density">
       <div class="flex items-center justify-between gap-4">
         <div class="flex flex-col gap-0.5">
           <p class="text-sm">Density</p>

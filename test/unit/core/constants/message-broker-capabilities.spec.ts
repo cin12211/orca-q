@@ -23,13 +23,18 @@ describe('message broker capabilities', () => {
     ).toBe(family);
   });
 
-  it('hides SQL-only surfaces for brokers', () => {
+  it('hides SQL-only surfaces for brokers but keeps the AI agent', () => {
     const profile = getConnectionCapabilityProfile({
       type: DatabaseClientType.KAFKA,
       method: EConnectionMethod.FORM,
     });
 
-    expect(profile.visibleActivityItems).toEqual(['Schemas', 'DatabaseTools']);
+    expect(profile.visibleActivityItems).toEqual([
+      'Schemas',
+      'DatabaseTools',
+      'Agent',
+    ]);
+    expect(profile.allowedTabTypes).toContain(TabViewType.AgentChat);
     expect(profile.supportsRawSql).toBe(false);
     expect(profile.supportsErd).toBe(false);
     expect(profile.supportsUsersRoles).toBe(false);

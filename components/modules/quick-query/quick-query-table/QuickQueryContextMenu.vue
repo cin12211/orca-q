@@ -302,6 +302,7 @@ const contextMenuItems = computed<ContextMenuItem[]>(() => {
       icon: 'hugeicons:view',
       type: ContextMenuItemType.ACTION,
       select: () => {
+        appConfigStore.secondarySidebarView = 'preview';
         appConfigStore.onShowSecondSidebar();
       },
       condition: !props.isReferencedTable && !!props.cellContextMenu,

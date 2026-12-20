@@ -53,7 +53,7 @@ const onClearSearch = () => {
           <TooltipTrigger as-child>
             <Button size="iconSm" variant="ghost" @click="emit('add-file')">
               <Icon
-                name="lucide:file-plus-2"
+                name="hugeicons:file-add"
                 class="size-4! min-w-4 text-muted-foreground"
               />
             </Button>
@@ -65,7 +65,7 @@ const onClearSearch = () => {
           <TooltipTrigger as-child>
             <Button size="iconSm" variant="ghost" @click="emit('add-folder')">
               <Icon
-                name="lucide:folder-plus"
+                name="hugeicons:folder-add"
                 class="size-4! min-w-4 text-muted-foreground"
               />
             </Button>

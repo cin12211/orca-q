@@ -1,11 +1,5 @@
 import type { getDatabaseSource } from '~/server/infrastructure/driver/db-connection';
 
-export type AIProvider =
-  | 'openai'
-  | 'google'
-  | 'anthropic'
-  | 'xai'
-  | 'openrouter';
 export type DatabaseAdapter = Awaited<ReturnType<typeof getDatabaseSource>>;
 
 export interface QueryField {

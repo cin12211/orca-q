@@ -134,7 +134,7 @@ onMounted(() => {
               "
               class="size-3 shrink-0 text-muted-foreground"
             />
-            <Icon name="hugeicons:table-01" class="size-3.5 shrink-0" />
+            <Icon name="hugeicons:table" class="size-3.5 shrink-0" />
             <span class="flex-1 truncate">{{ table.name }}</span>
             <span
               class="ml-auto shrink-0 rounded px-1.5 py-0.5 text-xxs font-medium capitalize"

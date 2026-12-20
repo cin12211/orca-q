@@ -15,6 +15,8 @@ interface Props {
   itemHeight?: number;
   indentSize?: number;
   baseIndent?: number;
+  /** A flat list: no chevron space and no icon, so rows line up at the edge. */
+  flat?: boolean;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -24,6 +26,7 @@ const props = withDefaults(defineProps<Props>(), {
   itemHeight: 24,
   indentSize: 20,
   baseIndent: 8,
+  flat: false,
 });
 
 const emit = defineEmits<{
@@ -172,11 +175,12 @@ defineExpose({
     >
       <Icon name="hugeicons:arrow-right-01" class="size-4" />
     </button>
-    <div v-else class="tree-row__spacer" />
+    <div v-else-if="!flat" class="tree-row__spacer" />
 
     <!-- Icon -->
+    <template v-if="flat" />
     <Icon
-      v-if="customIcon"
+      v-else-if="customIcon"
       :name="customIcon"
       class="tree-row__icon size-4!"
       :class="node.iconClass"

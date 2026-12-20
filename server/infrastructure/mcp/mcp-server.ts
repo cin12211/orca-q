@@ -1,9 +1,23 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
+import type { DbAgentDialect } from '~/components/modules/agent/types';
 import { DatabaseClientType } from '~/core/constants/database-client-type';
 import { getConnectionParams } from '~/core/helpers/connection-helper';
 import { McpConnectionAccess, type McpSession } from '~/core/persist/normalize';
+import type { TableDetails } from '~/core/types';
 import type { Connection } from '~/core/types/entities/connection.entity';
+import { isMutationSql } from '~/server/infrastructure/agent/core/sql';
+import type { QueryPlan } from '~/server/infrastructure/agent/core/types';
+import {
+  buildExplainSummary,
+  buildExplainSuggestions,
+  findSlowestPlanNode,
+  formatPlanTree,
+} from '~/server/infrastructure/agent/renderers/explain';
+import {
+  isTextExplainDialect,
+  parseDialectExplain,
+} from '~/server/infrastructure/agent/renderers/explain-dialects';
 import {
   createMetadataAdapter,
   createTableAdapter,
@@ -11,19 +25,24 @@ import {
 import { getDatabaseSource } from '~/server/infrastructure/driver';
 import { DUCKDB_IN_MEMORY_PATH } from '~/server/infrastructure/driver/duckdb.adapter';
 import { registerKafkaTools, registerRabbitTools } from './broker';
+import { registerChatTools, type McpChatContext } from './chat-tools';
 import {
   getMcpConnection,
   getWorkspaceNames,
   listMcpConnections,
+  type McpConnectionEntry,
 } from './desktop-store';
 import { jsonResult, withToolErrors } from './mcp-tool-result';
+import { registerMongoTools, registerRedisTools } from './nosql';
 import {
   clampRowLimit,
   executeDuckDbSandboxedQuery,
   executeReadOnlyQuery,
   executeWriteQuery,
   MCP_MAX_ROW_LIMIT,
+  type ReadQueryOptions,
 } from './query-executor';
+import { registerQueryFileTools } from './query-file-tools';
 import { assertReadOnlySql } from './read-only-sql';
 
 const MCP_SUPPORTED_CLIENT_TYPES: DatabaseClientType[] = [
@@ -37,19 +56,21 @@ const MCP_SUPPORTED_CLIENT_TYPES: DatabaseClientType[] = [
   DatabaseClientType.COCKROACHDB,
 ];
 
-const MCP_BROKER_FAMILIES: Partial<Record<DatabaseClientType, string>> = {
+const MCP_NOSQL_FAMILIES: Partial<Record<DatabaseClientType, string>> = {
   [DatabaseClientType.RABBITMQ]: 'rabbitmq',
   [DatabaseClientType.KAFKA]: 'kafka',
+  [DatabaseClientType.REDIS]: 'redis',
+  [DatabaseClientType.MONGODB]: 'mongodb',
 };
 
 function isSupportedConnectionType(type: DatabaseClientType) {
   return MCP_SUPPORTED_CLIENT_TYPES.includes(type);
 }
 
-/** Which tool group serves a connection: `sql`, `rabbitmq`, `kafka` or null. */
-function getConnectionFamily(type: DatabaseClientType) {
+/** Which tool group serves a connection: `sql`, `rabbitmq`, `kafka`, `redis`, `mongodb` or null. */
+export function getConnectionFamily(type: DatabaseClientType) {
   if (isSupportedConnectionType(type)) return 'sql';
-  return MCP_BROKER_FAMILIES[type] ?? null;
+  return MCP_NOSQL_FAMILIES[type] ?? null;
 }
 
 const SERVER_INFO = { name: 'orcaq', version: '1.0.0' };
@@ -60,14 +81,53 @@ const SERVER_INSTRUCTIONS =
   'sql: explore with list_schemas, list_tables and describe_table before writing SQL; run_query is read-only unless this session was granted write access to the connection in OrcaQ Settings → MCP Server. ' +
   'DuckDB connections are always read-only and cannot read files outside the database. ' +
   'rabbitmq: rabbitmq_* tools (overview, queues, exchanges, peek, users, policies). ' +
-  'kafka: kafka_* tools (overview, topics, read messages, consumer groups). Broker tools only read: peeked RabbitMQ messages are requeued and Kafka reads never commit offsets.';
+  'kafka: kafka_* tools (overview, topics, read messages, consumer groups). Broker tools only read: peeked RabbitMQ messages are requeued and Kafka reads never commit offsets. ' +
+  'redis: redis_* tools (overview, databases, scan keys, read a key). ' +
+  'mongodb: mongo_* tools (collections, find, count, read-only aggregate). Redis and MongoDB tools never write.';
 
 const connectionIdSchema = z
   .string()
   .describe('Connection id from list_connections.');
 
-async function getSqlConnection(sessionId: string, connectionId: string) {
-  const entry = await getMcpConnection(sessionId, connectionId);
+/**
+ * Where an MCP server finds its connections. Desktop MCP sessions read the
+ * saved connections; an OrcaQ chat with a local agent CLI gets a short-lived
+ * source holding only the connection the chat is about.
+ */
+export interface McpConnectionSource {
+  /** Shown in the server instructions. */
+  label: string;
+  list(): Promise<McpConnectionEntry[]>;
+  get(connectionId: string): Promise<McpConnectionEntry>;
+  workspaceNames(): Promise<Map<string, string>>;
+  /**
+   * Asked before a statement that changes data runs on a write connection.
+   * Without it, write access runs statements directly (desktop sessions).
+   */
+  approveWrite?(input: {
+    connection: Connection;
+    sql: string;
+  }): Promise<boolean>;
+  /** Set for an OrcaQ chat: adds the chat tools (chart, ERD, time, …). */
+  chat?: McpChatContext;
+}
+
+export function createDesktopConnectionSource(
+  session: McpSession
+): McpConnectionSource {
+  return {
+    label: `MCP session "${session.name}"`,
+    list: () => listMcpConnections(session.id),
+    get: connectionId => getMcpConnection(session.id, connectionId),
+    workspaceNames: getWorkspaceNames,
+  };
+}
+
+async function getSqlConnection(
+  source: McpConnectionSource,
+  connectionId: string
+) {
+  const entry = await source.get(connectionId);
 
   if (!isSupportedConnectionType(entry.connection.type)) {
     throw new Error(
@@ -96,9 +156,102 @@ function toAdapterParams(connection: Connection) {
   return getConnectionParams(connection);
 }
 
-export function createOrcaqMcpServer(session: McpSession): McpServer {
+/** Runs read-only SQL on a connection of the source, DuckDB sandboxed. */
+async function readSqlRows(
+  source: McpConnectionSource,
+  connectionId: string,
+  sql: string,
+  limit: number,
+  options?: ReadQueryOptions
+) {
+  const { connection } = await getSqlConnection(source, connectionId);
+  const safeSql = assertReadOnlySql(sql);
+  if (isDuckDbConnection(connection)) {
+    return executeDuckDbSandboxedQuery(
+      connection.filePath,
+      safeSql,
+      limit,
+      options
+    );
+  }
+  const adapter = await getDatabaseSource(toAdapterParams(connection));
+  return executeReadOnlyQuery(adapter, safeSql, limit, options);
+}
+
+async function loadTableDetails(
+  source: McpConnectionSource,
+  connectionId: string,
+  schemaNames: string[]
+) {
+  const { connection } = await getSqlConnection(source, connectionId);
+  const adapter = await createMetadataAdapter(
+    connection.type,
+    toAdapterParams(connection)
+  );
+  const schemas = new Map<string, TableDetails>();
+  for (const schemaName of schemaNames) {
+    const [metadata] = await adapter.getSchemaMetaData({ schemaName });
+    if (metadata?.table_details)
+      schemas.set(schemaName, metadata.table_details);
+  }
+  return schemas;
+}
+
+function explainDialectOf(connection: Connection): DbAgentDialect | null {
+  switch (connection.type) {
+    case DatabaseClientType.POSTGRES:
+      return 'postgresql';
+    case DatabaseClientType.MYSQL:
+    case DatabaseClientType.MARIADB:
+      return 'mysql';
+    case DatabaseClientType.SQLITE3:
+      return 'sqlite';
+    case DatabaseClientType.DUCKDB:
+      return 'duckdb';
+    default:
+      return null;
+  }
+}
+
+/** A readable plan for the chat's plan block, or the raw rows if none. */
+function summarizePlan(
+  connection: Connection,
+  rows: Record<string, unknown>[]
+) {
+  const dialect = explainDialectOf(connection);
+  try {
+    if (dialect === 'postgresql') {
+      const value = rows[0]?.['QUERY PLAN'];
+      const parsed = typeof value === 'string' ? JSON.parse(value) : value;
+      const plan = (Array.isArray(parsed) ? parsed[0] : parsed) as
+        | { Plan?: QueryPlan }
+        | undefined;
+      if (plan?.Plan) {
+        const slowest = findSlowestPlanNode(plan.Plan);
+        return {
+          rawPlan: formatPlanTree(plan.Plan).join('\n'),
+          summary: buildExplainSummary(slowest),
+          slowestNode: String(slowest['Node Type'] || 'Unknown'),
+          estimatedCost: Number(plan.Plan['Total Cost'] || 0),
+          suggestions: buildExplainSuggestions(slowest),
+        };
+      }
+    }
+    if (isTextExplainDialect(dialect ?? undefined)) {
+      return parseDialectExplain(dialect as never, rows as never);
+    }
+  } catch {
+    // Fall through to the raw rows.
+  }
+  return null;
+}
+
+export function createOrcaqMcpServer(
+  session: McpSession,
+  source: McpConnectionSource = createDesktopConnectionSource(session)
+): McpServer {
   const server = new McpServer(SERVER_INFO, {
-    instructions: `${SERVER_INSTRUCTIONS} You are connected as MCP session "${session.name}".`,
+    instructions: `${SERVER_INSTRUCTIONS} You are connected as ${source.label}.`,
   });
 
   server.registerTool(
@@ -106,14 +259,14 @@ export function createOrcaqMcpServer(session: McpSession): McpServer {
     {
       title: 'List connections',
       description:
-        'List the connections this MCP session can access, with access level (read or write) and family (sql, rabbitmq, kafka) that picks the tools to use. Credentials are never returned.',
+        'List the connections this MCP session can access, with access level (read or write) and family (sql, rabbitmq, kafka, redis, mongodb) that picks the tools to use. Credentials are never returned.',
       annotations: { readOnlyHint: true },
     },
     () =>
       withToolErrors(async () => {
         const [entries, workspaceNames] = await Promise.all([
-          listMcpConnections(session.id),
-          getWorkspaceNames(),
+          source.list(),
+          source.workspaceNames(),
         ]);
 
         return jsonResult(
@@ -140,7 +293,7 @@ export function createOrcaqMcpServer(session: McpSession): McpServer {
     },
     ({ connectionId }) =>
       withToolErrors(async () => {
-        const { connection } = await getSqlConnection(session.id, connectionId);
+        const { connection } = await getSqlConnection(source, connectionId);
         const adapter = await createMetadataAdapter(
           connection.type,
           toAdapterParams(connection)
@@ -169,7 +322,7 @@ export function createOrcaqMcpServer(session: McpSession): McpServer {
     },
     ({ connectionId, schema }) =>
       withToolErrors(async () => {
-        const { connection } = await getSqlConnection(session.id, connectionId);
+        const { connection } = await getSqlConnection(source, connectionId);
         const adapter = await createMetadataAdapter(
           connection.type,
           toAdapterParams(connection)
@@ -201,7 +354,7 @@ export function createOrcaqMcpServer(session: McpSession): McpServer {
     },
     ({ connectionId, schema, table }) =>
       withToolErrors(async () => {
-        const { connection } = await getSqlConnection(session.id, connectionId);
+        const { connection } = await getSqlConnection(source, connectionId);
         const adapter = await createTableAdapter(
           connection.type,
           toAdapterParams(connection)
@@ -239,7 +392,7 @@ export function createOrcaqMcpServer(session: McpSession): McpServer {
     ({ connectionId, sql, limit }) =>
       withToolErrors(async () => {
         const { connection, access } = await getSqlConnection(
-          session.id,
+          source,
           connectionId
         );
         const rowLimit = clampRowLimit(limit);
@@ -257,14 +410,25 @@ export function createOrcaqMcpServer(session: McpSession): McpServer {
 
         const adapter = await getDatabaseSource(toAdapterParams(connection));
 
-        const result =
-          access === McpConnectionAccess.Write
-            ? await executeWriteQuery(adapter, sql, rowLimit)
-            : await executeReadOnlyQuery(
-                adapter,
-                assertReadOnlySql(sql),
-                rowLimit
-              );
+        let runAsWrite = access === McpConnectionAccess.Write;
+
+        if (runAsWrite && source.approveWrite) {
+          // Reads stay in the read-only scope; only data changes ask the user.
+          runAsWrite = isMutationSql(sql);
+          if (runAsWrite && !(await source.approveWrite({ connection, sql }))) {
+            throw new Error(
+              'The user declined to run this statement. Do not retry it unless they ask.'
+            );
+          }
+        }
+
+        const result = runAsWrite
+          ? await executeWriteQuery(adapter, sql, rowLimit)
+          : await executeReadOnlyQuery(
+              adapter,
+              assertReadOnlySql(sql),
+              rowLimit
+            );
 
         return jsonResult({ access, ...result });
       })
@@ -284,32 +448,41 @@ export function createOrcaqMcpServer(session: McpSession): McpServer {
     },
     ({ connectionId, sql }) =>
       withToolErrors(async () => {
-        const { connection } = await getSqlConnection(session.id, connectionId);
+        const { connection } = await getSqlConnection(source, connectionId);
         const explainSql = buildExplainSql(connection, assertReadOnlySql(sql));
 
-        if (isDuckDbConnection(connection)) {
-          return jsonResult(
-            await executeDuckDbSandboxedQuery(
+        const result = isDuckDbConnection(connection)
+          ? await executeDuckDbSandboxedQuery(
               connection.filePath,
               explainSql,
               MCP_MAX_ROW_LIMIT
             )
-          );
-        }
+          : await executeReadOnlyQuery(
+              await getDatabaseSource(toAdapterParams(connection)),
+              explainSql,
+              MCP_MAX_ROW_LIMIT
+            );
 
-        const adapter = await getDatabaseSource(toAdapterParams(connection));
-        const result = await executeReadOnlyQuery(
-          adapter,
-          explainSql,
-          MCP_MAX_ROW_LIMIT
-        );
-
-        return jsonResult(result);
+        return jsonResult(summarizePlan(connection, result.rows) ?? result);
       })
   );
 
-  registerRabbitTools(server, session);
-  registerKafkaTools(server, session);
+  if (source.chat) {
+    registerChatTools(server, source.chat, {
+      readRows: (connectionId, sql, limit, options) =>
+        readSqlRows(source, connectionId, sql, limit, options),
+      loadSchemas: (connectionId, schemaNames) =>
+        loadTableDetails(source, connectionId, schemaNames),
+    });
+    if (source.chat.queryFiles) {
+      registerQueryFileTools(server, source.chat.queryFiles);
+    }
+  }
+
+  registerRabbitTools(server, source);
+  registerKafkaTools(server, source);
+  registerRedisTools(server, source);
+  registerMongoTools(server, source);
 
   return server;
 }
@@ -317,6 +490,9 @@ export function createOrcaqMcpServer(session: McpSession): McpServer {
 function buildExplainSql(connection: Connection, sql: string) {
   if (connection.type === DatabaseClientType.SQLITE3)
     return `EXPLAIN QUERY PLAN ${sql}`;
+  // JSON gives the plan block its costs; still EXPLAIN, never ANALYZE.
+  if (connection.type === DatabaseClientType.POSTGRES)
+    return `EXPLAIN (FORMAT JSON) ${sql}`;
   if (
     connection.type === DatabaseClientType.ORACLE ||
     connection.type === DatabaseClientType.MSSQL

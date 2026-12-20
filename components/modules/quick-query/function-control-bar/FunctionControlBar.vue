@@ -26,7 +26,7 @@ const emit = defineEmits<{
               :disabled="isSaving"
               @click="emit('onPreview')"
             >
-              <Icon name="lucide:file-search" class="size-4" />
+              <Icon name="hugeicons:file-search" class="size-4" />
               Preview changes
             </Button>
           </div>
