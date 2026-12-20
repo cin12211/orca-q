@@ -247,5 +247,8 @@
   },
   "bugs": {
     "url": "https://github.com/cin12211/orca-q/issues"
+  },
+  "patchedDependencies": {
+    "@vercel/nft@0.29.2": "patches/@vercel%2Fnft@0.29.2.patch"
   }
 }
