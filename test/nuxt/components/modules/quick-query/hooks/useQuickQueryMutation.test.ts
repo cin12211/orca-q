@@ -45,8 +45,10 @@ const createGridApi = () => {
       callback();
     }),
     getDisplayedRowAtIndex: vi.fn(() => selectedRow),
+    getEditingCells: vi.fn((): unknown[] => []),
     getRowNode: vi.fn(() => selectedRow),
     setFocusedCell: vi.fn(),
+    stopEditing: vi.fn(),
   };
 };
 
@@ -219,6 +221,92 @@ describe('useQuickQueryMutation', () => {
     expect(refreshCount).toHaveBeenCalledTimes(1);
     expect(refreshTableData).toHaveBeenCalledTimes(1);
     expect(mockToast.success).toHaveBeenCalledWith('Data saved successfully!');
+  });
+
+  it('commits the cell still open in its editor before saving (issue #173)', async () => {
+    const { mutation, quickQueryTableRef, gridApi } = createMutation();
+
+    quickQueryTableRef.value.editedCells = [
+      {
+        rowId: 0,
+        changedData: { name: 'Bob' },
+      },
+    ];
+
+    // The user typed into the email cell and clicked Save without leaving it.
+    gridApi.getEditingCells.mockReturnValue([{ rowIndex: 0, colKey: 'email' }]);
+    // AG Grid delivers cellValueChanged to the Vue listener on a later
+    // macrotask, so stopEditing only schedules the editedCells update.
+    gridApi.stopEditing.mockImplementation(() => {
+      setTimeout(() => {
+        quickQueryTableRef.value.editedCells = [
+          {
+            rowId: 0,
+            changedData: { name: 'Bob', email: 'bob@example.com' },
+          },
+        ];
+      }, 0);
+    });
+
+    await mutation.onSaveData();
+
+    expect(gridApi.stopEditing).toHaveBeenCalledTimes(1);
+    expect(mockFetch).toHaveBeenCalledWith(
+      '/api/tables/bulk-update',
+      expect.objectContaining({
+        body: expect.objectContaining({
+          updates: [
+            {
+              pKeyValue: { id: 1, name: 'Alice' },
+              update: { name: 'Bob', email: 'bob@example.com' },
+            },
+          ],
+        }),
+      })
+    );
+  });
+
+  it('saves a single edit that is still open in its editor (Cmd+S)', async () => {
+    const { mutation, quickQueryTableRef, gridApi } = createMutation();
+
+    gridApi.getEditingCells.mockReturnValue([{ rowIndex: 0, colKey: 'name' }]);
+    gridApi.stopEditing.mockImplementation(() => {
+      setTimeout(() => {
+        quickQueryTableRef.value.editedCells = [
+          { rowId: 0, changedData: { name: 'Bob' } },
+        ];
+      }, 0);
+    });
+
+    await mutation.onSaveData();
+
+    expect(mockToast.info).not.toHaveBeenCalledWith('No changes to save.');
+    expect(mockFetch).toHaveBeenCalledWith(
+      '/api/tables/bulk-update',
+      expect.objectContaining({
+        body: expect.objectContaining({
+          updates: [
+            { pKeyValue: { id: 1, name: 'Alice' }, update: { name: 'Bob' } },
+          ],
+        }),
+      })
+    );
+  });
+
+  it('does not stop editing when no cell is open in an editor', async () => {
+    const { mutation, quickQueryTableRef, gridApi } = createMutation();
+
+    quickQueryTableRef.value.editedCells = [
+      { rowId: 0, changedData: { name: 'Bob' } },
+    ];
+
+    await mutation.onSaveData();
+
+    expect(gridApi.stopEditing).not.toHaveBeenCalled();
+    expect(mockFetch).toHaveBeenCalledWith(
+      '/api/tables/bulk-update',
+      expect.anything()
+    );
   });
 
   it('sends raw insertItems to bulk-insert endpoint for newly added rows on save', async () => {

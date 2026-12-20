@@ -17,7 +17,12 @@ import {
 import { useWorkspaceConnectionRoute } from '~/core/composables/useWorkspaceConnectionRoute';
 import { DEFAULT_DEBOUNCE_INPUT } from '~/core/constants';
 import { useManagementConnectionStore } from '~/core/stores';
-import { ManagementSidebarHeader } from '../shared';
+import {
+  ManagementSidebarHeader,
+  ManagementSortButton,
+  SidebarSortPanel,
+  useSidebarSort,
+} from '../shared';
 
 interface RabbitTreeData {
   groupCount?: number;
@@ -40,6 +45,7 @@ const vhost = ref('/');
 const searchQuery = ref('');
 const debouncedSearch = refDebounced(searchQuery, DEFAULT_DEBOUNCE_INPUT);
 const fileTreeRef = useTemplateRef<typeof FileTree | null>('fileTreeRef');
+const sort = useSidebarSort(SidebarSortPanel.RabbitmqBrowser);
 const isTreeCollapsed = ref(false);
 
 const vhosts = useBrokerRequest(async () =>
@@ -183,6 +189,7 @@ watch(vhost, () => loadAll());
         </Select>
       </template>
       <template #actions>
+        <ManagementSortButton v-model="sort" />
         <Tooltip>
           <TooltipTrigger as-child>
             <Button size="iconSm" variant="ghost" @click="onToggleCollapse">
@@ -223,6 +230,7 @@ watch(vhost, () => loadAll());
 
     <div class="h-full min-h-0 flex-1 overflow-hidden">
       <FileTree
+        :sort="sort"
         ref="fileTreeRef"
         :init-expanded-ids="[QUEUES_FOLDER_ID, EXCHANGES_FOLDER_ID]"
         :initial-data="treeData as unknown as Record<string, FileNode>"

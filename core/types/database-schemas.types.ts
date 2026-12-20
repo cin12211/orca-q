@@ -2,6 +2,7 @@ import type { DatabaseClientType } from '~/core/constants/database-client-type';
 import { type FunctionSchemaEnum, type ViewSchemaEnum } from '~/core/types';
 import type {
   EConnectionProviderKind,
+  IConnectionInitialization,
   IManagedSqliteConfig,
   ISSLConfig,
   ISSHConfig,
@@ -21,6 +22,7 @@ export interface DatabaseMetadataRequestParams {
   managedSqlite?: IManagedSqliteConfig;
   ssl?: ISSLConfig;
   ssh?: ISSHConfig;
+  initialization?: IConnectionInitialization;
   /**
    * When true, skip fetching tables/views/functions/details and return only
    * lightweight schema names. Used to populate the Schemas sidebar quickly

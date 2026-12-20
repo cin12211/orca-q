@@ -226,11 +226,11 @@ watch(isSettingsOpen, open => {
 <template>
   <Dialog v-if="isSettingsOpen" v-model:open="isSettingsOpen">
     <DialogContent
-      class="overflow-hidden p-0 max-h-[85vh] md:max-w-[70vw] lg:max-w-[70vw]"
+      class="overflow-hidden p-0 max-h-[85vh] md:max-w-[85vw] lg:max-w-[85vw]"
     >
       <SidebarProvider class="items-start">
         <Sidebar collapsible="none" class="flex">
-          <SidebarHeader class="p-3 pb-1">
+          <SidebarHeader class="p-2 pb-1">
             <div class="relative flex items-center">
               <Icon
                 name="hugeicons:search-01"
@@ -256,7 +256,7 @@ watch(isSettingsOpen, open => {
             </div>
           </SidebarHeader>
 
-          <SidebarContent class="p-3 pt-2">
+          <SidebarContent class="p-2 pt-1">
             <SidebarGroup v-if="isSearching">
               <SidebarGroupContent>
                 <div
@@ -330,7 +330,12 @@ watch(isSettingsOpen, open => {
                       ]"
                     >
                       <a>
-                        <Icon :name="item.icon" class="size-4!" />
+                        <!-- svg mode + stroke-current: hugeicons:mcp-server has no stroke of its own -->
+                        <Icon
+                          :name="item.icon"
+                          mode="svg"
+                          class="size-4! stroke-current"
+                        />
                         <span>{{ item.name }}</span>
                       </a>
                     </SidebarMenuButton>

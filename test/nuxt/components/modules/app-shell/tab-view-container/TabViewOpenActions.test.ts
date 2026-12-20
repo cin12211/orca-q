@@ -1,6 +1,15 @@
 import { mount } from '@vue/test-utils';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import TabViewOpenActions from '~/components/modules/app-shell/tab-view-container/components/TabViewOpenActions.vue';
+
+const { isMacOSMock } = vi.hoisted(() => ({
+  isMacOSMock: vi.fn(() => true),
+}));
+
+vi.mock('~/core/helpers', async importOriginal => ({
+  ...(await importOriginal<typeof import('~/core/helpers')>()),
+  isMacOS: isMacOSMock,
+}));
 
 const mountComponent = () =>
   mount(TabViewOpenActions, {
@@ -47,5 +56,26 @@ describe('TabViewOpenActions', () => {
 
     expect(wrapper.text()).toContain('New SQL file');
     expect(wrapper.text()).toContain('Schema browser');
+  });
+
+  afterEach(() => {
+    isMacOSMock.mockReturnValue(true);
+  });
+
+  it('shows Cmd+N as the new SQL file shortcut on macOS', () => {
+    isMacOSMock.mockReturnValue(true);
+
+    const wrapper = mountComponent();
+
+    expect(wrapper.text()).toContain('New SQL file (⌘N)');
+    expect(wrapper.text()).not.toContain('⌘Q');
+  });
+
+  it('shows Ctrl+N on Windows and Linux', () => {
+    isMacOSMock.mockReturnValue(false);
+
+    const wrapper = mountComponent();
+
+    expect(wrapper.text()).toContain('New SQL file (Ctrl+N)');
   });
 });

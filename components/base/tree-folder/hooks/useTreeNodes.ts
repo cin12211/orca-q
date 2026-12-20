@@ -1,5 +1,10 @@
 import { ref, computed, shallowRef, watch, onMounted, type Ref } from 'vue';
-import { type FileNode, type TreePersistenceExtension } from '../types';
+import {
+  type FileNode,
+  type TreePersistenceExtension,
+  type TreeSortOptions,
+  type TreeSortOrder,
+} from '../types';
 
 interface UseTreeNodesProps {
   initExpandedIds?: string[];
@@ -8,11 +13,68 @@ interface UseTreeNodesProps {
   persistenceExtension?: TreePersistenceExtension;
   searchQuery: string;
   autoExpandOnSearch: boolean;
+  sort?: TreeSortOptions | null;
+  keepRootOrder?: boolean;
 }
 
 type ExpandedPersistenceStrategy = {
   load: () => string[] | null;
   save: (expandedNodeIds: string[]) => void;
+};
+
+/**
+ * One collator for every comparison: `localeCompare` with options builds a
+ * new one per call, which made sorting 20k names take ~1 s instead of ~40 ms.
+ */
+const nameCollator = new Intl.Collator(undefined, {
+  numeric: true,
+  sensitivity: 'base',
+});
+
+const PIN_RANK = { start: 0, none: 1, end: 2 } as const;
+
+const getPinRank = (node: FileNode | undefined) =>
+  PIN_RANK[node?.sortPinned ?? 'none'];
+
+/**
+ * Names compared case-insensitively with natural numbers, folders first
+ * unless `foldersFirst` is false. Pinned nodes keep their place at the start
+ * or end of the list.
+ */
+export const sortTreeIds = (
+  ids: string[],
+  nodes: Record<string, FileNode>,
+  order: TreeSortOrder | undefined,
+  { foldersFirst = true }: { foldersFirst?: boolean } = {}
+): string[] => {
+  if (!order || ids.length < 2) return ids;
+  const direction = order === 'asc' ? 1 : -1;
+
+  return [...ids].sort((leftId, rightId) => {
+    const left = nodes[leftId];
+    const right = nodes[rightId];
+    const pinDelta = getPinRank(left) - getPinRank(right);
+    if (pinDelta !== 0) return pinDelta;
+    if (!left || !right) return 0;
+    if (foldersFirst && left.type !== right.type) {
+      return left.type === 'folder' ? -1 : 1;
+    }
+
+    return direction * nameCollator.compare(left.name, right.name);
+  });
+};
+
+/** Whether the sibling list at `level` (root list = 0) is sorted. */
+export const isTreeLevelSorted = (
+  level: number,
+  sort: TreeSortOptions | null | undefined,
+  keepRootOrder: boolean
+) => {
+  if (!sort?.order) return false;
+  const sortableLevel = keepRootOrder ? level : level + 1;
+  if (sortableLevel < 1) return false;
+
+  return sort.depth === null || sortableLevel <= sort.depth;
 };
 
 const normalizeExpandedIds = (value: unknown): string[] | null => {
@@ -89,25 +151,62 @@ export function useTreeNodes(props: UseTreeNodesProps) {
       .map(node => node.id)
   );
 
+  // Bumped on every data change, including in-place (deep) mutations
+  const dataVersion = ref(0);
+
+  /**
+   * Sorted copy of each sibling list, keyed by the list itself. Expanding or
+   * collapsing a folder then reuses earlier sorts instead of sorting every
+   * visible list again; a data or sort change starts a new cache.
+   */
+  const sortedListCache = computed(() => {
+    void nodes.value;
+    void dataVersion.value;
+    void props.sort?.order;
+    void props.sort?.foldersFirst;
+    void props.sort?.depth;
+    void props.keepRootOrder;
+
+    return new WeakMap<string[], string[]>();
+  });
+
+  const getOrderedIds = (ids: string[], level: number) => {
+    if (!isTreeLevelSorted(level, props.sort, !!props.keepRootOrder)) {
+      return ids;
+    }
+
+    const cache = sortedListCache.value;
+    let ordered = cache.get(ids);
+
+    if (!ordered) {
+      ordered = sortTreeIds(ids, nodes.value, props.sort?.order, {
+        foldersFirst: props.sort?.foldersFirst ?? true,
+      });
+      cache.set(ids, ordered);
+    }
+
+    return ordered;
+  };
+
   // Flatten the tree based on expansion state
   const visibleNodeIds = computed(() => {
     const result: string[] = [];
 
-    const traverse = (ids: string[]) => {
-      for (const id of ids) {
+    const traverse = (ids: string[], level: number) => {
+      for (const id of getOrderedIds(ids, level)) {
         result.push(id);
         const node = nodes.value[id];
         if (
-          node.children &&
+          node?.children &&
           node.children.length > 0 &&
           expandedIds.value.has(id)
         ) {
-          traverse(node.children);
+          traverse(node.children, level + 1);
         }
       }
     };
 
-    traverse(rootIds.value);
+    traverse(rootIds.value, 0);
     return result;
   });
 
@@ -186,6 +285,7 @@ export function useTreeNodes(props: UseTreeNodesProps) {
     newData => {
       if (newData) {
         nodes.value = newData;
+        dataVersion.value += 1;
         if (
           props.autoExpandOnSearch &&
           props.searchQuery &&

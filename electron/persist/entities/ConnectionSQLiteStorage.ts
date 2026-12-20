@@ -27,6 +27,9 @@ class ConnectionSQLiteStorage extends SQLite3Storage<Connection> {
       broker: c.broker ? JSON.stringify(c.broker) : null,
       ssl: c.ssl ? JSON.stringify(c.ssl) : null,
       ssh: c.ssh ? JSON.stringify(c.ssh) : null,
+      initialization: c.initialization
+        ? JSON.stringify(c.initialization)
+        : null,
       tagIds: c.tagIds ? JSON.stringify(c.tagIds) : null,
       createdAt: c.createdAt,
       updatedAt: c.updatedAt ?? null,
@@ -54,6 +57,9 @@ class ConnectionSQLiteStorage extends SQLite3Storage<Connection> {
       broker: r.broker ? JSON.parse(r.broker) : undefined,
       ssl: r.ssl ? JSON.parse(r.ssl) : undefined,
       ssh: r.ssh ? JSON.parse(r.ssh) : undefined,
+      initialization: r.initialization
+        ? JSON.parse(r.initialization)
+        : undefined,
       tagIds: r.tagIds ? JSON.parse(r.tagIds) : undefined,
       createdAt: r.createdAt,
       updatedAt: r.updatedAt ?? undefined,

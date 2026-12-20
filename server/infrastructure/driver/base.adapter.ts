@@ -2,7 +2,13 @@ import type { Knex } from 'knex';
 import type { Readable } from 'node:stream';
 import { DatabaseClientType } from '~/core/constants/database-client-type';
 import { maskNamedBindParametersInComments } from '~/server/infrastructure/agent/core/sql';
+import type { InitializationWarning } from './initialization';
 import type { IDatabaseAdapter, RawQueryResult } from './types';
+
+/** Shared holder so pool hooks created before `super()` can report warnings. */
+export interface InitializationState {
+  warnings: InitializationWarning[];
+}
 
 const normalizeBindableSql = (sql: string, bindings: unknown) => {
   if (!bindings || Array.isArray(bindings) || typeof bindings !== 'object') {
@@ -16,6 +22,11 @@ export abstract class BaseDatabaseAdapter implements IDatabaseAdapter {
   public knex: Knex;
   public readonly dbType: DatabaseClientType;
   public readonly connection: string | Knex.Config['connection'];
+  protected initializationState: InitializationState = { warnings: [] };
+
+  get initializationWarnings(): InitializationWarning[] {
+    return this.initializationState.warnings;
+  }
 
   constructor(
     dbType: DatabaseClientType,

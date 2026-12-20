@@ -2,7 +2,7 @@
 
 **Document Type:** Business Analysis - Module Detail  
 **Module:** Role & Permission  
-**Last Updated:** 2026-04-23
+**Last Updated:** 2026-11-29
 
 ---
 
@@ -12,14 +12,20 @@
 - [Requirements](../REQUIREMENTS.md)
 - [Connection Module](./CONNECTION.md)
 - [Tab Container Module](./TAB_CONTAINER.md)
-- [Instance Insights Module](./INSTANCE_INSIGHTS.md)
-- [Global Settings Module](./GLOBAL_SETTINGS.md)
+- [Database Types & Families](./DATABASE_FAMILIES.md)
+- [RabbitMQ Module](./RABBITMQ.md) (RabbitMQ Users & Permissions)
 
 ## 1. Module Purpose
 
 The Role & Permission module helps users inspect and manage database users, roles, and permissions from inside OrcaQ. It provides role discovery, role categorization, role detail pages, database-level permissions, object-level permissions, grant/revoke workflows, and user creation/deletion workflows where supported.
 
 Business meaning: this module turns database access control into a visible, manageable workflow for admins and technical users.
+
+### Scope
+
+- The **Users & Roles** sidebar panel is shown only for **PostgreSQL** connections. It is hidden for MySQL, MariaDB, SQLite, DuckDB, SQL Server, CockroachDB and Oracle (`USERS_ROLES_HIDDEN_CONNECTION_TYPES`), and is not part of the Redis, MongoDB or Kafka families.
+- Server-side role adapters also exist for MySQL/MariaDB, Oracle, SQLite and DuckDB; unsupported operations return HTTP 501 "<engine> role management does not support <operation>". They are not reachable from the UI today.
+- RabbitMQ uses the same panel slot for its own user management, described in [RabbitMQ](./RABBITMQ.md).
 
 ## 2. Business Value
 
@@ -217,7 +223,7 @@ flowchart TD
 | RLP-BR-07 | Partial bulk grant failure should be shown without hiding created role result                 |
 | RLP-BR-08 | Role detail should show attributes, inheritance, object permissions, and database permissions |
 | RLP-BR-09 | Delete role should refresh the role list after success                                        |
-| RLP-BR-10 | Unsupported database engines should show clear limitations                                    |
+| RLP-BR-10 | The panel is shown only for PostgreSQL; other SQL engines hide it                             |
 
 ## 13. UX Requirements
 
@@ -230,7 +236,8 @@ flowchart TD
 
 ## 14. Acceptance Criteria
 
-- Given a connection is selected, when Users & Roles opens, then roles are fetched and shown in categorized groups.
+- Given a MySQL connection is open, when the activity bar renders, then Users & Roles is not shown.
+- Given a PostgreSQL connection is selected, when Users & Roles opens, then roles are fetched and shown in categorized groups.
 - Given the current role lacks `SUPERUSER` and `CREATEROLE`, when the user hovers create user, then the disabled reason explains missing privilege.
 - Given a role is selected, when the role tab opens, then role attributes, inheritance, object permissions, and database permissions load.
 - Given permissions are granted or revoked, when the request succeeds, then permissions refresh for that role.
@@ -241,7 +248,7 @@ flowchart TD
 
 | ID     | Question                                                                                               |
 | ------ | ------------------------------------------------------------------------------------------------------ |
-| RLP-Q1 | Should role and permission management be PostgreSQL-only until other adapters mature?                  |
+| RLP-Q1 | Should MySQL/MariaDB role management be exposed in the UI using the existing adapter?                  |
 | RLP-Q2 | Should production-tagged connections require strict confirmation for grant/revoke/delete role actions? |
 | RLP-Q3 | Should the app support permission diff export for audit reviews?                                       |
 | RLP-Q4 | Should non-admin users see read-only role permissions instead of hidden UI?                            |

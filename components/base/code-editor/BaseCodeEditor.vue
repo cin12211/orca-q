@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, watch } from 'vue';
-import { search } from '@codemirror/search';
+import { getCurrentInstance, onMounted, onUnmounted, ref, watch } from 'vue';
 import {
   Compartment,
   EditorSelection,
@@ -28,6 +27,7 @@ import {
   minimapFactory,
   selectionBaseTheme,
 } from './extensions';
+import { findWidget } from './find-widget';
 
 // Define props
 interface Props {
@@ -64,6 +64,7 @@ const code = ref(props.modelValue);
 const editorRef = ref<HTMLElement | null>(null);
 const appConfigStore = useAppConfigStore();
 const colorMode = useColorMode();
+const appContext = getCurrentInstance()?.appContext ?? null;
 let editorView = ref<EditorView | null>(null);
 
 /* ---------------- Compartments ---------------- */
@@ -78,7 +79,7 @@ const indentationComp = new Compartment();
 const staticExtensions: Extension[] = [
   ...(props?.extensions || []),
   basicSetup,
-  search({ top: true }),
+  findWidget(appContext),
   selectionBaseTheme,
   cursorSmooth,
   lineWrapComp.of(EditorView.lineWrapping),

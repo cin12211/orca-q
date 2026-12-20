@@ -101,6 +101,27 @@ export interface IBrokerConfig {
   kafka?: IKafkaConfig;
 }
 
+/** What happens when the Initialization SQL fails. */
+export enum EInitializationErrorMode {
+  Stop = 'stop',
+  Ignore = 'ignore',
+}
+
+/**
+ * SQL run on every new database session of a connection, before OrcaQ loads
+ * metadata or runs queries (e.g. `SET app.tenant_id = 'acme'` for RLS).
+ * The server sends `sql` to the driver as one block, exactly as typed.
+ */
+export interface IConnectionInitialization {
+  sql: string;
+  onError: EInitializationErrorMode;
+}
+
+/** The Initialization SQL failed and Ignore mode let the session go on. */
+export interface InitializationWarning {
+  message: string;
+}
+
 export interface Connection {
   id: string;
   workspaceId: string;
@@ -120,6 +141,7 @@ export interface Connection {
   broker?: IBrokerConfig;
   ssl?: ISSLConfig;
   ssh?: ISSHConfig;
+  initialization?: IConnectionInitialization;
   tagIds?: string[];
   createdAt: string;
   updatedAt?: string;

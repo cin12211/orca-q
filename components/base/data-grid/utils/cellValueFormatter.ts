@@ -1,3 +1,8 @@
+import {
+  formatBinaryValue,
+  isSerializedBinaryValue,
+} from '~/core/helpers/binary-value';
+
 export interface RowData {
   [key: string]: unknown;
 }
@@ -5,6 +10,10 @@ export interface RowData {
 export const cellValueFormatter = (content: unknown, type?: string): string => {
   if (content === null) {
     return 'NULL';
+  }
+
+  if (isSerializedBinaryValue(content)) {
+    return formatBinaryValue(content);
   }
 
   const isJsonType = type === 'jsonb' || type === 'json';

@@ -6,6 +6,10 @@ import {
 } from '~/components/base/context-menu/menuContext.type';
 import type { RowData } from '~/components/base/data-grid/utils';
 import {
+  formatBinaryValue,
+  isSerializedBinaryValue,
+} from '~/core/helpers/binary-value';
+import {
   copyColumnData,
   copyRowsData,
   copyToClipboard,
@@ -109,6 +113,9 @@ const onExportAllRows = (format: ExportFormat | `${ExportFormat}`) => {
 const copyCurrentCell = () => {
   const value = props.cellContextMenu?.value;
   if (value !== undefined) {
+    if (isSerializedBinaryValue(value))
+      return copyToClipboard(formatBinaryValue(value));
+
     if (typeof value === 'object')
       return copyToClipboard(JSON.stringify(value));
 

@@ -1,19 +1,66 @@
 import { saveAs } from 'file-saver';
 import Papa from 'papaparse';
+import { toCopyableBinaryValue } from '~/core/helpers/binary-value';
 import { cleanRows, generateSqlInsert } from './formatters';
 import { type ExportFormat, type ColumnCopyFormat } from './types';
 
 const TAB_DELIMITER = '\t';
 const NEWLINE_DELIMITER = '\n';
 
-/** Utility to copy text to the clipboard and handle errors/feedback. */
-export const copyToClipboard = async (text: string) => {
+/**
+ * Copy through a hidden textarea. Used where the Clipboard API is missing:
+ * pages served over plain http on a host other than localhost (a self-hosted
+ * server on a LAN address, a preview URL) are not a secure context.
+ */
+const copyWithTextarea = (text: string): boolean => {
+  if (typeof document === 'undefined') return false;
+
+  const previousFocus = document.activeElement as HTMLElement | null;
+  // Inside an open dialog the focus trap pulls focus back from anything
+  // outside it, so the textarea has to live inside the dialog
+  const host =
+    previousFocus?.closest<HTMLElement>('[role="dialog"]') ?? document.body;
+  const textarea = document.createElement('textarea');
+
+  textarea.value = text;
+  textarea.setAttribute('readonly', '');
+  textarea.style.position = 'fixed';
+  textarea.style.top = '0';
+  textarea.style.left = '0';
+  textarea.style.opacity = '0';
+  textarea.style.pointerEvents = 'none';
+  host.appendChild(textarea);
+  textarea.focus();
+  textarea.select();
+
+  let copied = false;
   try {
-    await navigator.clipboard.writeText(text);
-    console.log('Copied successfully!');
-  } catch (err) {
-    console.error('Copy failed:', err);
+    copied = document.execCommand('copy');
+  } catch {
+    copied = false;
   }
+
+  textarea.remove();
+  previousFocus?.focus?.();
+
+  return copied;
+};
+
+/** Copies text to the clipboard. Returns whether the copy worked. */
+export const copyToClipboard = async (text: string): Promise<boolean> => {
+  if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch (err) {
+      console.warn('Clipboard API copy failed, trying fallback:', err);
+    }
+  }
+
+  const copied = copyWithTextarea(text);
+  if (!copied) console.error('Copy failed');
+
+  return copied;
 };
 
 /**
@@ -43,7 +90,7 @@ export const copyRowsData = (
   }
 
   if (format === 'json') {
-    const cleaned = cleanRows(rows);
+    const cleaned = cleanRows(rows, false, true);
     copyToClipboard(JSON.stringify(cleaned));
     return;
   }
@@ -73,7 +120,7 @@ export const exportData = (
     format === 'csv-with-header' ||
     format === 'csv-no-header' ||
     format === 'tsv';
-  const clean = cleanRows(rows, isCsvOrTsvFormat);
+  const clean = cleanRows(rows, isCsvOrTsvFormat, format !== 'sql');
   const count = clean.length;
   const prefix =
     type === 'selected' ? `selected_${count}_rows` : `all_${count}_rows`;
@@ -125,7 +172,8 @@ export const copyColumnData = (
 
   const rawValues = rows.map(r => r[colId]);
 
-  const displayValues = rawValues.map(v => {
+  const displayValues = rawValues.map(rawValue => {
+    const v = toCopyableBinaryValue(rawValue);
     if (v === null || v === undefined) return '';
     if (typeof v === 'object' && !(v instanceof Date)) return JSON.stringify(v);
     return v;

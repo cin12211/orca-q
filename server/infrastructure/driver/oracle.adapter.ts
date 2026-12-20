@@ -3,9 +3,21 @@ import type { Readable } from 'node:stream';
 import oracledb from 'oracledb';
 import { DatabaseClientType } from '~/core/constants/database-client-type';
 import type { DatabaseField } from '~/core/types';
-import { BaseDatabaseAdapter } from './base.adapter';
+import { BaseDatabaseAdapter, type InitializationState } from './base.adapter';
+import { withInitializationPool } from './initialization';
 import { assertMinimumServerVersion } from './server-version';
-import type { RawQueryResult } from './types';
+import type { DatabaseAdapterOptions, RawQueryResult } from './types';
+
+/**
+ * Oracle runs one statement per call: a PL/SQL block keeps its final `END;`,
+ * a plain SQL statement must lose its trailing `;`. Several statements must
+ * be wrapped in one `BEGIN … END;` block by the user.
+ */
+export function toOracleInitializationSql(sql: string): string {
+  const text = sql.trim();
+  if (/^(DECLARE|BEGIN)\b/i.test(text)) return text;
+  return text.replace(/;\s*$/, '');
+}
 
 const DEFAULT_ORACLE_PORT = 1521;
 
@@ -77,24 +89,111 @@ export function normalizeOracleFields(
   }));
 }
 
+/**
+ * Session formats used to print and parse dates. node-oracledb fetches DATE /
+ * TIMESTAMP as JS `Date`s by default, which reach the browser as UTC ISO
+ * strings that Oracle cannot read back (ORA-01861) and that shift the
+ * displayed time. Fetching them as strings in these full-precision formats
+ * shows the stored value, and the same formats let Oracle convert the edited
+ * text back implicitly in UPDATE / WHERE.
+ *
+ * `TZR` prints the stored region or offset, so a round trip keeps it.
+ */
+export const ORACLE_SESSION_DATE_FORMATS = {
+  NLS_DATE_FORMAT: 'YYYY-MM-DD HH24:MI:SS',
+  NLS_TIMESTAMP_FORMAT: 'YYYY-MM-DD HH24:MI:SS.FF',
+  NLS_TIMESTAMP_TZ_FORMAT: 'YYYY-MM-DD HH24:MI:SS.FF TZR',
+} as const;
+
+export const ORACLE_SET_SESSION_DATE_FORMATS_SQL = `ALTER SESSION SET ${Object.entries(
+  ORACLE_SESSION_DATE_FORMATS
+)
+  .map(([name, format]) => `${name} = '${format}'`)
+  .join(' ')}`;
+
+interface OracleSessionConnection {
+  execute: (sql: string) => Promise<unknown>;
+}
+
+/** knex pool hook: apply the date formats to every new session. */
+export const applyOracleSessionDateFormats = (
+  connection: OracleSessionConnection,
+  done: (error: Error | null, connection: OracleSessionConnection) => void
+) => {
+  connection
+    .execute(ORACLE_SET_SESSION_DATE_FORMATS_SQL)
+    .then(() => done(null, connection))
+    .catch((error: Error) => done(error, connection));
+};
+
+type OraclePoolHook = (
+  connection: OracleSessionConnection,
+  done: (error: Error | null, connection: OracleSessionConnection) => void
+) => unknown;
+
+/**
+ * Applies the session date formats on every new session, then runs the hook
+ * already on the pool (the connection's Initialization SQL), so a user's own
+ * `ALTER SESSION` still has the last word.
+ */
+export function withOracleSessionDateFormats(
+  pool: Knex.PoolConfig
+): Knex.PoolConfig {
+  const next = pool.afterCreate as OraclePoolHook | undefined;
+  if (!next) return { ...pool, afterCreate: applyOracleSessionDateFormats };
+
+  return {
+    ...pool,
+    afterCreate: async (
+      connection: OracleSessionConnection,
+      done: (error: Error | null, connection: OracleSessionConnection) => void
+    ) => {
+      try {
+        await connection.execute(ORACLE_SET_SESSION_DATE_FORMATS_SQL);
+      } catch (error) {
+        done(error as Error, connection);
+        return;
+      }
+      await next(connection, done);
+    },
+  };
+}
+
 function inferOracleCommand(sql: string) {
   return sql.trim().split(/\s+/, 1)[0]?.toUpperCase() || '';
 }
 
 export class OracleAdapter extends BaseDatabaseAdapter {
-  constructor(connection: string | Knex.Config['connection']) {
+  constructor(
+    connection: string | Knex.Config['connection'],
+    options: DatabaseAdapterOptions = {}
+  ) {
     const normalizedConnection = normalizeOracleConnection(connection);
+    const initializationState: InitializationState = { warnings: [] };
     const knexInstance = knex({
       client: DatabaseClientType.ORACLE,
       connection: normalizedConnection,
       // LOB columns otherwise arrive as stream objects that cannot be sent as
-      // JSON. knex applies this to the driver on every connection.
-      fetchAsString: ['clob'],
-      pool: {
-        min: 1,
-        max: 10,
-        idleTimeoutMillis: 5 * 60 * 1000,
-      },
+      // JSON. DATE, TIMESTAMP and TIMESTAMP WITH (LOCAL) TIME ZONE come back as
+      // strings in the session formats above, never as JS `Date`s. knex
+      // applies this to the driver on every connection.
+      fetchAsString: ['clob', 'date'],
+      pool: withOracleSessionDateFormats(
+        withInitializationPool(
+          {
+            min: 1,
+            max: 10,
+            idleTimeoutMillis: 5 * 60 * 1000,
+          },
+          options.initialization,
+          (conn: { execute: (sql: string) => Promise<unknown> }, sql) =>
+            conn.execute(toOracleInitializationSql(sql)),
+          warnings => {
+            initializationState.warnings = warnings;
+          },
+          (conn: { close: () => Promise<void> }) => conn.close()
+        )
+      ),
       log: {
         warn(message) {
           console.warn('[OracleAdapter]', message);
@@ -112,6 +211,7 @@ export class OracleAdapter extends BaseDatabaseAdapter {
     });
 
     super(DatabaseClientType.ORACLE, normalizedConnection, knexInstance);
+    this.initializationState = initializationState;
   }
 
   private async execute<T = unknown>(

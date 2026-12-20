@@ -26,7 +26,7 @@ import { useTabManagement } from '~/core/composables/useTabManagement';
 import { useWorkspaceConnectionRoute } from '~/core/composables/useWorkspaceConnectionRoute';
 import { getConnectionCapabilityProfile } from '~/core/constants/connection-capabilities';
 import { DatabaseClientType } from '~/core/constants/database-client-type';
-import { isElectron } from '~/core/helpers';
+import { isElectron, isMacOS } from '~/core/helpers';
 import {
   useManagementConnectionStore,
   useTabViewsStore,
@@ -44,9 +44,11 @@ const { openStarterSqlTab, openNewSqlFileTab, openInstanceInsightsTab } =
 const { openCommandPalette } = useCommandPalette();
 const { workspaceId, connectionId } = useWorkspaceConnectionRoute();
 
+// Cmd+N / Ctrl+N opens (or reuses) the starter SQL file, like VS Code's
+// "New File". Cmd+Q / Ctrl+Q is left to the desktop app's Quit menu item.
 useHotkeys([
   {
-    key: 'meta+q',
+    key: isMacOS() ? 'meta+n' : 'ctrl+n',
     callback: () => {
       if (canOpenWorkspaceTabs.value) {
         openStarterSqlTab();

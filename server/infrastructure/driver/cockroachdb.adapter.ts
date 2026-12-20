@@ -2,6 +2,7 @@ import type { Knex } from 'knex';
 import { DatabaseClientType } from '~/core/constants/database-client-type';
 import { PostgresAdapter } from './postgres.adapter';
 import { assertMinimumServerVersion } from './server-version';
+import type { DatabaseAdapterOptions } from './types';
 
 /**
  * CockroachDB speaks the Postgres wire protocol, so it reuses the Postgres
@@ -9,8 +10,11 @@ import { assertMinimumServerVersion } from './server-version';
  * `cockroachdb` client.
  */
 export class CockroachAdapter extends PostgresAdapter {
-  constructor(connection: string | Knex.Config['connection']) {
-    super(connection, 'OrcaQ', DatabaseClientType.COCKROACHDB);
+  constructor(
+    connection: string | Knex.Config['connection'],
+    options: DatabaseAdapterOptions = {}
+  ) {
+    super(connection, 'OrcaQ', DatabaseClientType.COCKROACHDB, options);
   }
 
   override async verifyConnection(): Promise<void> {

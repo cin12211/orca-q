@@ -1,6 +1,7 @@
 import {
   app,
   BrowserWindow,
+  dialog,
   Menu,
   shell,
   type MenuItemConstructorOptions,
@@ -9,9 +10,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { registerAllIpcHandlers } from './ipc';
 import { createLogger, initializeElectronLogger } from './logger';
+import { appConfigSQLiteStorage } from './persist/entities';
 import { getKnex } from './persist/knex-db';
 import { runMigrations } from './persist/migration/runner';
 import { persistGetAll } from './persist/store';
+import {
+  QUIT_ACCELERATOR,
+  QUIT_PROMPT,
+  createQuitRequester,
+} from './quit-confirm';
 import { buildRecentConnectionTargets } from './recent-connections';
 import { initUpdater } from './updater';
 import { spawnSidecar, killSidecar } from './utils/sidecar';
@@ -164,6 +171,54 @@ function sendRendererCommand(channel: string): void {
   focusWindow(win);
 }
 
+const requestQuit = createQuitRequester({
+  isConfirmEnabled: async () =>
+    (await appConfigSQLiteStorage.get()).confirmBeforeQuit,
+  disableConfirm: async () => {
+    const config = await appConfigSQLiteStorage.get();
+    await appConfigSQLiteStorage.save({ ...config, confirmBeforeQuit: false });
+
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('window:confirm-before-quit-changed', false);
+    }
+  },
+  showPrompt: async () => {
+    const options = {
+      type: 'question' as const,
+      buttons: [QUIT_PROMPT.confirmLabel, QUIT_PROMPT.cancelLabel],
+      defaultId: 0,
+      cancelId: 1,
+      message: QUIT_PROMPT.message,
+      checkboxLabel: QUIT_PROMPT.checkboxLabel,
+      checkboxChecked: false,
+    };
+    const win =
+      mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible()
+        ? mainWindow
+        : null;
+    const result = win
+      ? await dialog.showMessageBox(win, options)
+      : await dialog.showMessageBox(options);
+
+    return {
+      confirmed: result.response === 0,
+      dontAskAgain: result.checkboxChecked,
+    };
+  },
+  quit: () => app.quit(),
+  onError: error => logger.warn('Quit confirmation failed', error),
+});
+
+function buildQuitMenuItem(): MenuItemConstructorOptions {
+  return {
+    label: process.platform === 'darwin' ? `Quit ${app.name}` : 'Exit',
+    accelerator: QUIT_ACCELERATOR,
+    click: (_item, _window, event) => {
+      void requestQuit({ fromKeyboard: !!event.triggeredByAccelerator });
+    },
+  };
+}
+
 async function getRecentConnectionMenuItems(): Promise<
   MenuItemConstructorOptions[]
 > {
@@ -225,7 +280,7 @@ async function refreshNativeMenus(): Promise<void> {
               { role: 'hideOthers' as const },
               { role: 'unhide' as const },
               { type: 'separator' as const },
-              { role: 'quit' as const },
+              buildQuitMenuItem(),
             ],
           },
         ]
@@ -253,7 +308,7 @@ async function refreshNativeMenus(): Promise<void> {
         },
         ...(process.platform === 'darwin'
           ? [{ role: 'close' as const }]
-          : [{ role: 'quit' as const }]),
+          : [buildQuitMenuItem()]),
       ],
     },
     {

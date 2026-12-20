@@ -63,8 +63,12 @@ export function useRedisTreeContextMenu(
       const prefix = nodeId.startsWith(GROUP_PREFIX)
         ? nodeId.slice(GROUP_PREFIX.length)
         : nodeId;
+      // Before the folder is fully counted the real number is unknown; the
+      // dialog lists the exact keys before anything is deleted.
       const countLabel =
-        typeof data.keyCount === 'number' ? ` ${data.keyCount}` : '';
+        typeof data.keyCount === 'number'
+          ? ` ${data.keyCount}${data.keyCountComplete === false ? '+' : ''}`
+          : '';
 
       return [
         {

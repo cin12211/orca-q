@@ -2,7 +2,7 @@
 
 **Document Type:** Business Analysis - Product Brief  
 **Product:** OrcaQ  
-**Last Updated:** 2026-04-23
+**Last Updated:** 2026-11-29
 
 ---
 
@@ -11,126 +11,68 @@
 - [Overview](./OVERVIEW.md)
 - [Requirements](./REQUIREMENTS.md)
 - [User Flows](./USER_FLOWS.md)
-- [Module Detail Index](./README.md#module-detail-documents)
+- [Module index](./README.md#module-detail-documents)
 
 ## 1. Product Overview
 
-OrcaQ is a modern database editor and database client for managing, querying, and exploring databases through a friendly interface. It supports multiple database engines and multiple runtime platforms, allowing users to work with database projects from the web, desktop, Docker, or a terminal-driven npx flow.
+OrcaQ is a database and message-broker client with a friendly interface. One app covers SQL databases, Redis, MongoDB, RabbitMQ and Kafka, runs in the browser, through npx, in Docker or as a desktop app, and can expose saved connections to AI clients through a local MCP server.
 
-OrcaQ is not only for backend engineers. The product should support users with different technical levels, including people who need to inspect data, run approved queries, verify environments, or understand database structures without deep database administration knowledge.
+## 2. Vision
 
-## 2. Product Vision
+Make data work easier, safer and more understandable by organizing access around workspaces, environments and clear visual context.
 
-Make database work easier, safer, and more understandable by organizing database access around workspaces, project environments, and clear visual context.
+## 3. Positioning
 
-## 3. Product Positioning
-
-| Area                 | Position                                                              |
-| -------------------- | --------------------------------------------------------------------- |
-| Product category     | Database editor, database client, and database workspace tool         |
-| Primary value        | Friendly multi-database access with project-based organization        |
-| Differentiator       | Workspace-first model with environment-tagged connections             |
-| User experience goal | Clear enough for non-specialists, powerful enough for technical users |
-| Delivery model       | Web, terminal/npx, Docker, and desktop app                            |
+| Area            | Position                                                                                    |
+| --------------- | ------------------------------------------------------------------------------------------- |
+| Category        | Database client, data workspace and broker browser                                          |
+| Primary value   | One friendly app for many engines, organized by project                                     |
+| Differentiators | Workspace-first model, environment tags with Strict Mode, family-aware UI, local MCP server |
+| UX goal         | Clear for non-specialists, powerful for technical users                                     |
+| Delivery        | Web, npx, Docker, desktop (macOS, Linux)                                                    |
 
 ## 4. Target Users
 
-| User Group                | Needs                                                                                 |
-| ------------------------- | ------------------------------------------------------------------------------------- |
-| Backend engineers         | Manage project database connections, run SQL, inspect schemas, and update data safely |
-| Full-stack developers     | Quickly switch between app project environments and validate data behavior            |
-| Data analysts             | Query and inspect data without setting up heavy database administration tools         |
-| QA engineers              | Compare dev, test, uat, and prod-like environments while validating issues            |
-| Product and support teams | Look up data with a controlled and understandable interface                           |
-| Non-technical users       | Navigate approved database views and understand which environment they are using      |
-| DBAs and DevOps engineers | Review connections, schemas, permissions, and operational context                     |
+| User Group                | Needs                                                               |
+| ------------------------- | ------------------------------------------------------------------- |
+| Backend / full-stack devs | Run SQL, inspect schemas, edit data, switch environments            |
+| Data analysts             | Query, chart and export results                                     |
+| QA engineers              | Compare dev, test, uat data with clear environment context          |
+| Support / operations      | Look up data under production guardrails                            |
+| DBAs / DevOps             | Instance health, roles, backups, schema diff, broker administration |
+| AI-assisted developers    | Let AI clients query saved connections safely through MCP           |
 
-## 5. Supported Database Scope
+## 5. Scope
 
-| Database   | Business Purpose                                                                   |
-| ---------- | ---------------------------------------------------------------------------------- |
-| PostgreSQL | Main advanced database workflow and broadest administration support                |
-| MySQL      | Common product and web application database access                                 |
-| MariaDB    | MySQL-family database access for teams using MariaDB                               |
-| Oracle     | Enterprise database access for business systems                                    |
-| SQLite     | Local desktop database files, especially for development and lightweight use cases |
+| Area          | In scope                                                                                |
+| ------------- | --------------------------------------------------------------------------------------- |
+| Engines       | See [Database Types & Families](./modules/DATABASE_FAMILIES.md)                         |
+| SQL workflows | Quick Query, Raw Query (incl. multi-statement, charts, export), ERD, roles (PostgreSQL) |
+| NoSQL         | MongoDB documents; Redis keys, Pub/Sub, commands                                        |
+| Brokers       | Non-destructive browsing, peek/read, test publish/produce; RabbitMQ administration      |
+| Operations    | Instance Insights, Backup & Restore, Schema Diff                                        |
+| Safety        | Environment tags, Strict Mode, Safe Mode                                                |
+| Integrations  | Built-in MCP server (desktop)                                                           |
 
-## 6. Supported Platform Scope
+## 6. Default Environment Tags
 
-| Platform          | User Need                                                                                   |
-| ----------------- | ------------------------------------------------------------------------------------------- |
-| Web app           | Access OrcaQ through a browser in a hosted or local environment                             |
-| npx terminal flow | Start OrcaQ quickly without cloning the project                                             |
-| Docker            | Run OrcaQ as a self-hosted containerized service                                            |
-| Desktop app       | Use a native app experience, including desktop-only workflows such as SQLite file selection |
+| Tag     | Strict Mode | Meaning     |
+| ------- | ----------- | ----------- |
+| `local` | No          | Local       |
+| `dev`   | No          | Development |
+| `test`  | No          | Test        |
+| `uat`   | No          | UAT         |
+| `prod`  | Yes         | Production  |
 
-## 7. Core Product Model
+## 7. Business Value
 
-### Workspace
+- Less confusion when switching environments.
+- Production access is visible and deliberate (typed phrase, forced SQL preview).
+- One tool replaces separate SQL, Redis, MongoDB and broker consoles.
+- Several deployment paths for different teams.
 
-A workspace represents a project, product, customer, team, or business context. Users use workspaces to separate different areas of database work.
+## 8. Out of Scope for This BA Pack
 
-Examples:
-
-- `Customer Portal`
-- `Internal Admin`
-- `Finance Reporting`
-- `QA Sandbox`
-
-### Connection
-
-A connection belongs to one workspace and represents access to one database target. In business terms, a connection usually maps to one environment inside a project.
-
-Examples:
-
-- `Customer Portal - dev`
-- `Customer Portal - test`
-- `Customer Portal - uat`
-- `Customer Portal - prod`
-
-### Environment Tag
-
-An environment tag marks the role and risk level of a connection. Tags help users understand where they are working before running queries or changing data.
-
-Default system tags:
-
-| Tag     | Meaning                             | Risk Level |
-| ------- | ----------------------------------- | ---------- |
-| `local` | Local development database          | Low        |
-| `dev`   | Development environment             | Low        |
-| `test`  | Test environment                    | Medium     |
-| `uat`   | User acceptance testing environment | Medium     |
-| `prod`  | Production environment              | High       |
-
-## 8. Product Modules
-
-| Module                                                         | Business Description                                                              |
-| -------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| [Workspace Management](./modules/WORKSPACE.md)                 | Create and manage project-level containers for database work                      |
-| [Connection Management](./modules/CONNECTION.md)               | Create, test, edit, and organize database connections inside a workspace          |
-| [Environment Tags](./modules/ENV_TAGS.md)                      | Assign environment labels such as dev, test, uat, and prod to connections         |
-| Schema Explorer                                                | Browse database objects such as schemas, tables, views, and functions             |
-| [Quick Query](./modules/QUICK_QUERY.md)                        | Inspect and edit table data through a visual grid                                 |
-| [Raw Query](./modules/RAW_QUERY.md)                            | Write and execute SQL directly with result tabs                                   |
-| [ERD Diagram](./modules/ERD.md)                                | Understand database relationships visually                                        |
-| [Role and Permission Management](./modules/ROLE_PERMISSION.md) | Review or manage database users and access where supported                        |
-| Export                                                         | Export database data or structures where supported                                |
-| [Settings](./modules/GLOBAL_SETTINGS.md)                       | Configure editor behavior, query preferences, appearance, and AI provider options |
-| Command Palette                                                | Find and run app actions quickly                                                  |
-| [Agent Assistance](./modules/AGENT.md)                         | Support AI-assisted database workflows where configured                           |
-
-## 9. Business Value
-
-- Reduces confusion when switching between project database environments.
-- Makes production access more visible through environment tags and strict-mode warnings.
-- Gives non-backend users a more approachable path to inspect database information.
-- Supports multiple deployment paths for different team workflows.
-- Centralizes database project context into workspaces instead of disconnected connection lists.
-
-## 10. Out of Scope for This BA Pack
-
-- Detailed technical architecture.
-- API endpoint contract documentation.
-- Database-driver implementation details.
-- Test strategy and engineering release plan.
-- Enterprise access-control policy design beyond high-level role and permission needs.
+- Technical architecture and API contracts (see `docs/` and module code docs).
+- Test strategy.
+- Detailed AI agent behavior (see [Agent](./modules/AGENT.md), owned by the AI work).

@@ -64,6 +64,24 @@ describe('normalizeEditedCellValue', () => {
     ).toEqual(['java', 'spring']);
   });
 
+  it('keeps a Postgres array literal typed as text unchanged', () => {
+    expect(
+      normalizeEditedCellValue({
+        fieldType: 'point[]',
+        isObjectColumn: false,
+        value: '{"(7,8)"}',
+      })
+    ).toBe('{"(7,8)"}');
+    expect(
+      normalizeEditedCellChange({
+        fieldType: 'interval[]',
+        isObjectColumn: false,
+        oldValue: '{"1 day",02:00:00}',
+        newValue: '{"1 day",02:00:00}',
+      })
+    ).toEqual({ normalizedValue: '{"1 day",02:00:00}', hasChanged: false });
+  });
+
   it('preserves array values for array columns', () => {
     expect(
       normalizeEditedCellValue({

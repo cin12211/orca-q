@@ -169,7 +169,12 @@ const handleDeleteSession = (session: McpSession) => {
       <h4
         class="text-sm font-medium leading-7 text-primary flex items-center gap-1 mb-2"
       >
-        <Icon name="hugeicons:mcp-server" class="size-5!" /> MCP Server
+        <Icon
+          name="hugeicons:mcp-server"
+          mode="svg"
+          class="size-5! stroke-current"
+        />
+        MCP Server
       </h4>
 
       <div class="flex items-center justify-between gap-4">

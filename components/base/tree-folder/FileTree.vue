@@ -10,7 +10,11 @@ import {
   useTreeFocusItem,
 } from './hooks';
 import { createTreePersistencePlugin } from './plugins/tree-persistence';
-import type { FileNode, TreePersistenceExtension } from './types';
+import type {
+  FileNode,
+  TreePersistenceExtension,
+  TreeSortOptions,
+} from './types';
 
 interface Props {
   initExpandedIds?: string[];
@@ -32,6 +36,10 @@ interface Props {
   autoExpandOnSearch?: boolean;
   /** Rows without chevron space or icons, for lists with no nesting. */
   flat?: boolean;
+  /** Alphabetical order of siblings; an active order also disables manual reordering. */
+  sort?: TreeSortOptions | null;
+  /** Leave root nodes in data order (fixed category folders). */
+  keepRootOrder?: boolean;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -48,6 +56,8 @@ const props = withDefaults(defineProps<Props>(), {
   overscan: 10,
   searchQuery: '',
   autoExpandOnSearch: true,
+  sort: null,
+  keepRootOrder: false,
   persistenceExtension: () =>
     createTreePersistencePlugin({
       mode: 'web',

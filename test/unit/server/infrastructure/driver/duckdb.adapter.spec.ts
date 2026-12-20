@@ -12,6 +12,7 @@ import {
   vi,
 } from 'vitest';
 import { DatabaseClientType } from '~/core/constants/database-client-type';
+import { EInitializationErrorMode } from '~/core/types/entities/connection.entity';
 import { normalizeConnectionError } from '~/server/infrastructure/driver/connection-error';
 import {
   DUCKDB_UNSUPPORTED_PLATFORM_MESSAGE,
@@ -21,6 +22,7 @@ import {
   createDatabaseAdapter,
   DUCKDB_DESKTOP_ONLY_MESSAGE,
 } from '~/server/infrastructure/driver/factory';
+import { ConnectionInitializationError } from '~/server/infrastructure/driver/initialization';
 import type { RawQueryResult } from '~/server/infrastructure/driver/types';
 
 describe('DuckDbAdapter', () => {
@@ -65,6 +67,50 @@ describe('DuckDbAdapter', () => {
     adapter = new DuckDbAdapter(connection as string);
 
     await expect(adapter.verifyConnection()).resolves.toBeUndefined();
+  });
+
+  describe('initialization SQL', () => {
+    it('runs statements on every session it opens', async () => {
+      adapter = new DuckDbAdapter(':memory:', {
+        initialization: {
+          sql: 'SET threads = 1',
+          onError: EInitializationErrorMode.Stop,
+        },
+      });
+
+      const [row] = await adapter.rawQuery<{ t: unknown }>(
+        "SELECT current_setting('threads') AS t"
+      );
+
+      expect(Number(row?.t)).toBe(1);
+    });
+
+    it('stop mode rejects queries with ConnectionInitializationError', async () => {
+      adapter = new DuckDbAdapter(':memory:', {
+        initialization: {
+          sql: 'SELEC broken',
+          onError: EInitializationErrorMode.Stop,
+        },
+      });
+
+      await expect(adapter.rawQuery('SELECT 1')).rejects.toBeInstanceOf(
+        ConnectionInitializationError
+      );
+    });
+
+    it('ignore mode records warnings and keeps querying', async () => {
+      adapter = new DuckDbAdapter(':memory:', {
+        initialization: {
+          sql: 'SELEC broken',
+          onError: EInitializationErrorMode.Ignore,
+        },
+      });
+
+      await expect(adapter.rawQuery('SELECT 1 AS v')).resolves.toEqual([
+        { v: 1 },
+      ]);
+      expect(adapter.initializationWarnings).toHaveLength(1);
+    });
   });
 
   it('refuses to open on Intel Macs', async () => {
@@ -133,6 +179,69 @@ describe('DuckDbAdapter', () => {
       nested: { a: 1 },
     });
     expect(() => JSON.stringify(row)).not.toThrow();
+  });
+
+  describe('BLOB columns', () => {
+    // Bytes the escaped text form cannot carry back reliably: a backslash
+    // byte followed by "x41", a quote, a NUL and a high byte.
+    const BLOB_SQL = `SELECT '\\x5Cx41\\x27\\x00\\xFFaz'::BLOB AS b, ['\\xFF'::BLOB] AS nested`;
+    const BYTES = Buffer.from([
+      0x5c, 0x78, 0x34, 0x31, 0x27, 0x00, 0xff, 0x61, 0x7a,
+    ]);
+
+    it('returns top-level BLOBs as Buffers from rawQuery', async () => {
+      adapter = new DuckDbAdapter(':memory:');
+
+      const [row] = await adapter.rawQuery(BLOB_SQL);
+
+      expect(Buffer.isBuffer(row.b)).toBe(true);
+      expect(Buffer.compare(row.b, BYTES)).toBe(0);
+      // Nested BLOBs keep the JSON form, so the JSON view still reads them.
+      expect(row.nested).toEqual(['\\xFF']);
+    });
+
+    it('returns top-level BLOBs as Buffers from rawOut', async () => {
+      adapter = new DuckDbAdapter(':memory:');
+
+      const { rows } = await adapter.rawOut<unknown[]>(BLOB_SQL);
+
+      expect(Buffer.compare(rows[0][0] as Buffer, BYTES)).toBe(0);
+    });
+
+    it('returns top-level BLOBs as Buffers from streamResult', async () => {
+      adapter = new DuckDbAdapter(':memory:');
+
+      const rows: unknown[][] = [];
+      for await (const event of adapter.streamResult(BLOB_SQL)) {
+        if (event.type === 'rows') rows.push(...(event.rows as unknown[][]));
+      }
+
+      expect(Buffer.compare(rows[0][0] as Buffer, BYTES)).toBe(0);
+    });
+
+    it('keeps NULL and empty BLOBs apart', async () => {
+      adapter = new DuckDbAdapter(':memory:');
+
+      const [row] = await adapter.rawQuery(
+        `SELECT NULL::BLOB AS none, ''::BLOB AS empty`
+      );
+
+      expect(row.none).toBeNull();
+      expect(Buffer.isBuffer(row.empty)).toBe(true);
+      expect(row.empty).toHaveLength(0);
+    });
+
+    it('round-trips bytes written as an X literal', async () => {
+      adapter = new DuckDbAdapter(':memory:');
+
+      await adapter.rawOut('CREATE TEMP TABLE files (data BLOB)');
+      await adapter.rawOut(`INSERT INTO files VALUES (X'CAFE5C00')`);
+      const { rows } = await adapter.rawOut<unknown[]>(
+        'SELECT data FROM files'
+      );
+
+      expect((rows[0][0] as Buffer).toString('hex')).toBe('cafe5c00');
+    });
   });
 
   it('binds positional parameters', async () => {

@@ -24,6 +24,7 @@ export async function createConnectionsTable(knex: Knex): Promise<void> {
     t.text('broker').nullable();
     t.text('ssl').nullable();
     t.text('ssh').nullable();
+    t.text('initialization').nullable();
     t.text('tag_ids').nullable();
     t.text('created_at').nullable();
     t.text('updated_at').nullable();

@@ -22,9 +22,9 @@ export const useErdQueryTables = () => {
     '/api/metadata/erd',
     {
       method: 'POST',
-      body: {
+      body: computed(() => ({
         ...getConnectionParams(connectionStore.selectedConnection),
-      },
+      })),
       onResponseError({ response }) {
         toast(response?.statusText);
       },

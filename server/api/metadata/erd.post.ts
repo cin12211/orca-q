@@ -19,6 +19,7 @@ export default defineEventHandler(async event => {
     managedSqlite: body.managedSqlite,
     ssl: body.ssl,
     ssh: body.ssh,
+    initialization: body.initialization,
   });
 
   return await adapter.getErdData();

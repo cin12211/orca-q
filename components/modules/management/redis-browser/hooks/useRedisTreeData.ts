@@ -1,15 +1,29 @@
-import type { Ref } from 'vue';
+import type { ComputedRef, Ref } from 'vue';
 import type { FileNode } from '~/components/base/tree-folder/types';
+import { REDIS_KEY_DELIMITER } from '~/core/helpers/redis-key-pattern';
+import { RedisBrowserViewMode } from '~/core/stores/useRedisWorkspaceStore';
 import type { RedisKeyListItem } from '~/core/types/redis-workspace.types';
+import {
+  folderListingId,
+  type RedisKeyListing,
+  type RedisListingKind,
+} from '../utils/redisKeyListing';
+
+export type RedisMoreLoadState = 'idle' | 'loading' | 'paused' | 'error';
 
 export type RedisTreeNodeData = {
-  kind: 'group' | 'key';
+  /** `more` is the row at the end of a listing that loads the next page. */
+  kind: 'group' | 'key' | 'more';
   redisKey?: string;
   keyType?: RedisKeyType;
   ttl?: number;
   memoryUsage?: number | null;
   memoryUsageHuman?: string | null;
   keyCount?: number;
+  /** False while the listing that counted this folder is still scanning. */
+  keyCountComplete?: boolean;
+  listingId?: string;
+  loadState?: RedisMoreLoadState;
 };
 
 export enum RedisKeyType {
@@ -101,233 +115,464 @@ export function getRedisKeyIconClass(type: string) {
     : 'text-primary';
 }
 
-function getGroupNodeId(path: string) {
-  return `redis-group:${path}`;
-}
+export const GROUP_NODE_PREFIX = 'redis-group:';
+export const KEY_NODE_PREFIX = 'redis-key:';
+export const MORE_NODE_PREFIX = 'redis-more:';
+const EMPTY_SEGMENT_LABEL = '(empty)';
 
-function getKeyNodeId(key: string) {
-  return `redis-key:${key}`;
-}
+export const getGroupNodeId = (path: string) => `${GROUP_NODE_PREFIX}${path}`;
+export const getKeyNodeId = (key: string) => `${KEY_NODE_PREFIX}${key}`;
+export const getMoreNodeId = (listingId: string) =>
+  `${MORE_NODE_PREFIX}${listingId}`;
 
-function getKeyDisplayName(key: string) {
-  const segments = key.split(':').filter(Boolean);
+type RedisFileNode = FileNode<RedisTreeNodeData>;
+type RedisNodeMap = Record<string, RedisFileNode>;
 
-  if (segments.length <= 1) {
-    return key;
+const formatCount = (value: number) => value.toLocaleString('en-US');
+
+const createKeyNode = (
+  item: RedisKeyListItem,
+  parentId: string | null,
+  depth: number,
+  name: string
+): RedisFileNode => ({
+  id: getKeyNodeId(item.key),
+  parentId,
+  name: name || item.key,
+  type: 'file',
+  depth,
+  iconOpen: getRedisKeyIcon(item.type),
+  iconClose: getRedisKeyIcon(item.type),
+  iconClass: getRedisKeyIconClass(item.type),
+  data: {
+    kind: 'key',
+    redisKey: item.key,
+    keyType: normalizeRedisKeyType(item.type),
+    ttl: item.ttl,
+    memoryUsage: item.memoryUsage,
+    memoryUsageHuman: item.memoryUsageHuman,
+  },
+});
+
+const createGroupNode = (
+  path: string,
+  name: string,
+  parentId: string | null,
+  depth: number,
+  keyCount: number,
+  keyCountComplete: boolean
+): RedisFileNode => ({
+  id: getGroupNodeId(path),
+  parentId,
+  name: name || EMPTY_SEGMENT_LABEL,
+  type: 'folder',
+  depth,
+  iconOpen: GROUP_OPEN_ICON,
+  iconClose: GROUP_CLOSED_ICON,
+  children: [],
+  data: {
+    kind: 'group',
+    keyCount,
+    keyCountComplete,
+  },
+});
+
+/**
+ * `idle` means the next page loads as soon as the row is on screen (this is
+ * also how a folder starts loading when it is expanded). Only `paused` and
+ * `error` wait for a click.
+ */
+const getMoreLoadState = (
+  listing: RedisKeyListing | undefined
+): RedisMoreLoadState => {
+  if (listing?.loading) {
+    return 'loading';
   }
 
-  return segments[segments.length - 1] || key;
-}
+  if (listing?.error) {
+    return 'error';
+  }
 
-function sortChildren(
-  nodes: Record<string, FileNode<RedisTreeNodeData>>,
-  children: string[]
-) {
-  return [...children].sort((leftId, rightId) => {
-    const left = nodes[leftId];
-    const right = nodes[rightId];
+  return listing?.paused ? 'paused' : 'idle';
+};
 
-    if (left.type !== right.type) {
-      return left.type === 'folder' ? -1 : 1;
-    }
+const getMoreLabel = (
+  state: RedisMoreLoadState,
+  listing: RedisKeyListing | undefined,
+  totalKeys: number | null,
+  kind: RedisListingKind
+) => {
+  const progress =
+    listing && listing.scanned > 0 && totalKeys
+      ? ` (scanned ${formatCount(Math.min(listing.scanned, totalKeys))} of ${formatCount(totalKeys)})`
+      : '';
 
-    return left.name.localeCompare(right.name, undefined, {
-      numeric: true,
-      sensitivity: 'base',
-    });
-  });
-}
+  if (state === 'error') {
+    return 'Failed to load keys. Click to retry';
+  }
 
-export function useRedisTreeData(
-  keys: Ref<RedisKeyListItem[]>,
-  searchQuery: Ref<string>
-) {
-  const normalizedSearch = computed(() =>
-    searchQuery.value.trim().toLowerCase()
-  );
+  if (state === 'paused') {
+    return kind === 'search'
+      ? `No new matches yet${progress}. Click to keep searching`
+      : `Nothing new yet${progress}. Click to keep scanning`;
+  }
 
-  const visibleKeys = computed(() => {
-    if (!normalizedSearch.value) {
-      return keys.value;
-    }
+  if (!listing?.started) {
+    return kind === 'search' ? 'Searching…' : 'Loading…';
+  }
 
-    return keys.value.filter(item =>
-      item.key.toLowerCase().includes(normalizedSearch.value)
-    );
-  });
+  return kind === 'search'
+    ? `Searching more${progress}…`
+    : `Loading more${progress}…`;
+};
 
-  const treeState = computed(() => {
-    const nodes: Record<string, FileNode<RedisTreeNodeData>> = {};
-    const expandedFolderIds: string[] = [];
-    const groupStats = new Map<
-      string,
-      { keyCount: number; memoryUsage: number | null }
-    >();
-
-    for (const item of visibleKeys.value) {
-      const segments = item.key.split(':').filter(Boolean);
-
-      if (segments.length <= 1) {
-        const keyNodeId = getKeyNodeId(item.key);
-        const normalizedKeyType = normalizeRedisKeyType(item.type);
-
-        nodes[keyNodeId] = {
-          id: keyNodeId,
-          parentId: null,
-          name: getKeyDisplayName(item.key),
-          type: 'file',
-          depth: 0,
-          iconOpen: getRedisKeyIcon(item.type),
-          iconClose: getRedisKeyIcon(item.type),
-          iconClass: getRedisKeyIconClass(item.type),
-          data: {
-            kind: 'key',
-            redisKey: item.key,
-            keyType: normalizedKeyType,
-            ttl: item.ttl,
-            memoryUsage: item.memoryUsage,
-            memoryUsageHuman: item.memoryUsageHuman,
-          },
-        };
-        continue;
-      }
-
-      let parentId: string | null = null;
-      let currentPath = '';
-
-      for (const [index, segment] of segments.slice(0, -1).entries()) {
-        currentPath = currentPath ? `${currentPath}:${segment}` : segment;
-        const groupNodeId = getGroupNodeId(currentPath);
-
-        if (!nodes[groupNodeId]) {
-          nodes[groupNodeId] = {
-            id: groupNodeId,
-            parentId,
-            name: segment,
-            type: 'folder',
-            depth: index,
-            iconOpen: GROUP_OPEN_ICON,
-            iconClose: GROUP_CLOSED_ICON,
-            children: [],
-            data: {
-              kind: 'group',
-            },
-          };
-
-          expandedFolderIds.push(groupNodeId);
-
-          if (parentId) {
-            nodes[parentId].children = [
-              ...(nodes[parentId].children ?? []),
-              groupNodeId,
-            ];
-          }
-        }
-
-        const previousStats = groupStats.get(groupNodeId) ?? {
-          keyCount: 0,
-          memoryUsage: 0,
-        };
-
-        groupStats.set(groupNodeId, {
-          keyCount: previousStats.keyCount + 1,
-          memoryUsage:
-            previousStats.memoryUsage === null
-              ? item.memoryUsage
-              : previousStats.memoryUsage + (item.memoryUsage ?? 0),
-        });
-
-        parentId = groupNodeId;
-      }
-
-      const keyNodeId = getKeyNodeId(item.key);
-      const normalizedKeyType = normalizeRedisKeyType(item.type);
-
-      nodes[keyNodeId] = {
-        id: keyNodeId,
-        parentId,
-        name: getKeyDisplayName(item.key),
-        type: 'file',
-        depth: segments.length - 1,
-        iconOpen: getRedisKeyIcon(item.type),
-        iconClose: getRedisKeyIcon(item.type),
-        iconClass: getRedisKeyIconClass(item.type),
-        data: {
-          kind: 'key',
-          redisKey: item.key,
-          keyType: normalizedKeyType,
-          ttl: item.ttl,
-          memoryUsage: item.memoryUsage,
-          memoryUsageHuman: item.memoryUsageHuman,
-        },
-      };
-
-      if (parentId) {
-        nodes[parentId].children = [
-          ...(nodes[parentId].children ?? []),
-          keyNodeId,
-        ];
-      }
-    }
-
-    Object.values(nodes).forEach(node => {
-      if (node.type === 'folder') {
-        const stats = groupStats.get(node.id);
-
-        if (stats) {
-          node.data = {
-            ...(node.data ?? { kind: 'group' as const }),
-            keyCount: stats.keyCount,
-            memoryUsage: stats.memoryUsage,
-          };
-        }
-      }
-
-      if (node.children?.length) {
-        node.children = sortChildren(nodes, node.children);
-      }
-    });
-
-    return {
-      fileTreeData: nodes,
-      defaultFolderOpenIds: expandedFolderIds,
-    };
-  });
-
-  const flatFileTreeData = computed(() => {
-    const nodes: Record<string, FileNode<RedisTreeNodeData>> = {};
-
-    for (const item of visibleKeys.value) {
-      const keyNodeId = getKeyNodeId(item.key);
-      const normalizedKeyType = normalizeRedisKeyType(item.type);
-
-      nodes[keyNodeId] = {
-        id: keyNodeId,
-        parentId: null,
-        name: item.key,
-        type: 'file',
-        depth: -1,
-        iconOpen: getRedisKeyIcon(item.type),
-        iconClose: getRedisKeyIcon(item.type),
-        iconClass: getRedisKeyIconClass(item.type),
-        data: {
-          kind: 'key',
-          redisKey: item.key,
-          keyType: normalizedKeyType,
-          ttl: item.ttl,
-          memoryUsage: item.memoryUsage,
-          memoryUsageHuman: item.memoryUsageHuman,
-        },
-      };
-    }
-
-    return nodes;
-  });
+/** The last row of a listing that is not finished; loads its next page. */
+const createMoreNode = (
+  listingId: string,
+  listing: RedisKeyListing | undefined,
+  parentId: string | null,
+  depth: number,
+  totalKeys: number | null,
+  kind: RedisListingKind
+): RedisFileNode => {
+  const loadState = getMoreLoadState(listing);
+  const isWaitingForClick = loadState === 'paused' || loadState === 'error';
+  const icon =
+    loadState === 'error'
+      ? 'hugeicons:alert-circle'
+      : loadState === 'paused'
+        ? 'hugeicons:more-horizontal'
+        : 'hugeicons:loading-03';
 
   return {
-    visibleKeys,
-    fileTreeData: computed(() => treeState.value.fileTreeData),
-    flatFileTreeData,
-    defaultFolderOpenIds: computed(() => treeState.value.defaultFolderOpenIds),
+    id: getMoreNodeId(listingId),
+    parentId,
+    name: getMoreLabel(loadState, listing, totalKeys, kind),
+    type: 'file',
+    depth,
+    iconOpen: icon,
+    iconClose: icon,
+    iconClass: isWaitingForClick
+      ? loadState === 'error'
+        ? 'text-destructive'
+        : 'text-muted-foreground'
+      : 'animate-spin text-muted-foreground',
+    data: {
+      kind: 'more',
+      listingId,
+      loadState,
+    },
+  };
+};
+
+const needsMoreNode = (listing: RedisKeyListing | undefined) =>
+  !listing || !listing.done;
+
+/**
+ * Lazy tree: the root listing and every expanded folder's own listing.
+ * A folder that was never expanded only gets a placeholder child, which
+ * shows as "Loading…" the moment it opens.
+ */
+export function buildLazyRedisTree(
+  listings: Map<string, RedisKeyListing>,
+  rootListingId: string,
+  totalKeys: number | null
+): RedisNodeMap {
+  const nodes: RedisNodeMap = {};
+
+  const addListing = (
+    listingId: string,
+    listing: RedisKeyListing | undefined,
+    parentId: string | null,
+    depth: number
+  ): string[] => {
+    const children: string[] = [];
+
+    if (listing) {
+      for (const path of listing.folderOrder) {
+        const folder = listing.folders.get(path);
+
+        if (!folder) {
+          continue;
+        }
+
+        const groupNode = createGroupNode(
+          path,
+          folder.name,
+          parentId,
+          depth,
+          folder.keyCount,
+          listing.done
+        );
+        nodes[groupNode.id] = groupNode;
+        children.push(groupNode.id);
+
+        const childListingId = folderListingId(path);
+        groupNode.children = addListing(
+          childListingId,
+          listings.get(childListingId),
+          groupNode.id,
+          depth + 1
+        );
+      }
+
+      for (const key of listing.keyOrder) {
+        const item = listing.keys.get(key);
+
+        if (!item) {
+          continue;
+        }
+
+        const keyNode = createKeyNode(
+          item,
+          parentId,
+          depth,
+          key.slice(listing.prefix.length)
+        );
+        nodes[keyNode.id] = keyNode;
+        children.push(keyNode.id);
+      }
+    }
+
+    if (needsMoreNode(listing)) {
+      const moreNode = createMoreNode(
+        listingId,
+        listing,
+        parentId,
+        depth,
+        totalKeys,
+        'tree'
+      );
+      nodes[moreNode.id] = moreNode;
+      children.push(moreNode.id);
+    }
+
+    return children;
+  };
+
+  addListing(rootListingId, listings.get(rootListingId), null, 0);
+
+  return nodes;
+}
+
+interface SearchTreeFolder {
+  path: string;
+  name: string;
+  depth: number;
+  keyCount: number;
+  folders: Map<string, SearchTreeFolder>;
+  keys: RedisKeyListItem[];
+}
+
+/**
+ * Tree of search matches. Every folder here comes from the matches
+ * themselves, so it is complete for what was found and needs no lazy load.
+ * Empty segments are kept (`a::b` sits in folder `a` > `(empty)`) so a folder
+ * path always equals the real key prefix.
+ */
+export function buildSearchRedisTree(
+  listing: RedisKeyListing | undefined,
+  listingId: string,
+  totalKeys: number | null,
+  delimiter = REDIS_KEY_DELIMITER
+): RedisNodeMap {
+  const nodes: RedisNodeMap = {};
+  const root: SearchTreeFolder = {
+    path: '',
+    name: '',
+    depth: -1,
+    keyCount: 0,
+    folders: new Map(),
+    keys: [],
+  };
+
+  for (const key of listing?.keyOrder ?? []) {
+    const item = listing?.keys.get(key);
+
+    if (!item) {
+      continue;
+    }
+
+    const segments = key.split(delimiter);
+    let folder = root;
+
+    for (let index = 0; index < segments.length - 1; index += 1) {
+      const path = segments.slice(0, index + 1).join(delimiter);
+      let child = folder.folders.get(path);
+
+      if (!child) {
+        child = {
+          path,
+          name: segments[index],
+          depth: index,
+          keyCount: 0,
+          folders: new Map(),
+          keys: [],
+        };
+        folder.folders.set(path, child);
+      }
+
+      child.keyCount += 1;
+      folder = child;
+    }
+
+    folder.keys.push(item);
+  }
+
+  const complete = !!listing?.done;
+
+  const emit = (folder: SearchTreeFolder, parentId: string | null) => {
+    const children: string[] = [];
+    const depth = folder.depth + 1;
+
+    for (const child of folder.folders.values()) {
+      const groupNode = createGroupNode(
+        child.path,
+        child.name,
+        parentId,
+        depth,
+        child.keyCount,
+        complete
+      );
+      nodes[groupNode.id] = groupNode;
+      children.push(groupNode.id);
+      groupNode.children = emit(child, groupNode.id);
+    }
+
+    for (const item of folder.keys) {
+      const segments = item.key.split(delimiter);
+      const keyNode = createKeyNode(
+        item,
+        parentId,
+        depth,
+        segments[segments.length - 1] ?? ''
+      );
+      nodes[keyNode.id] = keyNode;
+      children.push(keyNode.id);
+    }
+
+    return children;
+  };
+
+  emit(root, null);
+
+  if (needsMoreNode(listing)) {
+    const moreNode = createMoreNode(
+      listingId,
+      listing,
+      null,
+      0,
+      totalKeys,
+      'search'
+    );
+    nodes[moreNode.id] = moreNode;
+  }
+
+  return nodes;
+}
+
+/** List view: full key names, one row each, plus the "load more" row. */
+export function buildFlatRedisList(
+  listing: RedisKeyListing | undefined,
+  listingId: string,
+  totalKeys: number | null,
+  kind: RedisListingKind
+): RedisNodeMap {
+  const nodes: RedisNodeMap = {};
+
+  for (const key of listing?.keyOrder ?? []) {
+    const item = listing?.keys.get(key);
+
+    if (!item) {
+      continue;
+    }
+
+    const keyNode = createKeyNode(item, null, -1, item.key);
+    nodes[keyNode.id] = keyNode;
+  }
+
+  if (needsMoreNode(listing)) {
+    const moreNode = createMoreNode(
+      listingId,
+      listing,
+      null,
+      -1,
+      totalKeys,
+      kind
+    );
+    nodes[moreNode.id] = moreNode;
+  }
+
+  return nodes;
+}
+
+export interface UseRedisTreeDataSource {
+  kind: ComputedRef<RedisListingKind>;
+  version: Ref<number>;
+  activeListingId: ComputedRef<string>;
+  totalKeys: Ref<number | null>;
+  getListings: () => Map<string, RedisKeyListing>;
+}
+
+/**
+ * Node maps for the tree and list views, built from the lazy listings.
+ * Only the view on screen is built. The maps are marked raw: the tree only
+ * needs a new map per change, not deep reactivity on thousands of nodes.
+ */
+export function useRedisTreeData(
+  source: UseRedisTreeDataSource,
+  viewMode: Ref<RedisBrowserViewMode>
+) {
+  const nodeMap = computed<RedisNodeMap>(() => {
+    void source.version.value;
+    const listings = source.getListings();
+    const listingId = source.activeListingId.value;
+    const listing = listings.get(listingId);
+    const totalKeys = source.totalKeys.value;
+
+    if (viewMode.value === RedisBrowserViewMode.List) {
+      return markRaw(
+        buildFlatRedisList(listing, listingId, totalKeys, source.kind.value)
+      );
+    }
+
+    if (source.kind.value === 'search') {
+      return markRaw(buildSearchRedisTree(listing, listingId, totalKeys));
+    }
+
+    return markRaw(buildLazyRedisTree(listings, listingId, totalKeys));
+  });
+
+  const isTreeView = computed(
+    () => viewMode.value !== RedisBrowserViewMode.List
+  );
+
+  const emptyNodes: RedisNodeMap = markRaw({});
+
+  const visibleKeyCount = computed(() => {
+    void source.version.value;
+    const listings = source.getListings();
+    let count = 0;
+
+    listings.forEach(listing => {
+      count += listing.keys.size;
+    });
+
+    return count;
+  });
+
+  const hasRows = computed(() =>
+    Object.values(nodeMap.value).some(node => node.data?.kind !== 'more')
+  );
+
+  return {
+    fileTreeData: computed(() =>
+      isTreeView.value ? nodeMap.value : emptyNodes
+    ),
+    flatFileTreeData: computed(() =>
+      isTreeView.value ? emptyNodes : nodeMap.value
+    ),
+    visibleKeyCount,
+    hasRows,
   };
 }

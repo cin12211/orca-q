@@ -202,6 +202,8 @@ export const useAppConfigStore = defineStore('app-config-store', () => {
 
   // Desktop update settings
   const autoDownloadUpdates = ref<boolean>(true);
+  // Ask before Cmd+Q / Ctrl+Q quits the desktop app
+  const confirmBeforeQuit = ref<boolean>(true);
 
   // Built-in MCP server settings (desktop only)
   const mcpServerConfigs = reactive<McpServerConfigs>({
@@ -364,6 +366,7 @@ export const useAppConfigStore = defineStore('app-config-store', () => {
       aiReasoningEffort: aiReasoningEffort.value,
       quickQuerySafeModeEnabled: quickQuerySafeModeEnabled.value,
       autoDownloadUpdates: autoDownloadUpdates.value,
+      confirmBeforeQuit: confirmBeforeQuit.value,
       spaceDisplay: spaceDisplay.value,
       erdLayoutAlgorithm: erdLayoutAlgorithm.value,
       tableAppearanceConfigs,
@@ -393,6 +396,7 @@ export const useAppConfigStore = defineStore('app-config-store', () => {
     aiReasoningEffort.value = normalized.aiReasoningEffort;
     quickQuerySafeModeEnabled.value = normalized.quickQuerySafeModeEnabled;
     autoDownloadUpdates.value = normalized.autoDownloadUpdates;
+    confirmBeforeQuit.value = normalized.confirmBeforeQuit;
     spaceDisplay.value = normalized.spaceDisplay;
     erdLayoutAlgorithm.value = normalized.erdLayoutAlgorithm;
     Object.assign(tableAppearanceConfigs, normalized.tableAppearanceConfigs);
@@ -464,6 +468,7 @@ export const useAppConfigStore = defineStore('app-config-store', () => {
     syncAiSelection,
     quickQuerySafeModeEnabled,
     autoDownloadUpdates,
+    confirmBeforeQuit,
     mcpServerConfigs,
     settingsNavigation,
     setSettingsActiveNav,

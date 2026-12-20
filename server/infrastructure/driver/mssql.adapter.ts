@@ -4,11 +4,12 @@ import { Request, TYPES, type Connection as TediousConnection } from 'tedious';
 import type { ColumnMetadata } from 'tedious/lib/token/colmetadata-token-parser';
 import { DatabaseClientType } from '~/core/constants/database-client-type';
 import type { DatabaseField } from '~/core/types';
-import { BaseDatabaseAdapter } from './base.adapter';
+import { BaseDatabaseAdapter, type InitializationState } from './base.adapter';
+import { withInitializationPool } from './initialization';
 import { normalizeMssqlConnection } from './mssql/connection';
 import { mapArrayRowsToObjects } from './result-rows';
 import { assertMinimumServerVersion } from './server-version';
-import type { RawQueryResult } from './types';
+import type { DatabaseAdapterOptions, RawQueryResult } from './types';
 
 interface TediousColumnValue {
   value: unknown;
@@ -48,13 +49,22 @@ function toDatabaseFields(columns: ColumnMetadata[]): DatabaseField[] {
   }));
 }
 
-function normalizeColumnValue(value: unknown): unknown {
-  // Binary columns arrive as Buffers; show them the way SSMS does.
-  if (Buffer.isBuffer(value)) {
-    return `0x${value.toString('hex').toUpperCase()}`;
-  }
+/** Column types that hold plain bytes (binary, varbinary, image). */
+const MSSQL_BYTE_TYPES = new Set(['Binary', 'VarBinary', 'Image']);
 
-  return value;
+export function normalizeMssqlColumnValue(
+  value: unknown,
+  metadata?: ColumnMetadata
+): unknown {
+  if (!Buffer.isBuffer(value)) return value;
+
+  // Byte columns stay Buffers, like every other driver's binary values, so
+  // the grid shows them as binary and saves edits as a `0x...` literal.
+  if (MSSQL_BYTE_TYPES.has(metadata?.type?.name ?? '')) return value;
+
+  // Other bytes (geometry, geography, hierarchyid, ...) are shown the way
+  // SSMS does.
+  return `0x${value.toString('hex').toUpperCase()}`;
 }
 
 /** First keyword of a statement, ignoring leading comments (e.g. `SELECT`). */
@@ -159,7 +169,9 @@ export function runMssqlRequest(
     });
 
     request.on('row', (columns: TediousColumnValue[]) => {
-      const row = columns.map(column => normalizeColumnValue(column.value));
+      const row = columns.map(column =>
+        normalizeMssqlColumnValue(column.value, column.metadata)
+      );
 
       if (stream) {
         stream.onRow(row);
@@ -197,16 +209,33 @@ export function runMssqlRequest(
  * knex's own `raw()` merges the rows of all result sets into one array.
  */
 export class MssqlAdapter extends BaseDatabaseAdapter {
-  constructor(connection: string | Knex.Config['connection']) {
+  constructor(
+    connection: string | Knex.Config['connection'],
+    options: DatabaseAdapterOptions = {}
+  ) {
     const normalizedConnection = normalizeMssqlConnection(connection);
+    const initializationState: InitializationState = { warnings: [] };
     const knexInstance = knex({
       client: DatabaseClientType.MSSQL,
       connection: normalizedConnection as unknown as Knex.Config['connection'],
-      pool: {
-        min: 1,
-        max: 10,
-        idleTimeoutMillis: 5 * 60 * 1000,
-      },
+      pool: withInitializationPool(
+        {
+          min: 1,
+          max: 10,
+          idleTimeoutMillis: 5 * 60 * 1000,
+        },
+        options.initialization,
+        (conn: TediousConnection, sql) =>
+          new Promise<void>((resolve, reject) => {
+            conn.execSqlBatch(
+              new Request(sql, error => (error ? reject(error) : resolve()))
+            );
+          }),
+        warnings => {
+          initializationState.warnings = warnings;
+        },
+        (conn: TediousConnection) => conn.close()
+      ),
       log: {
         warn(message) {
           console.warn('[MssqlAdapter]', message);
@@ -228,6 +257,7 @@ export class MssqlAdapter extends BaseDatabaseAdapter {
       normalizedConnection as unknown as Knex.Config['connection'],
       knexInstance
     );
+    this.initializationState = initializationState;
   }
 
   override async verifyConnection(): Promise<void> {

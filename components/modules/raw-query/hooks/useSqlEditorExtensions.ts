@@ -1,6 +1,4 @@
 import { storeToRefs } from 'pinia';
-import { acceptCompletion, startCompletion } from '@codemirror/autocomplete';
-import { sql } from '@codemirror/lang-sql';
 import { lintGutter } from '@codemirror/lint';
 import { Compartment } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
@@ -8,11 +6,13 @@ import { sqlExtension } from '@marimo-team/codemirror-sql';
 import type BaseCodeEditor from '~/components/base/code-editor/BaseCodeEditor.vue';
 import { SQLDialectSupport } from '~/components/base/code-editor/constants';
 import {
+  createSqlLanguage,
   currentStatementLineGutterExtension,
   currentStatementLineHighlightExtension,
   redis,
   shortCutExecuteCurrentStatement,
   sqlAutoCompletion,
+  sqlCompletionKeymap,
   type SyntaxTreeNodeData,
 } from '~/components/base/code-editor/extensions';
 import {
@@ -21,15 +21,11 @@ import {
 } from '~/components/base/code-editor/states/sqlParserConfig';
 import {
   getCurrentStatement,
-  pgKeywordCompletion,
   rawQueryEditorFormat,
   sqlParserConfigField,
   updateSqlParserConfigEffect,
 } from '~/components/base/code-editor/utils';
-import {
-  DatabaseClientType,
-  isPostgresCompatibleClientType,
-} from '~/core/constants/database-client-type';
+import { DatabaseClientType } from '~/core/constants/database-client-type';
 import { useSchemaStore } from '~/core/stores';
 import type { Connection } from '~/core/stores';
 import type { EditorCursor } from '../types';
@@ -107,14 +103,8 @@ export function useSqlEditorExtensions({
   const sqlHoverCompartment = new Compartment();
 
   const buildSqlLanguageExtension = () =>
-    sql({
-      dialect: resolveHighlightDialect(connection?.value?.type),
-      upperCaseKeywords: true,
-      keywordCompletion:
-        !connection?.value?.type ||
-        isPostgresCompatibleClientType(connection.value.type)
-          ? pgKeywordCompletion
-          : undefined,
+    createSqlLanguage({
+      dbType: connection?.value?.type,
       schema: schemaConfig.value.schema,
       defaultSchema: schemaConfig.value.defaultSchema,
     });
@@ -226,9 +216,8 @@ export function useSqlEditorExtensions({
         },
         preventDefault: true,
       },
-      { key: 'Mod-i', run: startCompletion },
-      { key: 'Tab', run: acceptCompletion },
     ]),
+    sqlCompletionKeymap,
 
     sqlCompartment.of(buildLanguageExtension()),
     sqlCompletionCompartment.of(buildCompletionExtension()),

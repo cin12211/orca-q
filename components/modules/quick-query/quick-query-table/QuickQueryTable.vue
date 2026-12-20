@@ -30,6 +30,7 @@ const props = defineProps<{
   currentSchemaName: string;
   selectedRows: RowData[];
   isViewOnly?: boolean;
+  dbType?: string;
 }>();
 
 const emit = defineEmits<{
@@ -95,6 +96,7 @@ const { columnDefs } = useQuickQueryColumnDefs({
   isViewOnly: toRef(props, 'isViewOnly'),
   currentTableName: toRef(props, 'currentTableName'),
   currentSchemaName: toRef(props, 'currentSchemaName'),
+  dbType: toRef(props, 'dbType'),
   isHaveRelationByFieldName: props.isHaveRelationByFieldName,
   onUpdateOrderBy: value => emit('update:orderBy', value),
   onOpenBackReferencedTableModal: value =>

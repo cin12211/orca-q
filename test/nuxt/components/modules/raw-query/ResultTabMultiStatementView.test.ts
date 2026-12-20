@@ -124,15 +124,19 @@ describe('ResultTabMultiStatementView', () => {
       global: { plugins: [pinia], stubs },
     });
 
-  it('summarises the run and shows the view-only note', () => {
+  it('summarises the run with the view-only note behind an info icon', () => {
     const wrapper = mountView();
 
     expect(
       wrapper.get('[data-testid="raw-query-multi-statement-summary"]').text()
     ).toBe('4 statements · 2 succeeded · 1 failed · 1 skipped');
-    expect(
-      wrapper.get('[data-testid="raw-query-multi-statement-note"]').text()
-    ).toBe(MULTI_STATEMENT_VIEW_ONLY_NOTE);
+
+    const note = wrapper.get('[data-testid="raw-query-multi-statement-note"]');
+
+    // An icon button next to the summary, not a banner line of text.
+    expect(note.element.tagName).toBe('BUTTON');
+    expect(note.attributes('aria-label')).toBe(MULTI_STATEMENT_VIEW_ONLY_NOTE);
+    expect(note.text()).toBe('');
   });
 
   it('stacks one block per statement, in order, with its status', () => {

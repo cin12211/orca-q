@@ -231,3 +231,45 @@ export const isSqliteConnectionDisabled = (
     connection.type === DatabaseClientType.SQLITE3 && !sqlite3ConnectionsEnabled
   );
 };
+
+/** Placeholder of the Initialization SQL editor. */
+export const INITIALIZATION_SQL_PLACEHOLDER =
+  "SET app.tenant_id = 'my-tenant-id';";
+
+/** Help-text example of Initialization SQL, per database type. */
+export const INITIALIZATION_SQL_EXAMPLES: Partial<
+  Record<DatabaseClientType, { description: string; sql: string }>
+> = {
+  [DatabaseClientType.POSTGRES]: {
+    description: 'set the tenant for Row-Level Security',
+    sql: "SET app.tenant_id = 'my-tenant-id';",
+  },
+  [DatabaseClientType.COCKROACHDB]: {
+    description: 'set the session time zone',
+    sql: "SET TIME ZONE 'UTC';",
+  },
+  [DatabaseClientType.MYSQL]: {
+    description: 'set a session variable',
+    sql: "SET @tenant_id = 'my-tenant-id';",
+  },
+  [DatabaseClientType.MARIADB]: {
+    description: 'set a session variable',
+    sql: "SET @tenant_id = 'my-tenant-id';",
+  },
+  [DatabaseClientType.MSSQL]: {
+    description: 'set the tenant in the session context',
+    sql: "EXEC sp_set_session_context 'tenant_id', 'my-tenant-id';",
+  },
+  [DatabaseClientType.ORACLE]: {
+    description: 'set the client identifier',
+    sql: "BEGIN DBMS_SESSION.SET_IDENTIFIER('my-tenant-id'); END;",
+  },
+  [DatabaseClientType.SQLITE3]: {
+    description: 'turn on foreign keys',
+    sql: 'PRAGMA foreign_keys = ON;',
+  },
+  [DatabaseClientType.DUCKDB]: {
+    description: 'limit the threads of each session',
+    sql: 'SET threads = 4;',
+  },
+};

@@ -318,4 +318,138 @@ describe('FileTree', () => {
     expect((wrapper.vm as any).isExpandedAll).toBe(false);
     expect(wrapper.text()).not.toContain('index.ts');
   });
+
+  describe('sort', () => {
+    const folder = (
+      id: string,
+      parentId: string | null,
+      children: string[]
+    ): FileNode => ({
+      id,
+      parentId,
+      name: id,
+      type: 'folder',
+      depth: 0,
+      children,
+    });
+    const file = (id: string, parentId: string | null): FileNode => ({
+      id,
+      parentId,
+      name: id,
+      type: 'file',
+      depth: 0,
+    });
+
+    // b/ { y/ { 2, 1 }, x }, a/ { d, c }
+    const buildData = (): Record<string, FileNode> => ({
+      b: folder('b', null, ['y', 'x']),
+      y: folder('y', 'b', ['2', '1']),
+      '2': file('2', 'y'),
+      '1': file('1', 'y'),
+      x: file('x', 'b'),
+      a: folder('a', null, ['d', 'c']),
+      d: file('d', 'a'),
+      c: file('c', 'a'),
+    });
+
+    const rowNames = (wrapper: ReturnType<typeof mountTree>) =>
+      wrapper
+        .findAll('.tree-row')
+        .map(row => row.attributes('data-testid')?.replace('tree-row-', ''));
+
+    const mountSorted = async (
+      sort: { order: 'asc' | 'desc' | null; depth: number | null },
+      extra: Record<string, unknown> = {}
+    ) => {
+      const wrapper = mountTree({
+        initialData: buildData(),
+        storageKey: `sort-test-${Math.random()}`,
+        sort: { foldersFirst: true, ...sort },
+        ...extra,
+      } as any);
+      await wrapper.vm.$nextTick();
+      await (wrapper.vm as any).expandAll();
+      await wrapper.vm.$nextTick();
+      return wrapper;
+    };
+
+    it('keeps the data order without a sort', async () => {
+      const wrapper = await mountSorted({ order: null, depth: null });
+      expect(rowNames(wrapper)).toEqual([
+        'b',
+        'y',
+        '2',
+        '1',
+        'x',
+        'a',
+        'd',
+        'c',
+      ]);
+    });
+
+    it('sorts every level', async () => {
+      const wrapper = await mountSorted({ order: 'asc', depth: null });
+      expect(rowNames(wrapper)).toEqual([
+        'a',
+        'c',
+        'd',
+        'b',
+        'y',
+        '1',
+        '2',
+        'x',
+      ]);
+    });
+
+    it('sorts only the first N levels', async () => {
+      const wrapper = await mountSorted({ order: 'asc', depth: 2 });
+      // Levels 1 and 2 sorted, level 3 (inside y) keeps 2, 1
+      expect(rowNames(wrapper)).toEqual([
+        'a',
+        'c',
+        'd',
+        'b',
+        'y',
+        '2',
+        '1',
+        'x',
+      ]);
+    });
+
+    it('counts levels below the root when root order is kept', async () => {
+      const wrapper = await mountSorted(
+        { order: 'asc', depth: 1 },
+        { keepRootOrder: true }
+      );
+      expect(rowNames(wrapper)).toEqual([
+        'b',
+        'y',
+        '2',
+        '1',
+        'x',
+        'a',
+        'c',
+        'd',
+      ]);
+    });
+
+    it('re-sorts after the data changes in place', async () => {
+      const data = buildData();
+      const wrapper = mountTree({
+        initialData: data,
+        storageKey: `sort-test-${Math.random()}`,
+        sort: { order: 'asc', foldersFirst: true, depth: null },
+      } as any);
+      await wrapper.vm.$nextTick();
+      await (wrapper.vm as any).expandAll();
+      await wrapper.vm.$nextTick();
+
+      data.a.children!.push('b0');
+      data.b0 = file('b0', 'a');
+      await wrapper.setProps({ initialData: { ...data } });
+      await wrapper.vm.$nextTick();
+
+      expect(rowNames(wrapper).slice(0, 4)).toEqual(['a', 'b0', 'c', 'd']);
+    });
+  });
 });
