@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import type { HTMLAttributes } from 'vue';
 import { computed } from 'vue';
-import { BrainIcon, ChevronDownIcon } from '@lucide/vue';
 import { CollapsibleTrigger } from '@/components/ui/collapsible';
 import { cn } from '@/lib/utils';
+import { hugeicon } from '../hugeicon';
 import { Shimmer } from '../shimmer';
 import { useReasoningContext } from './context';
+
+const BrainIcon = hugeicon('ai-brain-01');
+const ChevronDownIcon = hugeicon('arrow-down-01');
 
 interface Props {
   class?: HTMLAttributes['class'];

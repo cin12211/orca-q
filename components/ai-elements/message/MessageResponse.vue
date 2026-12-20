@@ -5,6 +5,7 @@ import 'katex/dist/katex.min.css';
 import { Markdown } from 'vue-stream-markdown';
 import 'vue-stream-markdown/index.css';
 import { cn } from '@/lib/utils';
+import { MARKDOWN_ICONS } from './markdownIcons';
 import { useMarkdownExtensions } from './useMarkdownExtensions';
 
 interface Props {
@@ -36,6 +37,7 @@ const { extensions } = useMarkdownExtensions();
   <Markdown
     :content="md"
     :extensions="extensions"
+    :icons="MARKDOWN_ICONS"
     :class="
       cn(
         'size-full [&>*:first-child]:mt-0! [&>*:last-child]:mb-0!',

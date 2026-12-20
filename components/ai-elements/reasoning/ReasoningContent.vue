@@ -6,6 +6,7 @@ import { Markdown } from 'vue-stream-markdown';
 import 'vue-stream-markdown/index.css';
 import { CollapsibleContent } from '@/components/ui/collapsible';
 import { cn } from '@/lib/utils';
+import { MARKDOWN_ICONS } from '../message/markdownIcons';
 import { useMarkdownExtensions } from '../message/useMarkdownExtensions';
 
 interface Props {
@@ -45,6 +46,6 @@ const { extensions } = useMarkdownExtensions();
       )
     "
   >
-    <Markdown :content="md" :extensions="extensions" />
+    <Markdown :content="md" :extensions="extensions" :icons="MARKDOWN_ICONS" />
   </CollapsibleContent>
 </template>

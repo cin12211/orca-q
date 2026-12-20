@@ -2,14 +2,14 @@
 <script setup lang="ts">
 import type { Component } from 'vue';
 import { computed } from 'vue';
-import {
-  CheckCircleIcon,
-  CircleIcon,
-  ClockIcon,
-  XCircleIcon,
-} from '@lucide/vue';
 import type { DynamicToolUIPart, ToolUIPart } from 'ai';
 import { Badge } from '@/components/ui/badge';
+import { hugeicon } from '../hugeicon';
+
+const CheckCircleIcon = hugeicon('checkmark-circle-02');
+const CircleIcon = hugeicon('circle');
+const ClockIcon = hugeicon('clock-01');
+const XCircleIcon = hugeicon('cancel-circle');
 
 export type ToolPart = ToolUIPart | DynamicToolUIPart;
 

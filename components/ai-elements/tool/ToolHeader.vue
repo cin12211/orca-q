@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import type { HTMLAttributes } from 'vue';
 import { computed } from 'vue';
-import { ChevronDownIcon, WrenchIcon } from '@lucide/vue';
 import type { DynamicToolUIPart, ToolUIPart } from 'ai';
 import { CollapsibleTrigger } from '@/components/ui/collapsible';
 import { cn } from '@/lib/utils';
+import { hugeicon } from '../hugeicon';
 import StatusBadge from './ToolStatusBadge.vue';
+
+const ChevronDownIcon = hugeicon('arrow-down-01');
+const WrenchIcon = hugeicon('wrench-01');
 
 type ToolHeaderProps = {
   title?: string;

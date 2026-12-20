@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { ChevronRightIcon } from '@lucide/vue';
 import { Button } from '@/components/ui/button';
+import { hugeicon } from '../hugeicon';
 import { useMessageBranchContext } from './context';
+
+const ChevronRightIcon = hugeicon('arrow-right-01');
 
 const { goToNext, totalBranches } = useMessageBranchContext();
 </script>

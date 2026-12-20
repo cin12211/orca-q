@@ -49,7 +49,7 @@ function onLeave(el: Element) {
       {{ props.label }}
 
       <Icon
-        name="lucide:chevron-down"
+        name="hugeicons:arrow-down-01"
         class="ml-auto size-4 transition-transform duration-300"
         :class="{ 'rotate-180': isOpen }"
       />

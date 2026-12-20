@@ -20,28 +20,27 @@ const handleOpenPreview = () => {
   }
 };
 
-//TODO: fix convert to use hugeicons
 const formatIcon = computed(() => {
   switch (props.data.format) {
     case 'json':
-      return 'lucide:braces';
+      return 'hugeicons:braces';
     case 'sql':
-      return 'lucide:database';
+      return 'hugeicons:database-01';
     case 'markdown':
-      return 'lucide:file-text';
+      return 'hugeicons:file-02';
     case 'xml':
-      return 'lucide:code-xml';
+      return 'hugeicons:xml-01';
     case 'yaml':
-      return 'lucide:settings-2';
+      return 'hugeicons:file-script';
     case 'html':
-      return 'lucide:globe';
+      return 'hugeicons:html-5';
     case 'tsv':
     case 'csv':
-      return 'lucide:table-2';
+      return 'hugeicons:csv-01';
     case 'txt':
-      return 'lucide:file';
+      return 'hugeicons:txt-01';
     default:
-      return 'lucide:file-text';
+      return 'hugeicons:file-01';
   }
 });
 

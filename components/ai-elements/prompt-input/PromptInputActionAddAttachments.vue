@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { ImageIcon } from '@lucide/vue';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
+import { hugeicon } from '../hugeicon';
 import { usePromptInput } from './context';
+
+const ImageIcon = hugeicon('image-01');
 
 type PromptInputActionAddAttachmentsProps = InstanceType<
   typeof DropdownMenuItem

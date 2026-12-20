@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import type { HTMLAttributes } from 'vue';
-import { ChevronDownIcon } from '@lucide/vue';
 import { CollapsibleTrigger } from '@/components/ui/collapsible';
 import { cn } from '@/lib/utils';
+import { hugeicon } from '../hugeicon';
+
+const ChevronDownIcon = hugeicon('arrow-down-01');
 
 const props = defineProps<{
   count: number;

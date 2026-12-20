@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import type { HTMLAttributes } from 'vue';
-import { BookIcon } from '@lucide/vue';
 import { cn } from '@/lib/utils';
+import { hugeicon } from '../hugeicon';
+
+const BookIcon = hugeicon('book-open-01');
 
 const props = defineProps<{
   href: string;

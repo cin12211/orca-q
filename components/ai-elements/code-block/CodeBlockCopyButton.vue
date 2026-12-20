@@ -2,10 +2,13 @@
 import { reactiveOmit } from '@vueuse/core';
 import type { HTMLAttributes } from 'vue';
 import { computed, onBeforeUnmount, ref } from 'vue';
-import { CheckIcon, CopyIcon } from '@lucide/vue';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { hugeicon } from '../hugeicon';
 import { useCodeBlockContext } from './context';
+
+const CheckIcon = hugeicon('tick-02');
+const CopyIcon = hugeicon('copy-01');
 
 type CodeBlockCopyButtonProps = InstanceType<typeof Button>['$props'];
 

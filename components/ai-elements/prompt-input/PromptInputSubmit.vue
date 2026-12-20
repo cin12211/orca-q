@@ -2,15 +2,15 @@
 // import type { InputGroupButtonVariants } from '@/components/ui/input-group'
 import type { HTMLAttributes } from 'vue';
 import { computed } from 'vue';
-import {
-  CornerDownLeftIcon,
-  Loader2Icon,
-  SquareIcon,
-  XIcon,
-} from '@lucide/vue';
 import type { ChatStatus } from 'ai';
 import { InputGroupButton } from '@/components/ui/input-group';
 import { cn } from '@/lib/utils';
+import { hugeicon } from '../hugeicon';
+
+const CornerDownLeftIcon = hugeicon('arrow-turn-backward');
+const Loader2Icon = hugeicon('loading-03');
+const SquareIcon = hugeicon('stop');
+const XIcon = hugeicon('cancel-01');
 
 type InputGroupButtonProps = InstanceType<typeof InputGroupButton>['$props'];
 

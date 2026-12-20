@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import type { HTMLAttributes } from 'vue';
 import { onMounted, onUnmounted, ref } from 'vue';
-import { MicIcon } from '@lucide/vue';
 import { cn } from '@/lib/utils';
+import { hugeicon } from '../hugeicon';
 import PromptInputButton from './PromptInputButton.vue';
 import { usePromptInput } from './context';
+
+const MicIcon = hugeicon('mic-01');
 
 interface SpeechRecognition extends EventTarget {
   continuous: boolean;

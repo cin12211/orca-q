@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import type { HTMLAttributes } from 'vue';
-import { PlusIcon } from '@lucide/vue';
 import { DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { hugeicon } from '../hugeicon';
 import PromptInputButton from './PromptInputButton.vue';
+
+const PlusIcon = hugeicon('plus-sign');
 
 type DropdownMenuTriggerProps = InstanceType<
   typeof DropdownMenuTrigger
