@@ -15,8 +15,11 @@ import {
   copyFileSync,
   rmSync,
   readdirSync,
+  readFileSync,
   statSync,
+  mkdtempSync,
 } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -73,6 +76,51 @@ function copyResolvedDirectory(source, target) {
 copyResolvedDirectory(join(ROOT, '.output'), ELECTRON_RUNTIME_DIR);
 
 log(`  Runtime server scripts ready at ${ELECTRON_RUNTIME_DIR}/`);
+
+// ─── Step 2b: Native libsql bindings for every packaged arch ─────────────
+// AI chat memory uses libsql, which loads its native binary with a computed
+// `require(`@libsql/${target}`)`. The Nitro tracer cannot follow that, and
+// the build machine only has its own arch installed, while one runtime
+// folder is packaged for several archs (macOS arm64 and x64). Fetch each
+// target's package from npm and place it next to libsql.
+const LIBSQL_TARGETS = {
+  darwin: ['darwin-arm64', 'darwin-x64'],
+  linux: ['linux-x64-gnu'],
+  win32: ['win32-x64-msvc'],
+};
+
+function stageLibsqlBindings() {
+  const serverModules = join(ELECTRON_RUNTIME_DIR, 'server', 'node_modules');
+  const libsqlPackage = join(serverModules, 'libsql', 'package.json');
+  if (!existsSync(libsqlPackage)) {
+    throw new Error('libsql is missing from the Nitro output');
+  }
+  const { version } = JSON.parse(readFileSync(libsqlPackage, 'utf8'));
+  const targets = LIBSQL_TARGETS[process.platform] ?? [];
+  const packDir = mkdtempSync(join(tmpdir(), 'orcaq-libsql-'));
+
+  for (const target of targets) {
+    const name = `@libsql/${target}`;
+    const destination = join(serverModules, '@libsql', target);
+    rmSync(destination, { recursive: true, force: true });
+    mkdirSync(destination, { recursive: true });
+    const tarball = execSync(
+      `npm pack ${name}@${version} --pack-destination "${packDir}" --silent`,
+      { cwd: packDir, encoding: 'utf8' }
+    )
+      .trim()
+      .split('\n')
+      .pop();
+    run(
+      `tar -xzf "${join(packDir, tarball)}" -C "${destination}" --strip-components=1`
+    );
+    log(`  Staged ${name}@${version}`);
+  }
+
+  rmSync(packDir, { recursive: true, force: true });
+}
+
+stageLibsqlBindings();
 
 // ─── Step 3: Compile Electron TypeScript ─────────────────────────────────
 log('Step 3/3: Compiling Electron TypeScript...');
