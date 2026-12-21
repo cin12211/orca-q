@@ -152,6 +152,50 @@ function stageLibsqlBindings() {
 
 stageLibsqlBindings();
 
+// ─── Step 2c: One zod in the runtime ─────────────────────────────────────
+// The server builds its MCP tool schemas with the top-level `zod`, and the
+// MCP SDK turns them into JSON Schema with the `zod` it resolves. When the
+// Nitro trace keeps two zod 4 versions (one hoisted, one nested under the
+// SDK), `tools/list` fails ("Cannot read properties of undefined (reading
+// 'push')") and agent CLIs see no OrcaQ tools. Keep one zod 4 for the whole
+// dependency tree (package.json `zod`), and fail the build otherwise.
+function assertSingleZod4() {
+  const serverModules = join(ELECTRON_RUNTIME_DIR, 'server', 'node_modules');
+  const versions = new Map();
+
+  function walk(dir) {
+    if (!existsSync(dir)) return;
+    for (const entry of readdirSync(dir)) {
+      const entryPath = join(dir, entry);
+      if (entry.startsWith('@')) {
+        walk(entryPath);
+        continue;
+      }
+      if (entry === 'zod') {
+        const { version } = JSON.parse(
+          readFileSync(join(entryPath, 'package.json'), 'utf8')
+        );
+        if (version.startsWith('4.')) versions.set(entryPath, version);
+      }
+      walk(join(entryPath, 'node_modules'));
+    }
+  }
+
+  walk(serverModules);
+  const distinct = new Set(versions.values());
+  if (distinct.size > 1) {
+    const list = [...versions]
+      .map(([dir, version]) => `${version} at ${dir}`)
+      .join('\n  ');
+    throw new Error(
+      `The runtime holds several zod 4 versions, which breaks MCP tools/list:\n  ${list}\n` +
+        `Bump package.json "zod" so every package resolves the same version.`
+    );
+  }
+}
+
+assertSingleZod4();
+
 // ─── Step 3: Compile Electron TypeScript ─────────────────────────────────
 log('Step 3/3: Compiling Electron TypeScript...');
 run(`npx tsc -p electron/tsconfig.json`);
