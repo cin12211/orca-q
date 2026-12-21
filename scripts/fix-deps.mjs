@@ -3,7 +3,11 @@ import fs from 'node:fs';
 const pkgPath = new URL('../package.json', import.meta.url);
 const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
 
-const keepDeps = ['electron-store', 'electron-updater'];
+// Packages the Electron main process requires at runtime. electron-builder packs
+// every `dependencies` entry into app.asar, so everything else belongs in
+// devDependencies (Nitro bundles what the server needs into out/runtime).
+// Keep in sync with ELECTRON_MAIN_DEPENDENCIES in electron-before-build.mjs.
+const keepDeps = ['better-sqlite3', 'electron-log', 'electron-updater', 'knex'];
 const newDependencies = {};
 const newDevDependencies = { ...pkg.devDependencies };
 

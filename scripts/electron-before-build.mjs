@@ -38,6 +38,36 @@ function run(cmd, cwd = ROOT) {
   execSync(cmd, { stdio: 'inherit', cwd });
 }
 
+// ─── Step 0: Keep app.asar small ─────────────────────────────────────────
+// electron-builder packs every package.json `dependencies` entry (and its own
+// dependencies) into app.asar. The UI and the Nitro server already ship their
+// node_modules in out/runtime, so only what the Electron main process requires
+// belongs there. better-sqlite3 also has to stay so that `postinstall`
+// (electron-builder install-app-deps) rebuilds it for Electron's ABI: the
+// Nitro sidecar runs under Electron (ELECTRON_RUN_AS_NODE) and loads it too.
+// Keep in sync with keepDeps in fix-deps.mjs.
+const ELECTRON_MAIN_DEPENDENCIES = [
+  'better-sqlite3',
+  'electron-log',
+  'electron-updater',
+  'knex',
+];
+
+const rootPackage = JSON.parse(
+  readFileSync(join(ROOT, 'package.json'), 'utf8')
+);
+const unexpectedDependencies = Object.keys(
+  rootPackage.dependencies ?? {}
+).filter(name => !ELECTRON_MAIN_DEPENDENCIES.includes(name));
+if (unexpectedDependencies.length > 0) {
+  throw new Error(
+    `package.json dependencies are packed into the desktop app.asar, but the ` +
+      `Electron main process does not need: ${unexpectedDependencies.join(', ')}. ` +
+      `Move them to devDependencies (and add them to npxDependencies if the ` +
+      `npx package must install them).`
+  );
+}
+
 // ─── Step 1: Generate Nuxt SPA and Nitro server ───────────────────────────
 log('Step 1/3: Building Nuxt static SPA and Nitro server...');
 run('bun run nuxt:build-web');

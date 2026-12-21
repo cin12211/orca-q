@@ -103,19 +103,26 @@ const npxPackageJson = JSON.parse(readFileSync(npxPackageJsonPath, 'utf-8'));
 
 npxPackageJson.version = mainPackageJson.version;
 
-// Ensure database drivers are in npx dependencies so they are installed for the target platform
-npxPackageJson.dependencies =
-  {
-    ...(npxPackageJson.dependencies || {}),
-    ...(mainPackageJson.dependencies || {}),
-  } || {};
-
-// skip dependencies with prefix name = 'electron-'
-for (const depName of Object.keys(npxPackageJson.dependencies)) {
-  if (depName.startsWith('electron-')) {
-    delete npxPackageJson.dependencies[depName];
+// Ensure database drivers are in npx dependencies so they are installed for the
+// target platform. The list lives in `npxDependencies` of the main package.json:
+// most of these packages are devDependencies there, so that electron-builder
+// does not pack them into the desktop app.asar (the desktop app ships them in
+// its Nitro runtime instead).
+const allMainDependencies = {
+  ...(mainPackageJson.devDependencies || {}),
+  ...(mainPackageJson.dependencies || {}),
+};
+const npxDependencies = { ...(npxPackageJson.dependencies || {}) };
+for (const depName of mainPackageJson.npxDependencies || []) {
+  const version = allMainDependencies[depName];
+  if (!version) {
+    throw new Error(
+      `npxDependencies lists "${depName}", which package.json does not declare`
+    );
   }
+  npxDependencies[depName] = version;
 }
+npxPackageJson.dependencies = npxDependencies;
 
 writeFileSync(
   npxPackageJsonPath,

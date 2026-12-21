@@ -13,6 +13,17 @@ forceCodeSigning: true
 # Optimize bundle size
 compression: maximum
 
+# Keep only the Chromium UI locales OrcaQ needs (context menus, system
+# dialogs). Others fall back to English. The app UI itself is not localized.
+electronLanguages:
+  - en
+  - en-US
+  - en-GB
+  - vi
+
+# Drop native bindings of other archs from the shared runtime folder
+afterPack: scripts/electron-after-pack.cjs
+
 # Files to bundle into the app
 files:
   - out/electron/**/*
