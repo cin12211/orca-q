@@ -38,6 +38,36 @@ function run(cmd, cwd = ROOT) {
   execSync(cmd, { stdio: 'inherit', cwd });
 }
 
+// ─── Step 0: Keep app.asar small ─────────────────────────────────────────
+// electron-builder packs every package.json `dependencies` entry (and its own
+// dependencies) into app.asar. The UI and the Nitro server already ship their
+// node_modules in out/runtime, so only what the Electron main process requires
+// belongs there. better-sqlite3 also has to stay so that `postinstall`
+// (electron-builder install-app-deps) rebuilds it for Electron's ABI: the
+// Nitro sidecar runs under Electron (ELECTRON_RUN_AS_NODE) and loads it too.
+// Keep in sync with keepDeps in fix-deps.mjs.
+const ELECTRON_MAIN_DEPENDENCIES = [
+  'better-sqlite3',
+  'electron-log',
+  'electron-updater',
+  'knex',
+];
+
+const rootPackage = JSON.parse(
+  readFileSync(join(ROOT, 'package.json'), 'utf8')
+);
+const unexpectedDependencies = Object.keys(
+  rootPackage.dependencies ?? {}
+).filter(name => !ELECTRON_MAIN_DEPENDENCIES.includes(name));
+if (unexpectedDependencies.length > 0) {
+  throw new Error(
+    `package.json dependencies are packed into the desktop app.asar, but the ` +
+      `Electron main process does not need: ${unexpectedDependencies.join(', ')}. ` +
+      `Move them to devDependencies (and add them to npxDependencies if the ` +
+      `npx package must install them).`
+  );
+}
+
 // ─── Step 1: Generate Nuxt SPA and Nitro server ───────────────────────────
 log('Step 1/3: Building Nuxt static SPA and Nitro server...');
 run('bun run nuxt:build-web');
@@ -121,6 +151,50 @@ function stageLibsqlBindings() {
 }
 
 stageLibsqlBindings();
+
+// ─── Step 2c: One zod in the runtime ─────────────────────────────────────
+// The server builds its MCP tool schemas with the top-level `zod`, and the
+// MCP SDK turns them into JSON Schema with the `zod` it resolves. When the
+// Nitro trace keeps two zod 4 versions (one hoisted, one nested under the
+// SDK), `tools/list` fails ("Cannot read properties of undefined (reading
+// 'push')") and agent CLIs see no OrcaQ tools. Keep one zod 4 for the whole
+// dependency tree (package.json `zod`), and fail the build otherwise.
+function assertSingleZod4() {
+  const serverModules = join(ELECTRON_RUNTIME_DIR, 'server', 'node_modules');
+  const versions = new Map();
+
+  function walk(dir) {
+    if (!existsSync(dir)) return;
+    for (const entry of readdirSync(dir)) {
+      const entryPath = join(dir, entry);
+      if (entry.startsWith('@')) {
+        walk(entryPath);
+        continue;
+      }
+      if (entry === 'zod') {
+        const { version } = JSON.parse(
+          readFileSync(join(entryPath, 'package.json'), 'utf8')
+        );
+        if (version.startsWith('4.')) versions.set(entryPath, version);
+      }
+      walk(join(entryPath, 'node_modules'));
+    }
+  }
+
+  walk(serverModules);
+  const distinct = new Set(versions.values());
+  if (distinct.size > 1) {
+    const list = [...versions]
+      .map(([dir, version]) => `${version} at ${dir}`)
+      .join('\n  ');
+    throw new Error(
+      `The runtime holds several zod 4 versions, which breaks MCP tools/list:\n  ${list}\n` +
+        `Bump package.json "zod" so every package resolves the same version.`
+    );
+  }
+}
+
+assertSingleZod4();
 
 // ─── Step 3: Compile Electron TypeScript ─────────────────────────────────
 log('Step 3/3: Compiling Electron TypeScript...');
