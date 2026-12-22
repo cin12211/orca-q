@@ -53,3 +53,16 @@ export {
   updateAiProject,
   withProjectInstructions,
 } from './projects';
+export {
+  AiMemoryInputError,
+  UPDATE_MEMORY_TOOL,
+  clearAiMemory,
+  createMemoryTools,
+  loadAgentMemory,
+  normalizeAiMemory,
+  projectMemoryResourceId,
+  readAiMemory,
+  withAgentMemory,
+  writeAiMemory,
+  type AgentMemoryContext,
+} from './memory';

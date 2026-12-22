@@ -6,6 +6,7 @@ import {
   type AiProjectSettings,
 } from '~/core/types/ai.types';
 import { getAiMemory } from './instance';
+import { clearAiMemory } from './memory';
 import { ensureAiMemoryDir, resolveAiMemoryPath } from './memory-path';
 
 export const DEFAULT_AI_PROJECT_ICON = 'hugeicons:folder-01';
@@ -266,6 +267,8 @@ export async function deleteAiProject(id: string): Promise<boolean> {
       metadata: { ...metadata, projectId: null },
     });
   }
+
+  await clearAiMemory('project', id);
 
   const db = await getDb();
   await db.execute({
