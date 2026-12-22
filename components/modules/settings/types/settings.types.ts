@@ -71,7 +71,13 @@ export enum SpaceDisplay {
   Spacious = 'spacious',
 }
 
-export type AiSettingsTab = 'providers' | 'local' | 'chat' | 'memory' | 'logs';
+export type AiSettingsTab =
+  | 'providers'
+  | 'local'
+  | 'chat'
+  | 'skills'
+  | 'memory'
+  | 'logs';
 
 export type RestoreDataTab = 'file' | 'text';
 

@@ -8,6 +8,9 @@
  *   </attached-file>
  *
  * The chat shows a block as a file chip; the agent reads the text.
+ *
+ * A skill the person picked with "/" rides the same way, as
+ * `<use-skill name="optimize-query" />`; the server adds its instructions.
  */
 
 export interface ChatTextAttachment {
@@ -17,7 +20,8 @@ export interface ChatTextAttachment {
 
 export type ChatTextSegment =
   | { kind: 'text'; text: string }
-  | { kind: 'file'; name: string; content: string };
+  | { kind: 'file'; name: string; content: string }
+  | { kind: 'skill'; name: string };
 
 /** Files the chat accepts: text by extension, whatever the OS calls them. */
 export const CHAT_TEXT_FILE_EXTENSIONS = [
@@ -79,7 +83,9 @@ export const CHAT_TEXT_FILE_ACCEPT = [
 export const CHAT_TEXT_FILE_MAX_BYTES = 200 * 1024;
 export const CHAT_TEXT_FILE_MAX_COUNT = 5;
 
-const BLOCK = /<attached-file name="([^"]*)">\n([\s\S]*?)\n<\/attached-file>/g;
+const BLOCK =
+  /<attached-file name="([^"]*)">\n([\s\S]*?)\n<\/attached-file>|<use-skill name="([a-z0-9-]+)" \/>/g;
+const SKILL_BLOCK = /<use-skill name="([a-z0-9-]+)" \/>/g;
 
 const escapeName = (name: string) => name.replace(/["\n\r]/g, '_');
 
@@ -88,18 +94,32 @@ export function formatChatAttachment(file: ChatTextAttachment): string {
   return `<attached-file name="${escapeName(file.name)}">\n${file.content}\n</attached-file>`;
 }
 
-/** Splits a message's text into what the person wrote and the files. */
+/** The block for a skill picked with "/". */
+export function formatChatSkill(name: string): string {
+  return `<use-skill name="${name.replace(/[^a-z0-9-]/g, '')}" />`;
+}
+
+/** Names of the skills a message's text asks for. */
+export function chatSkillNames(text: string): string[] {
+  return [...new Set([...text.matchAll(SKILL_BLOCK)].map(match => match[1]!))];
+}
+
+/** Splits a message's text into what the person wrote, files and skills. */
 export function splitChatAttachments(text: string): ChatTextSegment[] {
   const segments: ChatTextSegment[] = [];
   let last = 0;
   for (const match of text.matchAll(BLOCK)) {
     const before = text.slice(last, match.index).trim();
     if (before) segments.push({ kind: 'text', text: before });
-    segments.push({
-      kind: 'file',
-      name: match[1] ?? 'file',
-      content: match[2] ?? '',
-    });
+    if (match[3]) {
+      segments.push({ kind: 'skill', name: match[3] });
+    } else {
+      segments.push({
+        kind: 'file',
+        name: match[1] ?? 'file',
+        content: match[2] ?? '',
+      });
+    }
     last = (match.index ?? 0) + match[0].length;
   }
   const rest = text.slice(last).trim();
@@ -115,10 +135,15 @@ export function withoutChatAttachments(text: string): string {
     .join('\n')
     .trim();
   if (words) return words;
-  const names = splitChatAttachments(text)
+  const segments = splitChatAttachments(text);
+  const names = segments
     .filter(segment => segment.kind === 'file')
     .map(segment => (segment as { name: string }).name);
-  return names.length ? `Attached ${names.join(', ')}` : '';
+  if (names.length) return `Attached ${names.join(', ')}`;
+  const skills = segments
+    .filter(segment => segment.kind === 'skill')
+    .map(segment => `/${(segment as { name: string }).name}`);
+  return skills.length ? `Used ${skills.join(', ')}` : '';
 }
 
 /** A NUL byte, or many control characters, means the file is not text. */

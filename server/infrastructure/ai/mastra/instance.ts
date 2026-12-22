@@ -69,6 +69,8 @@ export function getMastra(): Mastra {
       getRun(requestContext).model as unknown as MastraModelConfig,
     tools: ({ requestContext }) =>
       getRun(requestContext).tools as unknown as ToolsInput,
+    // An empty list adds no skill tools or catalog to the turn.
+    skills: ({ requestContext }) => getRun(requestContext).skills ?? [],
     memory: getAiMemory(),
   });
 

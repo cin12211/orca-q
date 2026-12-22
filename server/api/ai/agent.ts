@@ -9,6 +9,7 @@ import {
   AgentChatToolName,
   type DbAgentRequestBody,
 } from '~/components/modules/agent/types';
+import { chatSkillNames } from '~/core/helpers/chat-attachments';
 import { AiAgentKind } from '~/core/types/ai.types';
 import { buildAgentSystemPrompt } from '~/server/infrastructure/agent/systemPromt';
 import { assertLocalAiRequest } from '~/server/infrastructure/ai';
@@ -18,7 +19,10 @@ import {
   buildFamilySystemPrompt,
   createFamilyMcpTools,
   createMemoryTools,
+  createSkillEditTools,
   loadAgentMemory,
+  loadAgentSkills,
+  withAttachedSkills,
   withAgentMemory,
   createRunContext,
   getMastra,
@@ -42,6 +46,14 @@ import { withOpenQueryFile } from '~/server/infrastructure/ai/query-file-prompt'
 
 /** Model steps per user turn before the agent must answer. */
 const MAX_AGENT_STEPS = 8;
+
+/** Text of the newest message, where "/" skills ride. */
+function latestMessageText(body: DbAgentRequestBody): string {
+  const message = (body.messages ?? []).at(-1) as UIMessage | undefined;
+  return (message?.parts ?? [])
+    .map(part => (part.type === 'text' ? part.text : ''))
+    .join('\n');
+}
 
 function resolveSchemaSnapshots(
   body: DbAgentRequestBody
@@ -83,7 +95,10 @@ export default defineEventHandler(async event => {
       body.projectId
     );
 
-    const memoryContext = await loadAgentMemory(body.resourceId, project);
+    const [memoryContext, skills] = await Promise.all([
+      loadAgentMemory(body.resourceId, project),
+      loadAgentSkills(chatSkillNames(latestMessageText(body))),
+    ]);
 
     const model = createProviderModel(
       body.provider as NonNullable<DbAgentRequestBody['provider']>,
@@ -141,14 +156,19 @@ export default defineEventHandler(async event => {
           tools: {
             ...built.tools,
             ...createMemoryTools(body.resourceId, project),
+            ...createSkillEditTools(),
           },
+          skills: skills.available,
         };
-        const instructions = withAgentMemory(
-          withProjectInstructions(
-            withOpenQueryFile(run.instructions, body),
-            project
+        const instructions = withAttachedSkills(
+          withAgentMemory(
+            withProjectInstructions(
+              withOpenQueryFile(run.instructions, body),
+              project
+            ),
+            memoryContext
           ),
-          memoryContext
+          skills.attached
         );
 
         const chatStream = await handleChatStream({

@@ -154,6 +154,34 @@ const STEP_LABELS: Record<string, StepLabel> = {
     running: 'Deleting',
     many: count => `Deleted ${count} items`,
   },
+  skill: {
+    icon: 'hugeicons:magic-wand-01',
+    done: 'Used skill',
+    running: 'Loading skill',
+    many: count => `Used ${count} skills`,
+  },
+  skill_search: {
+    icon: 'hugeicons:search-01',
+    done: 'Searched skills',
+    running: 'Searching skills',
+  },
+  skill_read: {
+    icon: 'hugeicons:file-search',
+    done: 'Read skill file',
+    running: 'Reading skill file',
+  },
+  create_skill: {
+    icon: 'hugeicons:magic-wand-01',
+    done: 'Created skill',
+    running: 'Creating skill',
+    failed: 'Could not create skill',
+  },
+  update_skill: {
+    icon: 'hugeicons:magic-wand-01',
+    done: 'Updated skill',
+    running: 'Updating skill',
+    failed: 'Could not update skill',
+  },
   update_memory: {
     icon: 'hugeicons:brain-02',
     done: 'Updated memory',
@@ -198,6 +226,15 @@ function argOf(name: string, input: Record<string, unknown>) {
   if (name === 'calculate' && Array.isArray(input.expressions)) {
     return firstLine(input.expressions.map(String).join(', '));
   }
+  if (
+    (name === 'skill' || name === 'create_skill' || name === 'update_skill') &&
+    typeof input.name === 'string'
+  ) {
+    return `/${input.name}`;
+  }
+  if (name === 'skill_search' && typeof input.query === 'string') {
+    return input.query;
+  }
   if (name === 'get_time') {
     return (
       [input.reference, input.timeZone].filter(Boolean).join(' · ') || undefined
@@ -234,6 +271,8 @@ function resultOf(name: string, output: unknown) {
       ? `${record.dayOfWeek ?? ''} ${record.date}`.trim()
       : undefined;
   }
+  // The name is already shown as the step's argument.
+  if (name === 'create_skill' || name === 'update_skill') return undefined;
   if (name === 'update_memory') {
     const record = asRecord(output);
     return record.scope === 'project' ? 'project memory' : 'workspace memory';

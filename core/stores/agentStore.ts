@@ -10,6 +10,8 @@ import type {
   AiLocalToolsScanResponse,
   AiProject,
   AiProjectInput,
+  AiSkill,
+  AiSkillInput,
 } from '~/core/types/ai.types';
 
 const SECTION_NODE_IDS = {
@@ -51,6 +53,8 @@ export const useAgentStore = createGlobalState(() => {
   const localToolsScan = ref<AiLocalToolsScanResponse | null>(null);
   const projects = ref<AiProject[]>([]);
   const projectsError = ref<string | null>(null);
+  const skills = ref<AiSkill[]>([]);
+  const skillsError = ref<string | null>(null);
   /** Project the open new chat starts in, until its first message. */
   const newChatProjectId = ref<string | null>(null);
   /** Threads whose answer is streaming, in any open chat. */
@@ -219,6 +223,42 @@ export const useAgentStore = createGlobalState(() => {
     if (newChatProjectId.value === projectId) newChatProjectId.value = null;
   };
 
+  /** Agent skills, shared by every workspace. */
+  const refreshSkills = async () => {
+    if (!isAiAvailable.value) {
+      skills.value = [];
+      return;
+    }
+    skillsError.value = null;
+    try {
+      skills.value = await agentAiService.listSkills();
+    } catch (error) {
+      skillsError.value =
+        error instanceof Error ? error.message : 'Could not load skills.';
+    }
+  };
+
+  const replaceSkill = (skill: AiSkill) => {
+    skills.value = skills.value.some(item => item.id === skill.id)
+      ? skills.value.map(item => (item.id === skill.id ? skill : item))
+      : [...skills.value, skill];
+    return skill;
+  };
+
+  const createSkill = async (input: AiSkillInput) =>
+    replaceSkill(await agentAiService.createSkill(input));
+
+  const updateSkill = async (skillId: string, input: AiSkillInput) =>
+    replaceSkill(await agentAiService.updateSkill(skillId, input));
+
+  const resetSkill = async (skillId: string) =>
+    replaceSkill(await agentAiService.resetSkill(skillId));
+
+  const deleteSkill = async (skillId: string) => {
+    await agentAiService.deleteSkill(skillId);
+    skills.value = skills.value.filter(item => item.id !== skillId);
+  };
+
   const moveThreadToProject = async (
     threadId: string,
     projectId: string | null
@@ -285,7 +325,7 @@ export const useAgentStore = createGlobalState(() => {
   const loadPersistData = async () => {
     hasLoadedPersist.value = true;
     void loadRuntime().then(() =>
-      Promise.all([refreshThreads(), refreshProjects()])
+      Promise.all([refreshThreads(), refreshProjects(), refreshSkills()])
     );
   };
 
@@ -327,6 +367,13 @@ export const useAgentStore = createGlobalState(() => {
     updateProject,
     deleteProject,
     moveThreadToProject,
+    skills,
+    skillsError,
+    refreshSkills,
+    createSkill,
+    updateSkill,
+    resetSkill,
+    deleteSkill,
     setThreadRunning,
     loadRuntime,
     loadPersistData,

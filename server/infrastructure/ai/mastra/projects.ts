@@ -1,4 +1,3 @@
-import { createClient, type Client } from '@libsql/client';
 import {
   AI_PROJECT_INSTRUCTIONS_MAX,
   type AiProject,
@@ -6,8 +5,8 @@ import {
   type AiProjectSettings,
 } from '~/core/types/ai.types';
 import { getAiMemory } from './instance';
+import { closeAiDb, getAiDb } from './local-db';
 import { clearAiMemory } from './memory';
-import { ensureAiMemoryDir, resolveAiMemoryPath } from './memory-path';
 
 export const DEFAULT_AI_PROJECT_ICON = 'hugeicons:folder-01';
 
@@ -17,53 +16,8 @@ const ICON_MAX = 120;
 /** Thrown for input the API should answer with 400. */
 export class AiProjectInputError extends Error {}
 
-let client: Client | null = null;
-let ready: Promise<void> | null = null;
-
-/**
- * Projects live in their own table of the chat memory file, next to the
- * threads they group. A thread points at its project in its metadata
- * (`projectId`).
- */
-async function getDb(): Promise<Client> {
-  if (!client) {
-    const filePath = resolveAiMemoryPath();
-    ensureAiMemoryDir(filePath);
-    client = createClient({ url: `file:${filePath}` });
-  }
-  ready ??= client
-    .batch(
-      [
-        `CREATE TABLE IF NOT EXISTS orcaq_ai_projects (
-          id TEXT PRIMARY KEY,
-          workspace_id TEXT NOT NULL,
-          name TEXT NOT NULL,
-          icon TEXT NOT NULL,
-          instructions TEXT NOT NULL DEFAULT '',
-          settings TEXT NOT NULL DEFAULT '{}',
-          created_at TEXT NOT NULL,
-          updated_at TEXT NOT NULL
-        )`,
-        `CREATE INDEX IF NOT EXISTS orcaq_ai_projects_workspace
-          ON orcaq_ai_projects (workspace_id)`,
-      ],
-      'write'
-    )
-    .then(() => undefined)
-    .catch(error => {
-      ready = null;
-      throw error;
-    });
-  await ready;
-  return client;
-}
-
 /** Closes the connection (tests switch memory files between suites). */
-export async function closeAiProjectsDb(): Promise<void> {
-  client?.close();
-  client = null;
-  ready = null;
-}
+export const closeAiProjectsDb = closeAiDb;
 
 const newProjectId = (): string =>
   globalThis.crypto?.randomUUID?.() ??
@@ -147,7 +101,7 @@ function validateInput(input: AiProjectInput, creating: boolean) {
 export async function listAiProjects(
   workspaceId: string
 ): Promise<AiProject[]> {
-  const db = await getDb();
+  const db = await getAiDb();
   const result = await db.execute({
     sql: `SELECT * FROM orcaq_ai_projects WHERE workspace_id = ?
           ORDER BY created_at ASC, name ASC`,
@@ -157,7 +111,7 @@ export async function listAiProjects(
 }
 
 export async function getAiProject(id: string): Promise<AiProject | null> {
-  const db = await getDb();
+  const db = await getAiDb();
   const result = await db.execute({
     sql: 'SELECT * FROM orcaq_ai_projects WHERE id = ?',
     args: [id],
@@ -187,7 +141,7 @@ export async function createAiProject(
     updatedAt: now,
   };
 
-  const db = await getDb();
+  const db = await getAiDb();
   await db.execute({
     sql: `INSERT INTO orcaq_ai_projects
           (id, workspace_id, name, icon, instructions, settings, created_at, updated_at)
@@ -229,7 +183,7 @@ export async function updateAiProject(
     updatedAt: new Date().toISOString(),
   };
 
-  const db = await getDb();
+  const db = await getAiDb();
   await db.execute({
     sql: `UPDATE orcaq_ai_projects
           SET name = ?, icon = ?, instructions = ?, settings = ?, updated_at = ?
@@ -270,7 +224,7 @@ export async function deleteAiProject(id: string): Promise<boolean> {
 
   await clearAiMemory('project', id);
 
-  const db = await getDb();
+  const db = await getAiDb();
   await db.execute({
     sql: 'DELETE FROM orcaq_ai_projects WHERE id = ?',
     args: [id],

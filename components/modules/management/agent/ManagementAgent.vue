@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import BaseContextMenu from '~/components/base/context-menu/BaseContextMenu.vue';
 import ConnectionSelector from '~/components/modules/selectors/ConnectionSelector.vue';
+import { useSettingsModal } from '~/core/contexts/useSettingsModal';
 import type { AiProject } from '~/core/types/ai.types';
 import AgentProjectDialog from './components/AgentProjectDialog.vue';
 import AgentProjectItem from './components/AgentProjectItem.vue';
@@ -20,6 +21,8 @@ import {
   ALL_CONNECTIONS,
   useManagementAgentSidebar,
 } from './hooks/useManagementAgentSidebar';
+
+const { openSettings } = useSettingsModal();
 
 const {
   workspaceId,
@@ -96,6 +99,15 @@ const onDeleteFromDialog = (project: AiProject) => {
         >
           <Icon name="hugeicons:quill-write-02" class="size-4!" />
           New chat
+        </button>
+        <button
+          type="button"
+          class="flex h-8 shrink-0 items-center gap-2 rounded-md px-2 text-sm hover:bg-accent"
+          data-testid="agent-skills"
+          @click="openSettings('AI', 'skills')"
+        >
+          <Icon name="hugeicons:magic-wand-01" class="size-4!" />
+          Skills
         </button>
 
         <!-- Projects -->

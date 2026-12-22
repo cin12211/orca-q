@@ -197,6 +197,17 @@ const copyAnswer = async () => {
               :name="segment.name"
               :content="segment.content"
             />
+            <span
+              v-else-if="segment.kind === 'skill'"
+              class="flex h-7 w-fit items-center gap-1.5 rounded-lg border bg-background/60 px-2 text-xs font-medium"
+              data-testid="agent-message-skill"
+            >
+              <Icon
+                name="hugeicons:magic-wand-01"
+                class="size-3.5! shrink-0 text-muted-foreground"
+              />
+              /{{ segment.name }}
+            </span>
             <p v-else class="whitespace-pre-wrap">{{ segment.text }}</p>
           </template>
         </template>
