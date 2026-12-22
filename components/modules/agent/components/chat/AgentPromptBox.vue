@@ -16,10 +16,15 @@ import {
   looksLikeBinaryText,
   type ChatTextAttachment,
 } from '~/core/helpers/chat-attachments';
-import type { AiAgentKind, AiReasoningEffort } from '~/core/types/ai.types';
+import type {
+  AiAgentKind,
+  AiReasoningEffort,
+  AiSkill,
+} from '~/core/types/ai.types';
 import type { AgentModelOption } from '../../types';
 import AgentModelPicker from './AgentModelPicker.vue';
 import AgentPromptAttachments from './AgentPromptAttachments.vue';
+import AgentPromptSkills from './AgentPromptSkills.vue';
 
 const props = defineProps<{
   status: ChatStatus;
@@ -38,10 +43,12 @@ const props = defineProps<{
   /** What the agent may do on it, e.g. "Asks before writes". */
   accessLabel?: string;
   compact?: boolean;
+  /** Skills that can be attached with "/"; none hides the picker. */
+  skills?: AiSkill[];
 }>();
 
 const emit = defineEmits<{
-  submit: [text: string, files: ChatTextAttachment[]];
+  submit: [text: string, files: ChatTextAttachment[], skills: string[]];
   stop: [];
   'select-model': [option: AgentModelOption];
   'manage-models': [];
@@ -51,6 +58,8 @@ const emit = defineEmits<{
 const attachmentsRef = ref<InstanceType<typeof AgentPromptAttachments> | null>(
   null
 );
+const skillsRef = ref<InstanceType<typeof AgentPromptSkills> | null>(null);
+const selectedSkills = ref<string[]>([]);
 const fileError = ref('');
 let fileErrorTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -90,9 +99,13 @@ const readFiles = async (message: PromptInputMessage) => {
 
 const onSubmit = async (message: PromptInputMessage) => {
   const text = message.text.trim();
-  if (!text && !message.files.length) return;
+  const skills = selectedSkills.value.filter(name =>
+    props.skills?.some(skill => skill.name === name)
+  );
+  if (!text && !message.files.length && !skills.length) return;
   try {
-    emit('submit', text, await readFiles(message));
+    emit('submit', text, await readFiles(message), skills);
+    selectedSkills.value = [];
   } catch (error) {
     showFileError(error instanceof Error ? error.message : String(error));
     // Keeps the text and the files in the box.
@@ -117,6 +130,12 @@ defineExpose({ addFiles });
     @submit="onSubmit"
     @error="onFileError"
   >
+    <AgentPromptSkills
+      v-if="skills?.length"
+      ref="skillsRef"
+      v-model="selectedSkills"
+      :skills="skills"
+    />
     <AgentPromptAttachments ref="attachmentsRef" />
     <PromptInputBody>
       <PromptInputTextarea
@@ -142,6 +161,19 @@ defineExpose({ addFiles });
           @click="attachmentsRef?.openFileDialog()"
         >
           <Icon name="hugeicons:attachment-01" class="size-4!" />
+        </Button>
+        <Button
+          v-if="skills?.length"
+          type="button"
+          size="iconSm"
+          variant="ghost"
+          class="size-8 rounded-full text-muted-foreground"
+          aria-label="Attach a skill"
+          title="Attach a skill (or type / in the box)"
+          :disabled="disabled"
+          @click="skillsRef?.openPicker()"
+        >
+          <Icon name="hugeicons:magic-wand-01" class="size-4!" />
         </Button>
         <span
           v-if="fileError"

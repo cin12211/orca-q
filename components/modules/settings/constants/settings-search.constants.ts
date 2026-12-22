@@ -225,6 +225,69 @@ export const SETTINGS_SEARCH_ITEMS: SettingsSearchItem[] = [
     ],
   },
 
+  {
+    id: 'ai-skills',
+    label: 'Agent Skills',
+    description:
+      'Create, edit and turn on or off the skills the AI agent loads for a task, or attach one in the chat with /',
+    navName: 'AI',
+    subTab: 'skills',
+    subTabLabel: 'Skills',
+    keywords: [
+      'ai',
+      'agent',
+      'skill',
+      'skills',
+      'slash',
+      'command',
+      'prompt',
+      'template',
+      'mastra',
+    ],
+  },
+
+  {
+    id: 'ai-memory',
+    label: 'Agent Memory',
+    description:
+      'See and edit what the AI agent remembers for a workspace across chats: answer preferences, table meanings, rules',
+    navName: 'AI',
+    subTab: 'memory',
+    subTabLabel: 'Memory',
+    keywords: [
+      'ai',
+      'agent',
+      'memory',
+      'remember',
+      'working memory',
+      'notes',
+      'preferences',
+      'mastra',
+    ],
+  },
+
+  {
+    id: 'ai-logs',
+    label: 'Agent Logs',
+    description:
+      'See each AI agent run traced by Mastra: model calls, tool calls, memory steps, input, output, tokens, duration and errors',
+    navName: 'AI',
+    subTab: 'logs',
+    subTabLabel: 'Logs',
+    keywords: [
+      'ai',
+      'agent',
+      'logs',
+      'trace',
+      'tracing',
+      'observability',
+      'mastra',
+      'tokens',
+      'errors',
+      'debug',
+    ],
+  },
+
   // Desktop (desktopOnly)
   {
     id: 'desktop-updates',

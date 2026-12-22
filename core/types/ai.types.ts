@@ -189,3 +189,83 @@ export interface AiLocalToolsScanResponse {
   platform: string;
   tools: AiLocalToolScanResult[];
 }
+
+/** Defaults a project gives the chats started in it. */
+export interface AiProjectSettings {
+  /** Model the project's new chats start on. */
+  selection?: AiSelection;
+  reasoningEffort?: AiReasoningEffort;
+  /** Connection the project's new chats open on. */
+  connectionId?: string;
+}
+
+/** A group of chat threads in one workspace, with its own instructions. */
+export interface AiProject {
+  id: string;
+  workspaceId: string;
+  name: string;
+  /** Iconify name, e.g. `hugeicons:folder-01`. */
+  icon: string;
+  /** Added to the agent's system prompt in every thread of the project. */
+  instructions: string;
+  settings: AiProjectSettings;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AiProjectInput {
+  name?: string;
+  icon?: string;
+  instructions?: string;
+  settings?: AiProjectSettings;
+}
+
+/** Longest project instructions the server accepts. */
+export const AI_PROJECT_INSTRUCTIONS_MAX = 32_768;
+
+/** Longest memory (workspace or project) the agent and the editors can save. */
+export const AI_MEMORY_MAX = 16_384;
+
+/** Whose memory: the whole workspace, or one chat project. */
+export type AiMemoryScope = 'workspace' | 'project';
+
+/** Notes the agent keeps across chats (Mastra resource working memory). */
+export interface AiMemory {
+  scope: AiMemoryScope;
+  /** Workspace id, or project id for a project's memory. */
+  ownerId: string;
+  /** Markdown; empty when nothing is remembered yet. */
+  content: string;
+  updatedAt: string | null;
+}
+
+/** Skill names: lowercase letters, digits and hyphens (Agent Skills spec). */
+export const AI_SKILL_NAME_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export const AI_SKILL_NAME_MAX = 64;
+export const AI_SKILL_DESCRIPTION_MAX = 1024;
+export const AI_SKILL_INSTRUCTIONS_MAX = 32_768;
+
+/**
+ * A skill the agent can load: when to use it (description) and how
+ * (instructions). Skills are shared by every workspace.
+ */
+export interface AiSkill {
+  id: string;
+  name: string;
+  description: string;
+  instructions: string;
+  enabled: boolean;
+  /** Key of the OrcaQ skill it started from; null for the user's own. */
+  builtin: string | null;
+  /** Whether a built-in skill differs from OrcaQ's text. */
+  edited: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AiSkillInput {
+  name?: string;
+  description?: string;
+  instructions?: string;
+  enabled?: boolean;
+}

@@ -9,6 +9,7 @@ import {
   AgentChatToolName,
   type DbAgentRequestBody,
 } from '~/components/modules/agent/types';
+import { chatSkillNames } from '~/core/helpers/chat-attachments';
 import { AiAgentKind } from '~/core/types/ai.types';
 import { buildAgentSystemPrompt } from '~/server/infrastructure/agent/systemPromt';
 import { assertLocalAiRequest } from '~/server/infrastructure/ai';
@@ -17,10 +18,18 @@ import {
   DB_AGENT_ID,
   buildFamilySystemPrompt,
   createFamilyMcpTools,
+  createMemoryTools,
+  createSkillEditTools,
+  loadAgentMemory,
+  loadAgentSkills,
+  withAttachedSkills,
+  withAgentMemory,
   createRunContext,
   getMastra,
   requiresDbToolApproval,
+  resolveThreadProject,
   stripUnsupportedChunkFields,
+  withProjectInstructions,
   resolveRequestFamily,
   resolveSqlClientType,
   resolveSqlDialect,
@@ -37,6 +46,14 @@ import { withOpenQueryFile } from '~/server/infrastructure/ai/query-file-prompt'
 
 /** Model steps per user turn before the agent must answer. */
 const MAX_AGENT_STEPS = 8;
+
+/** Text of the newest message, where "/" skills ride. */
+function latestMessageText(body: DbAgentRequestBody): string {
+  const message = (body.messages ?? []).at(-1) as UIMessage | undefined;
+  return (message?.parts ?? [])
+    .map(part => (part.type === 'text' ? part.text : ''))
+    .join('\n');
+}
 
 function resolveSchemaSnapshots(
   body: DbAgentRequestBody
@@ -71,6 +88,17 @@ export default defineEventHandler(async event => {
     if (body.selection?.kind === AiAgentKind.Cli) {
       return await runCliAgentChat(event, body);
     }
+
+    const { project, isNewThread } = await resolveThreadProject(
+      body.threadId,
+      body.resourceId,
+      body.projectId
+    );
+
+    const [memoryContext, skills] = await Promise.all([
+      loadAgentMemory(body.resourceId, project),
+      loadAgentSkills(chatSkillNames(latestMessageText(body))),
+    ]);
 
     const model = createProviderModel(
       body.provider as NonNullable<DbAgentRequestBody['provider']>,
@@ -122,8 +150,26 @@ export default defineEventHandler(async event => {
           workspaceId: body.resourceId,
           connectionName: body.connection?.name ?? '',
         });
-        const run = await buildRun(queryFiles);
-        const instructions = withOpenQueryFile(run.instructions, body);
+        const built = await buildRun(queryFiles);
+        const run: DbAgentRun = {
+          ...built,
+          tools: {
+            ...built.tools,
+            ...createMemoryTools(body.resourceId, project),
+            ...createSkillEditTools(),
+          },
+          skills: skills.available,
+        };
+        const instructions = withAttachedSkills(
+          withAgentMemory(
+            withProjectInstructions(
+              withOpenQueryFile(run.instructions, body),
+              project
+            ),
+            memoryContext
+          ),
+          skills.attached
+        );
 
         const chatStream = await handleChatStream({
           mastra: getMastra(),
@@ -140,6 +186,9 @@ export default defineEventHandler(async event => {
                 metadata: {
                   connectionId: body.connectionId,
                   connectionName: body.connectionName,
+                  // Metadata is merged: set the project only on creation so
+                  // a stale client never moves the thread back.
+                  ...(isNewThread && project ? { projectId: project.id } : {}),
                 },
               },
               resource: body.resourceId,

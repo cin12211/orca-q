@@ -12,6 +12,7 @@ import type {
   AgentQueryFileActionData,
   DbAgentMessage,
 } from '../types';
+import { agentToolNameOf } from '../utils/toolBlocks';
 import { useAgentModelOptions } from './useAgentModelOptions';
 import { useQueryFileActions } from './useQueryFileActions';
 
@@ -68,6 +69,8 @@ export function useAgentChat(
       return {
         threadId: agentStore.activeHistoryId.value,
         resourceId: workspaceId.value || agentStore.currentWorkspaceId.value,
+        // Used by the server only when this message creates the thread.
+        projectId: agentStore.activeProjectId.value ?? undefined,
         connectionId: connection?.id,
         connectionName: connection?.name,
         // Family routing on the server, and the MCP grant for CLI agents.
@@ -92,15 +95,57 @@ export function useAgentChat(
         void onQueryFileAction(part.id, part.data as AgentQueryFileActionData);
       }
     },
+    onBackgroundFinish: () => {
+      void agentStore.refreshThreads();
+      setTimeout(() => void agentStore.refreshThreads(), 4000);
+    },
   });
+
+  // Running threads of this chat, for the sidebar's running mark.
+  let reportedRunning = new Set<string>();
+  watch(
+    chat.runningIds,
+    ids => {
+      const next = new Set(ids);
+      for (const id of reportedRunning) {
+        if (!next.has(id)) agentStore.setThreadRunning(id, false);
+      }
+      for (const id of next) agentStore.setThreadRunning(id, true);
+      reportedRunning = next;
+    },
+    { immediate: true }
+  );
+  onScopeDispose(() => {
+    for (const id of reportedRunning) agentStore.setThreadRunning(id, false);
+  });
+
+  /** A new chat in a project starts on the project's model and effort. */
+  const applyProjectDefaults = () => {
+    const settings = agentStore.activeProject.value?.settings;
+    if (!settings) return;
+    if (settings.selection) {
+      chat.selectedKind.value = settings.selection.kind;
+      chat.selectedProvider.value = settings.selection.providerId;
+      chat.selectedModel.value = settings.selection.modelId;
+    }
+    if (settings.reasoningEffort) {
+      appConfigStore.aiReasoningEffort = settings.reasoningEffort;
+    }
+  };
 
   const loadThread = async (threadId: string) => {
     threadError.value = null;
+    // Still answering in the background: show it live.
+    if (chat.hasLiveChat(threadId)) {
+      chat.resetChat(threadId);
+      return;
+    }
     const known = agentStore.threads.value.some(
       thread => thread.id === threadId
     );
     if (!known) {
       chat.resetChat(threadId, []);
+      if (agentStore.newChatProjectId.value) applyProjectDefaults();
       return;
     }
 
@@ -137,10 +182,22 @@ export function useAgentChat(
   watch(chat.status, (next, previous) => {
     if (next === 'ready' && previous !== 'ready') {
       rememberCliModel();
+      refreshSkillsIfChanged();
       void agentStore.refreshThreads();
       setTimeout(() => void agentStore.refreshThreads(), 4000);
     }
   });
+
+  // The agent created or changed a skill: the "/" list and Settings follow.
+  const SKILL_EDIT_TOOLS = new Set(['create_skill', 'update_skill']);
+  const refreshSkillsIfChanged = () => {
+    const last = chat.messages.value.at(-1);
+    if (last?.role !== 'assistant') return;
+    const touched = (last.parts ?? []).some(part =>
+      SKILL_EDIT_TOOLS.has(agentToolNameOf(part as Record<string, unknown>))
+    );
+    if (touched) void agentStore.refreshSkills();
+  };
 
   // Remember which model a CLI alias answered with, for the model picker.
   // The SDK mutates messages in place, so read them once a turn ends.
