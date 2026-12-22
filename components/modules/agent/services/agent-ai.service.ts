@@ -4,6 +4,8 @@ import type {
   AiMemory,
   AiProject,
   AiProjectInput,
+  AiSkill,
+  AiSkillInput,
   AiProviderRequestConfig,
 } from '~/core/types/ai.types';
 import type { AgentQueryFileActionAnswer } from '../types';
@@ -161,6 +163,27 @@ export const agentAiService = {
       `/api/ai/projects/${encodeURIComponent(projectId)}/memory`,
       { method: 'PUT', body: { content } }
     ),
+
+  listSkills: () => $fetch<AiSkill[]>('/api/ai/skills'),
+
+  createSkill: (input: AiSkillInput) =>
+    $fetch<AiSkill>('/api/ai/skills', { method: 'POST', body: input }),
+
+  updateSkill: (skillId: string, input: AiSkillInput) =>
+    $fetch<AiSkill>(`/api/ai/skills/${encodeURIComponent(skillId)}`, {
+      method: 'PATCH',
+      body: input,
+    }),
+
+  resetSkill: (skillId: string) =>
+    $fetch<AiSkill>(`/api/ai/skills/${encodeURIComponent(skillId)}/reset`, {
+      method: 'POST',
+    }),
+
+  deleteSkill: (skillId: string) =>
+    $fetch(`/api/ai/skills/${encodeURIComponent(skillId)}`, {
+      method: 'DELETE',
+    }),
 
   deleteThread: (threadId: string) =>
     $fetch(`/api/ai/threads/${encodeURIComponent(threadId)}`, {

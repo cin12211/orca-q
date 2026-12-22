@@ -160,6 +160,7 @@ export const AI_SETTINGS_TABS = [
   'providers',
   'local',
   'chat',
+  'skills',
   'memory',
   'logs',
 ] as const;

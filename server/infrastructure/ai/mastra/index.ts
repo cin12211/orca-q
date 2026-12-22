@@ -66,3 +66,17 @@ export {
   writeAiMemory,
   type AgentMemoryContext,
 } from './memory';
+export { closeAiDb } from './local-db';
+export { BUILTIN_SKILLS } from './builtin-skills';
+export {
+  AiSkillInputError,
+  createAiSkill,
+  deleteAiSkill,
+  getAiSkill,
+  listAiSkills,
+  loadAgentSkills,
+  resetAiSkill,
+  updateAiSkill,
+  withAttachedSkills,
+  type AgentSkills,
+} from './skills';

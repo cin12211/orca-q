@@ -154,6 +154,22 @@ const STEP_LABELS: Record<string, StepLabel> = {
     running: 'Deleting',
     many: count => `Deleted ${count} items`,
   },
+  skill: {
+    icon: 'hugeicons:magic-wand-01',
+    done: 'Used skill',
+    running: 'Loading skill',
+    many: count => `Used ${count} skills`,
+  },
+  skill_search: {
+    icon: 'hugeicons:search-01',
+    done: 'Searched skills',
+    running: 'Searching skills',
+  },
+  skill_read: {
+    icon: 'hugeicons:file-search',
+    done: 'Read skill file',
+    running: 'Reading skill file',
+  },
   update_memory: {
     icon: 'hugeicons:brain-02',
     done: 'Updated memory',
@@ -197,6 +213,12 @@ function argOf(name: string, input: Record<string, unknown>) {
   if (typeof input.command === 'string') return firstLine(input.command);
   if (name === 'calculate' && Array.isArray(input.expressions)) {
     return firstLine(input.expressions.map(String).join(', '));
+  }
+  if (name === 'skill' && typeof input.name === 'string') {
+    return `/${input.name}`;
+  }
+  if (name === 'skill_search' && typeof input.query === 'string') {
+    return input.query;
   }
   if (name === 'get_time') {
     return (

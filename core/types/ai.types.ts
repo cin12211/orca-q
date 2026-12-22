@@ -238,3 +238,34 @@ export interface AiMemory {
   content: string;
   updatedAt: string | null;
 }
+
+/** Skill names: lowercase letters, digits and hyphens (Agent Skills spec). */
+export const AI_SKILL_NAME_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export const AI_SKILL_NAME_MAX = 64;
+export const AI_SKILL_DESCRIPTION_MAX = 1024;
+export const AI_SKILL_INSTRUCTIONS_MAX = 32_768;
+
+/**
+ * A skill the agent can load: when to use it (description) and how
+ * (instructions). Skills are shared by every workspace.
+ */
+export interface AiSkill {
+  id: string;
+  name: string;
+  description: string;
+  instructions: string;
+  enabled: boolean;
+  /** Key of the OrcaQ skill it started from; null for the user's own. */
+  builtin: string | null;
+  /** Whether a built-in skill differs from OrcaQ's text. */
+  edited: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AiSkillInput {
+  name?: string;
+  description?: string;
+  instructions?: string;
+  enabled?: boolean;
+}

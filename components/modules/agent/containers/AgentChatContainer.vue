@@ -9,6 +9,7 @@ import { useSettingsModal } from '~/core/contexts/useSettingsModal';
 import {
   CHAT_TEXT_FILE_MAX_BYTES,
   formatChatAttachment,
+  formatChatSkill,
   type ChatTextAttachment,
 } from '~/core/helpers/chat-attachments';
 import { useAgentStore } from '~/core/stores/agentStore';
@@ -199,15 +200,29 @@ function selectModel(option: AgentModelOption) {
   };
 }
 
-const onSubmit = async (text: string, files: ChatTextAttachment[] = []) => {
+const onSubmit = async (
+  text: string,
+  files: ChatTextAttachment[] = [],
+  skills: string[] = []
+) => {
   if (!hasApiKey.value || isBusy.value) return;
   clearError();
   cliApprovalError.value = null;
-  // Files ride inside the message text, so every agent reads them alike.
+  // Files and "/" skills ride inside the message text, so the chat shows
+  // them and memory keeps them.
   await sendMessage(
-    [text, ...files.map(formatChatAttachment)].filter(Boolean).join('\n\n')
+    [text, ...files.map(formatChatAttachment), ...skills.map(formatChatSkill)]
+      .filter(Boolean)
+      .join('\n\n')
   );
 };
+
+/** API agents load skills; local CLI agents do not use them yet. */
+const promptSkills = computed(() =>
+  selectedKind.value === AiAgentKind.Cli
+    ? []
+    : agentStore.skills.value.filter(skill => skill.enabled)
+);
 
 const promptBoxRef = ref<InstanceType<typeof AgentPromptBox> | null>(null);
 /** Counts enter/leave pairs, which fire for every child the drag crosses. */
@@ -428,6 +443,7 @@ onMounted(() => {
             connectionName ? `Ask about ${connectionName}…` : undefined
           "
           :compact="compact"
+          :skills="promptSkills"
           @update:effort="appConfigStore.aiReasoningEffort = $event"
           @submit="onSubmit"
           @stop="stopStream"

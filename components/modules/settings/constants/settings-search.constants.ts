@@ -226,6 +226,27 @@ export const SETTINGS_SEARCH_ITEMS: SettingsSearchItem[] = [
   },
 
   {
+    id: 'ai-skills',
+    label: 'Agent Skills',
+    description:
+      'Create, edit and turn on or off the skills the AI agent loads for a task, or attach one in the chat with /',
+    navName: 'AI',
+    subTab: 'skills',
+    subTabLabel: 'Skills',
+    keywords: [
+      'ai',
+      'agent',
+      'skill',
+      'skills',
+      'slash',
+      'command',
+      'prompt',
+      'template',
+      'mastra',
+    ],
+  },
+
+  {
     id: 'ai-memory',
     label: 'Agent Memory',
     description:

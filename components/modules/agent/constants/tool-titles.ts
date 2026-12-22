@@ -17,6 +17,9 @@ export const AGENT_TOOL_TITLES: Record<string, string> = {
   run_query: 'Run query',
   shell: 'Shell command',
   update_memory: 'Update memory',
+  skill: 'Use skill',
+  skill_search: 'Search skills',
+  skill_read: 'Read skill file',
   // Workspace query files
   list_query_files: 'List query files',
   read_query_file: 'Read query file',

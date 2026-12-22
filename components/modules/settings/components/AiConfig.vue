@@ -9,6 +9,7 @@ import {
   AiLocalToolsPanel,
   AiLogsPanel,
   AiMemoryPanel,
+  AiSkillsPanel,
   AiProvidersPanel,
 } from './ai';
 
@@ -86,6 +87,7 @@ watch(
         <TabsTrigger value="providers" class="text-xs">Providers</TabsTrigger>
         <TabsTrigger value="local" class="text-xs">Local agents</TabsTrigger>
         <TabsTrigger value="chat" class="text-xs">Chat</TabsTrigger>
+        <TabsTrigger value="skills" class="text-xs">Skills</TabsTrigger>
         <TabsTrigger value="memory" class="text-xs">Memory</TabsTrigger>
         <TabsTrigger value="logs" class="text-xs">Logs</TabsTrigger>
       </TabsList>
@@ -104,6 +106,9 @@ watch(
       </TabsContent>
       <TabsContent value="chat" class="mt-3">
         <AgentConfig />
+      </TabsContent>
+      <TabsContent value="skills" class="mt-3">
+        <AiSkillsPanel v-if="tab === 'skills'" />
       </TabsContent>
       <TabsContent value="memory" class="mt-3">
         <AiMemoryPanel v-if="tab === 'memory'" />
