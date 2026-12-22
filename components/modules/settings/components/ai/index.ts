@@ -1,4 +1,5 @@
 export { default as AiLocalToolsPanel } from './AiLocalToolsPanel.vue';
+export { default as AiLogsPanel } from './AiLogsPanel.vue';
 export { default as AiProvidersPanel } from './AiProvidersPanel.vue';
 export { default as AiProviderDetail } from './AiProviderDetail.vue';
 export { default as AiProviderTemplatePicker } from './AiProviderTemplatePicker.vue';

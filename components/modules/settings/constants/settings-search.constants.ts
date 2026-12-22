@@ -225,6 +225,28 @@ export const SETTINGS_SEARCH_ITEMS: SettingsSearchItem[] = [
     ],
   },
 
+  {
+    id: 'ai-logs',
+    label: 'Agent Logs',
+    description:
+      'See each AI agent run traced by Mastra: model calls, tool calls, memory steps, input, output, tokens, duration and errors',
+    navName: 'AI',
+    subTab: 'logs',
+    subTabLabel: 'Logs',
+    keywords: [
+      'ai',
+      'agent',
+      'logs',
+      'trace',
+      'tracing',
+      'observability',
+      'mastra',
+      'tokens',
+      'errors',
+      'debug',
+    ],
+  },
+
   // Desktop (desktopOnly)
   {
     id: 'desktop-updates',

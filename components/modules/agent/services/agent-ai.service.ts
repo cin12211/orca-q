@@ -16,6 +16,62 @@ export interface AgentThreadSummary {
   agentLabel?: string;
 }
 
+export type AgentTraceStatus = 'success' | 'error' | 'running';
+
+/** One agent run (chat turn) recorded by Mastra observability. */
+export interface AgentTraceSummary {
+  traceId: string;
+  name: string;
+  status: AgentTraceStatus;
+  startedAt: string;
+  endedAt?: string;
+  durationMs?: number;
+  threadId?: string;
+  threadTitle?: string;
+  resourceId?: string;
+  model?: string;
+  provider?: string;
+  inputPreview?: string;
+  errorPreview?: string;
+}
+
+export interface AgentTraceListResponse {
+  traces: AgentTraceSummary[];
+  page: number;
+  perPage: number;
+  total: number;
+  hasMore: boolean;
+}
+
+/** One step of a run: model call, tool call, memory read or write. */
+export interface AgentTraceSpan {
+  spanId: string;
+  parentSpanId?: string;
+  name: string;
+  type: string;
+  status: AgentTraceStatus;
+  startedAt: string;
+  endedAt?: string;
+  durationMs?: number;
+  input?: unknown;
+  output?: unknown;
+  error?: unknown;
+  attributes?: Record<string, unknown>;
+}
+
+export interface AgentTraceDetail {
+  trace: AgentTraceSummary;
+  usage: { inputTokens: number; outputTokens: number };
+  spans: AgentTraceSpan[];
+}
+
+export interface AgentTraceListQuery {
+  threadId?: string;
+  errorsOnly?: boolean;
+  page?: number;
+  perPage?: number;
+}
+
 export interface AgentRuntimeInfo {
   enabled: boolean;
   desktop: boolean;
@@ -58,6 +114,21 @@ export const agentAiService = {
     $fetch(`/api/ai/threads/${encodeURIComponent(threadId)}`, {
       method: 'DELETE',
     }),
+
+  listTraces: (query: AgentTraceListQuery = {}) =>
+    $fetch<AgentTraceListResponse>('/api/ai/traces', {
+      query: {
+        ...(query.threadId ? { threadId: query.threadId } : {}),
+        ...(query.errorsOnly ? { errorsOnly: 'true' } : {}),
+        page: query.page ?? 0,
+        perPage: query.perPage ?? 25,
+      },
+    }),
+
+  getTrace: (traceId: string) =>
+    $fetch<AgentTraceDetail>(`/api/ai/traces/${encodeURIComponent(traceId)}`),
+
+  clearTraces: () => $fetch('/api/ai/traces', { method: 'DELETE' }),
 
   answerCliApproval: (approvalId: string, approved: boolean) =>
     $fetch(`/api/ai/cli-agents/approvals/${encodeURIComponent(approvalId)}`, {

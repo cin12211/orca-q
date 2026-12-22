@@ -1,8 +1,10 @@
 import { Agent, type ToolsInput } from '@mastra/core/agent';
 import type { MastraModelConfig } from '@mastra/core/llm';
 import { Mastra } from '@mastra/core/mastra';
+import { SpanType } from '@mastra/core/observability';
 import { LibSQLStore } from '@mastra/libsql';
 import { Memory } from '@mastra/memory';
+import { MastraStorageExporter, Observability } from '@mastra/observability';
 import { ensureAiMemoryDir, resolveAiMemoryPath } from './memory-path';
 import { getRun } from './run-context';
 
@@ -11,18 +13,37 @@ export const DB_AGENT_ID = 'orcaqDbAgent';
 /** Messages Mastra loads from a thread for each turn. */
 const HISTORY_MESSAGES = 20;
 
+/** Agent traces (Settings > AI > Logs) older than this are pruned. */
+export const AI_TRACE_MAX_AGE = '7d';
+
 let mastra: Mastra | null = null;
 let memory: Memory | null = null;
+let storage: LibSQLStore | null = null;
 
-function createMemory(): Memory {
+/**
+ * One LibSQL file holds chat memory and agent traces. Created on first use:
+ * the web runtime never calls it (AI is off there), so no file is created on
+ * shared servers.
+ */
+export function getAiStorage(): LibSQLStore {
+  if (storage) return storage;
+
   const filePath = resolveAiMemoryPath();
   ensureAiMemoryDir(filePath);
 
+  storage = new LibSQLStore({
+    id: 'orcaq-ai-memory',
+    url: `file:${filePath}`,
+    retention: {
+      observability: { spans: { maxAge: AI_TRACE_MAX_AGE } },
+    },
+  });
+  return storage;
+}
+
+function createMemory(): Memory {
   return new Memory({
-    storage: new LibSQLStore({
-      id: 'orcaq-ai-memory',
-      url: `file:${filePath}`,
-    }),
+    storage: getAiStorage(),
     options: {
       lastMessages: HISTORY_MESSAGES,
       generateTitle: true,
@@ -30,10 +51,6 @@ function createMemory(): Memory {
   });
 }
 
-/**
- * Created on first use: the web runtime never calls it (AI is off there), so
- * no memory file is created on shared servers.
- */
 export function getAiMemory(): Memory {
   memory ??= createMemory();
   return memory;
@@ -57,7 +74,19 @@ export function getMastra(): Mastra {
 
   mastra = new Mastra({
     agents: { [DB_AGENT_ID]: dbAgent },
+    storage: getAiStorage(),
     logger: false,
+    observability: new Observability({
+      configs: {
+        default: {
+          serviceName: 'orcaq',
+          // Flush within a second so a turn shows in Logs right after it ends.
+          exporters: [new MastraStorageExporter({ maxBatchWaitMs: 1000 })],
+          // One span per streamed chunk would bloat the file for no insight.
+          excludeSpanTypes: [SpanType.MODEL_CHUNK],
+        },
+      },
+    }),
   });
 
   return mastra;

@@ -1,5 +1,25 @@
 export { requiresDbToolApproval } from './approval';
-export { DB_AGENT_ID, getAiMemory, getMastra } from './instance';
+export {
+  AI_TRACE_MAX_AGE,
+  DB_AGENT_ID,
+  getAiMemory,
+  getAiStorage,
+  getMastra,
+} from './instance';
+export {
+  clearAiTraces,
+  getAiTraceDetail,
+  listAiTraces,
+  pruneAiTraces,
+  sumTraceUsage,
+  type AiTraceDetail,
+  type AiTraceListResult,
+  type AiTraceSpan,
+  type AiTraceStatus,
+  type AiTraceSummary,
+  type AiTraceUsage,
+  type ListAiTracesOptions,
+} from './traces';
 export { AI_MEMORY_PATH_ENV, resolveAiMemoryPath } from './memory-path';
 export { createRunContext, getRun, type DbAgentRun } from './run-context';
 export {

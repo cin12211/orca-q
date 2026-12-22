@@ -41,6 +41,7 @@
         "@mastra/core": "^1.86.0",
         "@mastra/libsql": "^1.32.0",
         "@mastra/memory": "^1.41.3",
+        "@mastra/observability": "^1.25.3",
         "@modelcontextprotocol/sdk": "^1.26.0",
         "@nuxt/fonts": "^0.11.2",
         "@nuxt/icon": "1.11.0",
@@ -701,6 +702,8 @@
     "@mastra/libsql": ["@mastra/libsql@1.32.0", "https://registry.npmmirror.com/@mastra/libsql/-/libsql-1.32.0.tgz", { "dependencies": { "@libsql/client": "^0.18.0" }, "peerDependencies": { "@mastra/core": ">=1.86.0-0 <2.0.0-0" } }, "sha512-Dy3N7hHqNnoZ1jmh7gsMhrhw8oetsfqdMmaCHljmL7PEWybolQ/NnKCrj4Z4HQhoVorlV8CUgqxgrao2lQKMeg=="],
 
     "@mastra/memory": ["@mastra/memory@1.41.3", "https://registry.npmmirror.com/@mastra/memory/-/memory-1.41.3.tgz", { "dependencies": { "@mastra/schema-compat": "1.4.1", "async-mutex": "^0.5.0", "diff": "^9.0.0", "json-schema": "^0.4.0", "lru-cache": "^11.5.3", "probe-image-size": "^7.4.0", "xxhash-wasm": "^1.1.0", "zod": "^4.6.7" }, "peerDependencies": { "@mastra/core": ">=1.85.1-0 <2.0.0-0" } }, "sha512-g5hd3NVOePGkkQxwh5XljUR6k0y/IFg8VRMoZNX5QpgMdHHfzmfV/1tYcAUn8UQCb8A5+duFfUpjA5EdiJq3WQ=="],
+
+    "@mastra/observability": ["@mastra/observability@1.25.3", "https://registry.npmmirror.com/@mastra/observability/-/observability-1.25.3.tgz", { "peerDependencies": { "@mastra/core": ">=1.16.0-0 <2.0.0-0", "zod": "^3.25.0 || ^4.0.0" } }, "sha512-j4RhhUVYzAkXnU0W7wM2fsjZ51aRzoJSFBVpHc46boAfE4buwSlfK3lFNylU/KRlS8kO10zJ19T5NEBEyNCrJg=="],
 
     "@mastra/schema-compat": ["@mastra/schema-compat@1.4.1", "https://registry.npmmirror.com/@mastra/schema-compat/-/schema-compat-1.4.1.tgz", { "dependencies": { "json-schema-to-zod": "^2.8.1", "zod-from-json-schema": "0.5.2" }, "peerDependencies": { "zod": "^3.25.0 || ^4.0.0" } }, "sha512-Wfr6N+7Z+GT6jGd/vrF5LzceKXDn/SkgMsySdt+RCeIDCY8c29t8ZFvHd4InBwvgWtcq7zMwFQxj4NzlRaRi9A=="],
 

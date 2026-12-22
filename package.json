@@ -9,7 +9,7 @@
     "url": "https://github.com/cin12211"
   },
   "license": "MIT",
-  "version": "1.1.26",
+  "version": "1.1.27",
   "main": "out/electron/main.js",
   "scripts": {
     "dev": "npm run nuxt:dev",
@@ -65,6 +65,7 @@
     "@mastra/core",
     "@mastra/libsql",
     "@mastra/memory",
+    "@mastra/observability",
     "@platformatic/kafka",
     "@stream-markdown/code",
     "@stream-markdown/math",
@@ -114,6 +115,7 @@
     "@mastra/core": "^1.86.0",
     "@mastra/libsql": "^1.32.0",
     "@mastra/memory": "^1.41.3",
+    "@mastra/observability": "^1.25.3",
     "@modelcontextprotocol/sdk": "^1.26.0",
     "@nuxt/fonts": "^0.11.2",
     "@nuxt/icon": "1.11.0",
