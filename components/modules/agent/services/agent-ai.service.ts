@@ -1,6 +1,7 @@
 import type { UIMessage } from 'ai';
 import type {
   AiLocalToolsScanResponse,
+  AiMemory,
   AiProject,
   AiProjectInput,
   AiProviderRequestConfig,
@@ -140,6 +141,26 @@ export const agentAiService = {
     $fetch(`/api/ai/projects/${encodeURIComponent(projectId)}`, {
       method: 'DELETE',
     }),
+
+  getWorkspaceMemory: (resourceId: string) =>
+    $fetch<AiMemory>('/api/ai/memory', { query: { resourceId } }),
+
+  saveWorkspaceMemory: (resourceId: string, content: string) =>
+    $fetch<AiMemory>('/api/ai/memory', {
+      method: 'PUT',
+      body: { resourceId, content },
+    }),
+
+  getProjectMemory: (projectId: string) =>
+    $fetch<AiMemory>(
+      `/api/ai/projects/${encodeURIComponent(projectId)}/memory`
+    ),
+
+  saveProjectMemory: (projectId: string, content: string) =>
+    $fetch<AiMemory>(
+      `/api/ai/projects/${encodeURIComponent(projectId)}/memory`,
+      { method: 'PUT', body: { content } }
+    ),
 
   deleteThread: (threadId: string) =>
     $fetch(`/api/ai/threads/${encodeURIComponent(threadId)}`, {

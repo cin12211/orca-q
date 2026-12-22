@@ -5,7 +5,12 @@ import { AI_SETTINGS_TABS, DEFAULT_AI_SETTINGS_TAB } from '../constants';
 import { useAiLocalTools } from '../hooks/useAiLocalTools';
 import type { AiSettingsTab } from '../types';
 import AgentConfig from './AgentConfig.vue';
-import { AiLocalToolsPanel, AiLogsPanel, AiProvidersPanel } from './ai';
+import {
+  AiLocalToolsPanel,
+  AiLogsPanel,
+  AiMemoryPanel,
+  AiProvidersPanel,
+} from './ai';
 
 const AI_NAV_NAME = 'AI';
 
@@ -81,6 +86,7 @@ watch(
         <TabsTrigger value="providers" class="text-xs">Providers</TabsTrigger>
         <TabsTrigger value="local" class="text-xs">Local agents</TabsTrigger>
         <TabsTrigger value="chat" class="text-xs">Chat</TabsTrigger>
+        <TabsTrigger value="memory" class="text-xs">Memory</TabsTrigger>
         <TabsTrigger value="logs" class="text-xs">Logs</TabsTrigger>
       </TabsList>
       <TabsContent value="providers" class="mt-3">
@@ -98,6 +104,9 @@ watch(
       </TabsContent>
       <TabsContent value="chat" class="mt-3">
         <AgentConfig />
+      </TabsContent>
+      <TabsContent value="memory" class="mt-3">
+        <AiMemoryPanel v-if="tab === 'memory'" />
       </TabsContent>
       <TabsContent value="logs" class="mt-3">
         <AiLogsPanel v-if="tab === 'logs'" />

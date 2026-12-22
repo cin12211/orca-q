@@ -226,6 +226,26 @@ export const SETTINGS_SEARCH_ITEMS: SettingsSearchItem[] = [
   },
 
   {
+    id: 'ai-memory',
+    label: 'Agent Memory',
+    description:
+      'See and edit what the AI agent remembers for a workspace across chats: answer preferences, table meanings, rules',
+    navName: 'AI',
+    subTab: 'memory',
+    subTabLabel: 'Memory',
+    keywords: [
+      'ai',
+      'agent',
+      'memory',
+      'remember',
+      'working memory',
+      'notes',
+      'preferences',
+      'mastra',
+    ],
+  },
+
+  {
     id: 'ai-logs',
     label: 'Agent Logs',
     description:

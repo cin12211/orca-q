@@ -17,6 +17,9 @@ import {
   DB_AGENT_ID,
   buildFamilySystemPrompt,
   createFamilyMcpTools,
+  createMemoryTools,
+  loadAgentMemory,
+  withAgentMemory,
   createRunContext,
   getMastra,
   requiresDbToolApproval,
@@ -80,6 +83,8 @@ export default defineEventHandler(async event => {
       body.projectId
     );
 
+    const memoryContext = await loadAgentMemory(body.resourceId, project);
+
     const model = createProviderModel(
       body.provider as NonNullable<DbAgentRequestBody['provider']>,
       body.selection?.modelId ?? ''
@@ -130,10 +135,20 @@ export default defineEventHandler(async event => {
           workspaceId: body.resourceId,
           connectionName: body.connection?.name ?? '',
         });
-        const run = await buildRun(queryFiles);
-        const instructions = withProjectInstructions(
-          withOpenQueryFile(run.instructions, body),
-          project
+        const built = await buildRun(queryFiles);
+        const run: DbAgentRun = {
+          ...built,
+          tools: {
+            ...built.tools,
+            ...createMemoryTools(body.resourceId, project),
+          },
+        };
+        const instructions = withAgentMemory(
+          withProjectInstructions(
+            withOpenQueryFile(run.instructions, body),
+            project
+          ),
+          memoryContext
         );
 
         const chatStream = await handleChatStream({

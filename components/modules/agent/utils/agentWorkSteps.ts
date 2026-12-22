@@ -154,6 +154,12 @@ const STEP_LABELS: Record<string, StepLabel> = {
     running: 'Deleting',
     many: count => `Deleted ${count} items`,
   },
+  update_memory: {
+    icon: 'hugeicons:brain-02',
+    done: 'Updated memory',
+    running: 'Updating memory',
+    failed: 'Could not update memory',
+  },
   shell: {
     icon: 'hugeicons:command-line',
     done: 'Ran command',
@@ -227,6 +233,10 @@ function resultOf(name: string, output: unknown) {
     return typeof record.date === 'string'
       ? `${record.dayOfWeek ?? ''} ${record.date}`.trim()
       : undefined;
+  }
+  if (name === 'update_memory') {
+    const record = asRecord(output);
+    return record.scope === 'project' ? 'project memory' : 'workspace memory';
   }
   if (name.endsWith('_query_file') || name.endsWith('_query_item')) {
     const record = asRecord(output);

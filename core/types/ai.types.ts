@@ -222,3 +222,19 @@ export interface AiProjectInput {
 
 /** Longest project instructions the server accepts. */
 export const AI_PROJECT_INSTRUCTIONS_MAX = 32_768;
+
+/** Longest memory (workspace or project) the agent and the editors can save. */
+export const AI_MEMORY_MAX = 16_384;
+
+/** Whose memory: the whole workspace, or one chat project. */
+export type AiMemoryScope = 'workspace' | 'project';
+
+/** Notes the agent keeps across chats (Mastra resource working memory). */
+export interface AiMemory {
+  scope: AiMemoryScope;
+  /** Workspace id, or project id for a project's memory. */
+  ownerId: string;
+  /** Markdown; empty when nothing is remembered yet. */
+  content: string;
+  updatedAt: string | null;
+}

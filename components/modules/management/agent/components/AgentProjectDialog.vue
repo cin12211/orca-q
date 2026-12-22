@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { toast } from 'vue-sonner';
+import AgentMemoryEditor from '~/components/modules/agent/components/memory/AgentMemoryEditor.vue';
 import { useAgentModelOptions } from '~/components/modules/agent/hooks/useAgentModelOptions';
 import { useAgentStore } from '~/core/stores/agentStore';
 import { useManagementConnectionStore } from '~/core/stores/managementConnectionStore';
@@ -50,6 +51,7 @@ const draft = reactive({
 const isSaving = ref(false);
 const saveError = ref<string | null>(null);
 const isIconPickerOpen = ref(false);
+const tab = ref<'settings' | 'memory'>('settings');
 
 const isEditing = computed(() => Boolean(props.project));
 
@@ -90,6 +92,7 @@ const reset = () => {
       ? project.settings.connectionId
       : NONE;
   saveError.value = null;
+  tab.value = 'settings';
 };
 
 const buildSettings = (): AiProjectSettings => {
@@ -159,7 +162,22 @@ watch(
         </DialogDescription>
       </DialogHeader>
 
-      <form class="flex flex-col gap-4" @submit.prevent="save">
+      <Tabs v-if="project" v-model="tab">
+        <TabsList class="h-8">
+          <TabsTrigger value="settings" class="text-xs">Settings</TabsTrigger>
+          <TabsTrigger value="memory" class="text-xs">Memory</TabsTrigger>
+        </TabsList>
+      </Tabs>
+
+      <div v-if="project && tab === 'memory'" class="flex flex-col gap-2">
+        <p class="text-xs text-muted-foreground">
+          Notes the agent keeps for the chats of this project. Chats in the
+          project also read the workspace memory, but save to this one.
+        </p>
+        <AgentMemoryEditor scope="project" :owner-id="project.id" />
+      </div>
+
+      <form v-else class="flex flex-col gap-4" @submit.prevent="save">
         <div class="flex flex-col gap-1.5">
           <Label class="text-xs" for="agent-project-name">Name and icon</Label>
           <div class="flex items-center gap-2">
