@@ -1,39 +1,42 @@
 <div align="center">
-<img src="https://orca-q.com/images/logo.png" align="center" width="200"> 
-</div>
+  <img src="https://orca-q.com/images/logo.png" width="160" alt="OrcaQ logo">
+  <h3>OrcaQ - Next Generation database editor</h3>
+  <p>Open-source desktop and web client for SQL databases, Redis, MongoDB, RabbitMQ and Kafka, with a built-in AI agent and MCP server.</p>
 
-<div align="center">
-  <h3>OrcaQ - Next Generation database editor.</h3>
-</div>
-
-<div align="center">
-
-[![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE.txt)
 [![npx version](https://img.shields.io/npm/v/orcaq?label=npx)](https://www.npmjs.com/package/orcaq)
 [![Downloads](https://img.shields.io/npm/dm/orcaq?label=downloads)](https://www.npmjs.com/package/orcaq)
 [![GitHub stars](https://img.shields.io/github/stars/cin12211/orca-q?style=social)](https://github.com/cin12211/orca-q/stargazers)
 [![GitHub issues](https://img.shields.io/github/issues/cin12211/orca-q)](https://github.com/cin12211/orca-q/issues)
 [![GitHub pull requests](https://img.shields.io/github/issues-pr/cin12211/orca-q)](https://github.com/cin12211/orca-q/pulls)
 
+**[Website](https://orca-q.com)** · **[Docs](https://orca-q.com/docs)** · **[Download](https://github.com/cin12211/orca-q/releases/latest)** · **[Release notes](docs/release-notes)**
+
 </div>
+
+<img src="https://orca-q.com/images/editor-preview.png" alt="OrcaQ editor preview" style="border: 1px solid #ccc; border-radius: 8px;">
 
 ## Overview
 
-**OrcaQ** is a modern database editor for managing, querying, and exploring PostgreSQL, MySQL, MariaDB, Oracle, local and managed SQLite, and Redis data in a fast, intuitive, and secure way.
+**OrcaQ** is a modern database editor for managing, querying and exploring your data in a fast, intuitive and secure way. One app covers:
 
-<img src="https://orca-q.com/images/editor-preview.png" style="border: 1px solid #ccc; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.2);" >
+- **SQL databases**: PostgreSQL, MySQL, MariaDB, Oracle, SQL Server, CockroachDB, SQLite (local files, Cloudflare D1, Turso) and DuckDB.
+- **Key-value and document stores**: Redis and MongoDB.
+- **Message brokers**: RabbitMQ and Apache Kafka.
+
+It runs as a desktop app on macOS and Linux, or in the browser through `npx` or Docker.
 
 ## Installation
 
-#### <img src="https://api.iconify.design/hugeicons:laptop.svg" width="22" alt="Desktop App icon" /> Desktop App
+#### <img src=".github/readme/icons/desktop.svg" height="20" alt=""> Desktop App
 
-The recommended to experience the full capabilities
+The recommended way to get every feature, including SQLite and DuckDB files, encrypted AI keys and the MCP server.
 
 Download the latest build from [GitHub Releases](https://github.com/cin12211/orca-q/releases/latest).
 
-**Available for:** `macOS` (`.dmg`, `.zip`) · `Linux` (`.AppImage`, `.deb`) · `Windows` comming soon.
+**Available for:** `macOS` (`.dmg`, `.zip`) · `Linux` (`.AppImage`, `.deb`) · `Windows` coming soon.
 
-#### <img src="https://api.iconify.design/logos:npm-icon.svg" width="22" alt="NPX icon" /> NPX
+#### <img src=".github/readme/icons/npm.svg" height="20" alt=""> NPX
 
 Best for a quick local run without cloning the repo.
 
@@ -43,22 +46,11 @@ npx orcaq
 
 Requires `Node.js >= 18`. OrcaQ starts on [http://localhost:9432](http://localhost:9432).
 
-> `npx` does not support SQLite file connections. Use the desktop app for that workflow.
+> `npx` does not support SQLite or DuckDB file connections. Use the desktop app for those.
 
-#### <img src="https://api.iconify.design/hugeicons:computer-terminal-01.svg" width="22" alt="Local Development icon" /> Local Development
+#### <img src=".github/readme/icons/docker.svg" height="20" alt=""> Docker
 
-Best for contributing or running the source locally.
-
-```sh
-git clone https://github.com/cin12211/orca-q.git
-cd orcaq
-bun install
-npm run nuxt:dev
-```
-
-#### <img src="https://api.iconify.design/logos:docker-icon.svg" width="22" alt="Docker icon" /> Docker
-
-Best for a clean local deployment without installing Node.js tooling.
+Best for a clean local or server deployment without installing Node.js tooling.
 
 ```sh
 docker run -d \
@@ -70,64 +62,99 @@ docker run -d \
 
 Open [http://localhost:9432](http://localhost:9432).
 
-## One-Click Deploy
+#### <img src=".github/readme/icons/cloud.svg" height="20" alt=""> One-Click Deploy
 
 [![Deploy on RepoCloud](https://d16t0pc4846x52.cloudfront.net/deploylobe.svg)](https://repocloud.io/details/OrcaQ/)
 
-## <img src="https://api.iconify.design/hugeicons:database.svg" width="22" alt="Database icon" /> Supported Databases
+#### <img src=".github/readme/icons/terminal.svg" height="20" alt=""> From Source
 
-| Database                                                                                                                | Connection Methods           | Core Workflows                                                                                                    | Notes                                                                            |
-| ----------------------------------------------------------------------------------------------------------------------- | ---------------------------- | ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| <img src="https://api.iconify.design/devicon:postgresql.svg" width="16" alt="PostgreSQL" /> PostgreSQL                  | String, form                 | Connection test, raw query, schema browse, advanced admin tools                                                   | Broadest feature coverage                                                        |
-| <img src="https://api.iconify.design/devicon:mysql.svg" width="16" alt="MySQL" /> MySQL                                 | String, form                 | Connection test, raw query, minimum metadata and table browsing                                                   | Advanced roles, metrics, and instance insights remain unsupported                |
-| <img src="https://api.iconify.design/devicon:mariadb.svg" width="16" alt="MariaDB" /> MariaDB                           | String, form                 | Connection test, raw query, minimum metadata and table browsing                                                   | Uses a distinct persisted `mariadb` type                                         |
-| <img src="https://api.iconify.design/logos:oracle.svg" width="16" alt="Oracle" /> Oracle                                | String, form                 | Connection test, raw query, minimum metadata and table browsing                                                   | Structured form uses `serviceName`                                               |
-| <img src="https://api.iconify.design/devicon:sqlite.svg" width="16" alt="SQLite" /> SQLite                              | File (desktop only), managed | Connection test, raw query, metadata and table browsing                                                           | Local files stay desktop-only; Cloudflare D1 and Turso reuse the SQL family path |
-| <img src="https://api.iconify.design/simple-icons:duckdb.svg" width="16" alt="DuckDB" /> DuckDB (beta)                  | File (desktop only)          | Connection test, raw query, metadata, table and view browsing, schema diff, instance insights                     | Backup and AI agent are not available; MCP is read-only                          |
-| <img src="https://api.iconify.design/devicon:microsoftsqlserver.svg" width="16" alt="SQL Server" /> SQL Server (beta)   | String, form                 | Connection test, raw query (GO batches), metadata, table browsing and editing, ERD, instance insights (view only) | SQL Server 2017+ and Azure SQL; MCP supported                                    |
-| <img src="https://api.iconify.design/simple-icons:cockroachlabs.svg" width="16" alt="CockroachDB" /> CockroachDB (beta) | String, form                 | Connection test, raw query, metadata, table browsing and editing, ERD, instance insights (view only)              | v23.2+; MCP supported                                                            |
-| Redis                                                                                                                   | String, form                 | Connection test, key browser, type-aware value inspection, workbench, analysis                                    | SQL-only panels stay hidden for Redis sessions                                   |
+Best for contributing or running the source locally. Requires `Bun >= 1.2` and `Node.js >= 18`.
 
-Advanced database-administration features are still intentionally PostgreSQL-first unless a database-specific adapter exists.
+```sh
+git clone https://github.com/cin12211/orca-q.git
+cd orca-q
+bun install
+bun run nuxt:dev       # web app on http://localhost:3000
+bun run electron:dev   # desktop app
+```
+
+## <img src=".github/readme/icons/database.svg" height="22" alt=""> Supported Connections
+
+PostgreSQL has the widest feature coverage. Every other connection type is in **beta**.
+
+### SQL databases
+
+| Database | Connect with | Notes |
+| --- | --- | --- |
+| <img src=".github/readme/icons/postgresql.svg" height="16" alt=""> PostgreSQL | Connection string, form | Full feature set, including roles, instance insights, backup and restore |
+| <img src=".github/readme/icons/mysql.svg" height="16" alt=""> MySQL | Connection string, form | Query, browse and edit tables, ERD |
+| <img src=".github/readme/icons/mariadb.svg" height="16" alt=""> MariaDB | Connection string, form | Query, browse and edit tables, ERD |
+| <img src=".github/readme/icons/oracle.svg" height="16" alt=""> Oracle | Connection string, form | Oracle 19c and newer; the form uses `serviceName` |
+| <img src=".github/readme/icons/sqlserver.svg" height="16" alt=""> SQL Server | Connection string, form | SQL Server 2017+ and Azure SQL; scripts with `GO` batches |
+| <img src=".github/readme/icons/cockroachdb.svg" height="16" alt=""> CockroachDB | Connection string, form | v23.2 and newer |
+| <img src=".github/readme/icons/sqlite.svg" height="16" alt=""> SQLite | File (desktop only) | Local SQLite database files |
+| <img src=".github/readme/icons/cloudflare.svg" height="16" alt=""> Cloudflare D1 | Account ID and API token | Remote SQLite over the Cloudflare API |
+| <img src=".github/readme/icons/turso.svg" height="16" alt=""> Turso | Database URL and auth token | libSQL endpoint with optional branch routing |
+| <img src=".github/readme/icons/duckdb.svg" height="16" alt=""> DuckDB | File (desktop only) | Local analytical database files, schema diff, macros |
+
+### Key-value, document and messaging
+
+| Service | Connect with | Notes |
+| --- | --- | --- |
+| <img src=".github/readme/icons/redis.svg" height="16" alt=""> Redis | Connection string, form | Key browser with server-side search, workbench, analysis |
+| <img src=".github/readme/icons/mongodb.svg" height="16" alt=""> MongoDB | Connection string, form | Collections, visual and JSON filters, instance insights |
+| <img src=".github/readme/icons/rabbitmq.svg" height="16" alt=""> RabbitMQ | Management HTTP API | RabbitMQ 3.12+; queues, exchanges, message peek, users and permissions |
+| <img src=".github/readme/icons/kafka.svg" height="16" alt=""> Apache Kafka | Connection string, form | Kafka 3.5+ with optional SASL; topics, messages, consumer lag |
+
+**Coming soon:** <img src=".github/readme/icons/snowflake.svg" height="14" alt=""> Snowflake and MotherDuck.
 
 ## Features
 
-### <img src="https://api.iconify.design/hugeicons:work.svg" width="20" alt="Workspace icon" /> Workspace & Connection Management
+### <img src=".github/readme/icons/workspace.svg" height="20" alt=""> Workspaces and Connections
 
-- **Workspaces**: Organize related database connections into named workspaces with custom icons, descriptions, and last-opened tracking.
-- **Connections**: Create and manage PostgreSQL, MySQL, MariaDB, Oracle, and SQLite connections using form fields, connection strings, or desktop file-based SQLite setup.
-- **Security options**: Configure SSH tunnels, SSL modes, connection health checks, and environment tags with strict-mode confirmations for sensitive databases.
+- **Workspaces**: Group related connections into named workspaces with icons and descriptions.
+- **Connections**: Connect with a form, a connection string or a local file, with SSH tunnels and SSL modes.
+- **Initialization SQL**: Run your own SQL on every new session, for example to set a tenant for Row-Level Security or a time zone.
+- **Safety**: Environment tags, strict mode and a production warning confirm changes before they reach sensitive databases.
 
-### <img src="https://api.iconify.design/hugeicons:grid-table.svg" width="20" alt="Explore icon" /> Exploration & Querying
+### <img src=".github/readme/icons/explore.svg" height="20" alt=""> Explore and Query
 
-- **Schema Explorer**: Browse schemas, tables, views, functions, and sequences from a searchable sidebar with context actions like quick query, rename, DDL preview, and ERD open.
-- **File Explorer**: Manage SQL files and folders in a tree view with nested folders, rename/delete actions, search, and drag-and-drop organization.
-- **Quick Query**: Explore table data in a grid with pagination, sorting, filters, inline editing, bulk actions, related-table previews, query logs, and metadata tabs.
-- **Raw SQL Editor**: Write and run multi-statement SQL with CodeMirror, autocomplete, formatting, variables, EXPLAIN analysis, result tabs, and persisted query files.
-- **Redis Workspace**: Browse keys, inspect string/hash/list/set/zset values, run commands in a workbench, and surface read-only or ACL-limited states clearly.
+- **Schema Explorer**: Browse schemas, tables, views, functions and sequences, with search and sorting (A → Z, Z → A, folders first).
+- **Quick Query**: Browse table data in a grid with filters, sorting, inline editing (binary, date and JSON values included), bulk actions and related-row previews.
+- **Raw SQL Editor**: Multi-statement SQL with autocomplete, formatting, variables, EXPLAIN, result tabs, charts and export.
+- **File Explorer**: Keep SQL files in folders with rename, delete, search and drag and drop.
+- **Command Palette**: Jump to tables, views, functions, files and actions from the keyboard.
 
-### <img src="https://api.iconify.design/hugeicons:tools.svg" width="20" alt="Tools icon" /> Database Tools
+### <img src=".github/readme/icons/tools.svg" height="20" alt=""> Database Tools
 
-- **ERD Diagram**: Visualize a single table or a full schema as an interactive relationship diagram with zoom, pan, searchable table navigation, and FK edges.
-- **Roles & Permissions**: Manage database roles, inheritance, grants, revokes, and bulk permission updates from a visual interface.
-- **Instance Insights**: Monitor PostgreSQL activity, sessions, locks, replication, and configuration from a built-in database health dashboard.
-- **Schema Diff**: Compare two schemas across connections and generate migration SQL with a safe mode that reduces destructive output.
-- **Backup & Restore**: Run native export/import workflows with format options, scope selection, compression, and job progress tracking.
-- **Family-aware shell**: Activity bar items, primary sidebar panels, tabs, and route fallbacks adapt to SQL and Redis families instead of assuming a relational session.
+- **ERD Diagram**: Interactive relationship diagrams for a table or a whole schema, with five auto layouts.
+- **Schema Diff**: Compare two schemas and generate migration SQL, with a safe mode that limits destructive changes.
+- **Instance Insights**: Sessions, locks, replication and configuration for PostgreSQL, plus panels for MongoDB, Redis, RabbitMQ and Kafka.
+- **Roles and Permissions**: Manage roles, grants and revokes from a visual interface.
+- **Backup and Restore**: Native export and import with format, scope and compression options.
 
-### <img src="https://api.iconify.design/material-symbols:auto-awesome-outline-rounded.svg" width="20" alt="AI icon" /> AI & Productivity
+### <img src=".github/readme/icons/ai.svg" height="20" alt=""> AI Agent
 
-- **Orca Agent**: Ask natural-language questions about your database, generate SQL, inspect schemas, explain queries, detect anomalies, visualize data, export results, and render ERDs.
-- **Safe AI execution**: Mutation queries are not auto-executed; OrcaQ shows the SQL and asks for explicit confirmation before applying changes.
-- **Command Palette**: Jump quickly to tables, views, functions, files, ERDs, tabs, and system actions with keyboard-first search.
-- **Multi-tab workspace**: Open tables, queries, ERDs, admin panels, and agent chats side by side while preserving tab state.
+- **Works with every connection**: Ask questions in plain language about SQL databases, Redis, MongoDB, RabbitMQ and Kafka. The agent reads your schema and data through OrcaQ's own tools.
+- **Safe by default**: Any query that changes data waits for your confirmation.
+- **Your own models**: Add OpenAI, Claude, xAI, OpenRouter, DeepSeek, Kimi or any compatible endpoint. On the desktop app, keys are encrypted on your machine.
+- **AI tools on your computer**: Run chats on Claude Code, Codex, Gemini CLI or OpenCode installed locally.
+- **Useful results**: Query tables, charts, ER diagrams and file exports right in the chat, with chat history per workspace.
+- **In the SQL editor**: The Raw Query side panel holds the chat, and you can attach SQL, CSV, JSON and other text files.
 
-### <img src="https://api.iconify.design/hugeicons:ai-brain-05.svg" width="20" alt="App icon" /> App Experience
+### <img src=".github/readme/icons/mcp.svg" height="20" alt=""> MCP Server (Desktop)
 
-- **Custom layout system**: Use resizable sidebars, multiple panels, saved layout presets, and a status-bar-driven app shell.
-- **Settings**: Configure appearance, code editor behavior, table display, quick query options, AI providers, and environment tags from a unified settings area.
-- **App data backup**: Export and restore workspaces, connections, query files, settings, and AI chat history as app-level backup data.
-- **Desktop app enhancements**: Use SQLite file workflows, in-app updates, recent connections, and multi-window support in the Electron app.
+- Let AI clients such as Claude Code, Codex and Cursor use your saved connections through a local MCP endpoint.
+- Give each client its own session with **No access**, **Read only** or **Read & write** per workspace and connection.
+- Read-only access is checked twice, and connection credentials are never sent to the client. The server is off by default.
+
+### <img src=".github/readme/icons/app.svg" height="20" alt=""> App Experience
+
+- **Multi-tab workspace**: Open tables, queries, ERDs, admin panels and AI chats side by side.
+- **Custom layout**: Resizable sidebars, multiple panels and saved layout presets.
+- **Settings**: Appearance, editor, table display, AI providers and environment tags in one searchable place.
+- **App data backup**: Export and restore workspaces, connections, query files, settings and AI chat history.
+- **Desktop extras**: Automatic updates, recent connections and multiple windows.
 
 ## Contributing
 
@@ -147,11 +174,9 @@ We welcome all contributions!
    - `docs: ...` Update documentation
    - `refactor: ...` Improve code without changing logic
 
-3. **Create a Pull Request**:  
-   Clearly describe changes and link to relevant issues (if any).
+3. **Create a Pull Request**: Describe the changes clearly and link related issues, if any.
 
-4. **Review & Merge**:  
-   The core team will review and provide feedback promptly.
+4. **Review and merge**: The core team will review and give feedback promptly.
 
 **See more**: [CONTRIBUTING.md](CONTRIBUTING.md)
 
@@ -163,16 +188,16 @@ We welcome all contributions!
 
 ## License
 
-This project is licensed under the [MIT License](LICENSE).
+This project is licensed under the [MIT License](LICENSE.txt).
 
 ## Acknowledgements
 
-- [Tauri](https://tauri.app/) - Build cross-platform desktop apps with Rust and web technologies
-- [Vue 3](https://vuejs.org/) - Progressive JavaScript framework
-- [Vite](https://vitejs.dev/) - Next Generation Frontend Tooling
+- [Nuxt](https://nuxt.com/) and [Vue 3](https://vuejs.org/) - The web framework OrcaQ is built on
+- [Electron](https://www.electronjs.org/) - Cross-platform desktop app
 - [TypeScript](https://www.typescriptlang.org/)
 - [Zod](https://zod.dev/) - TypeScript-first schema validation
 - [@vueuse/core](https://vueuse.org/) - Vue Composition API utilities
+- [Iconify](https://iconify.design/) - Icon sets used in the app and this README
 - Icon design: [Figma Community](https://www.figma.com/design/wAm0jjPdhpKsEGXjtUw3tk/macOS-App-Icon-Template--Community-?node-id=102-4&t=B0v343GshmaCBMqU-0)
 - Contributions from the open-source community
 
@@ -181,12 +206,15 @@ This project is licensed under the [MIT License](LICENSE).
 Many thanks to everyone who has contributed to OrcaQ.
 
 <a href="https://github.com/cin12211/orca-q/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=cin12211/orca-q" />
+  <img src="https://contrib.rocks/image?repo=cin12211/orca-q" alt="OrcaQ contributors">
 </a>
 
-## ⭐ Stargazers
+## ⭐ Star History
 
-Many thanks to the kind individuals who leave a star.
-Your support is much appreciated!
+Many thanks to the kind individuals who leave a star. Your support is much appreciated!
+
+<a href="https://star-history.com/#cin12211/orca-q&Date">
+  <img src="https://api.star-history.com/svg?repos=cin12211/orca-q&type=Date" alt="OrcaQ star history chart" width="600">
+</a>
 
 > _Made with ❤️ by the OrcaQ team and open-source contributors._
