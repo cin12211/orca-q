@@ -12,6 +12,7 @@ import type {
   AgentQueryFileActionData,
   DbAgentMessage,
 } from '../types';
+import { agentToolNameOf } from '../utils/toolBlocks';
 import { useAgentModelOptions } from './useAgentModelOptions';
 import { useQueryFileActions } from './useQueryFileActions';
 
@@ -181,10 +182,22 @@ export function useAgentChat(
   watch(chat.status, (next, previous) => {
     if (next === 'ready' && previous !== 'ready') {
       rememberCliModel();
+      refreshSkillsIfChanged();
       void agentStore.refreshThreads();
       setTimeout(() => void agentStore.refreshThreads(), 4000);
     }
   });
+
+  // The agent created or changed a skill: the "/" list and Settings follow.
+  const SKILL_EDIT_TOOLS = new Set(['create_skill', 'update_skill']);
+  const refreshSkillsIfChanged = () => {
+    const last = chat.messages.value.at(-1);
+    if (last?.role !== 'assistant') return;
+    const touched = (last.parts ?? []).some(part =>
+      SKILL_EDIT_TOOLS.has(agentToolNameOf(part as Record<string, unknown>))
+    );
+    if (touched) void agentStore.refreshSkills();
+  };
 
   // Remember which model a CLI alias answered with, for the model picker.
   // The SDK mutates messages in place, so read them once a turn ends.

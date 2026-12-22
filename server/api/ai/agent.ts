@@ -19,6 +19,7 @@ import {
   buildFamilySystemPrompt,
   createFamilyMcpTools,
   createMemoryTools,
+  createSkillEditTools,
   loadAgentMemory,
   loadAgentSkills,
   withAttachedSkills,
@@ -155,6 +156,7 @@ export default defineEventHandler(async event => {
           tools: {
             ...built.tools,
             ...createMemoryTools(body.resourceId, project),
+            ...createSkillEditTools(),
           },
           skills: skills.available,
         };

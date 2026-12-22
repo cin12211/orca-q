@@ -122,9 +122,7 @@ export function withAgentMemory(
 ): string {
   const { workspace, project } = context;
   const target = project ? 'the project memory' : 'the workspace memory';
-  const sections = [
-    `### Workspace memory${project ? ' (read only in this chat)' : ''}\n${block(workspace.content)}`,
-  ];
+  const sections = [`### Workspace memory\n${block(workspace.content)}`];
   if (project) {
     sections.push(
       `### Project memory: "${project.name}"\n${block(project.content)}`
@@ -142,7 +140,12 @@ Keep ${target} up to date with the \`${UPDATE_MEMORY_TOOL}\` tool:
 - Save when the user asks you to remember something ("remember", "nhớ", "ghi nhớ", "lưu lại"), and when they state a lasting fact that later chats would need: how they want answers, naming conventions, what tables or columns mean, business rules, filters they always use.
 - Do not save passwords, keys or other secrets, query results, or one-off details of this chat.
 - The tool replaces the whole memory: send the full new text, merged with what is there, as short Markdown bullets. Drop facts the user says are wrong.
-- After saving, tell the user in one short line what you remembered.`;
+- After saving, tell the user in one short line what you remembered.${
+    project
+      ? `
+- This chat is in a project: save to the project memory. Save to the workspace memory (scope "workspace") only when the user asks for something to apply to the whole workspace, or asks you to change the workspace memory.`
+      : ''
+  }`;
 }
 
 /** The tool that saves the memory this chat writes to. */
@@ -150,19 +153,33 @@ export function createMemoryTools(
   workspaceId: string,
   project: Pick<AiProject, 'id'> | null
 ): ToolSet {
-  const scope: AiMemoryScope = project ? 'project' : 'workspace';
-  const ownerId = project ? project.id : workspaceId;
+  const defaultScope: AiMemoryScope = project ? 'project' : 'workspace';
+  const memoryInput = z.object({
+    memory: z
+      .string()
+      .describe('The complete new memory, as short Markdown bullets.'),
+  });
+  // A project chat may also write the workspace memory, when asked to.
+  const inputSchema = project
+    ? memoryInput.extend({
+        scope: z
+          .enum(['project', 'workspace'])
+          .optional()
+          .describe(
+            'Which memory to replace; "project" unless the user asked for the whole workspace.'
+          ),
+      })
+    : memoryInput;
 
   return {
     [UPDATE_MEMORY_TOOL]: tool({
-      description: `Replace the ${scope} memory with new full Markdown text (max ${AI_MEMORY_MAX} characters). Merge with the current memory shown in the system prompt; anything left out is removed.`,
-      inputSchema: z.object({
-        memory: z
-          .string()
-          .describe('The complete new memory, as short Markdown bullets.'),
-      }),
-      execute: async ({ memory }) => {
-        const saved = await writeAiMemory(scope, ownerId, memory);
+      description: `Replace the ${defaultScope} memory${project ? ' (or the workspace memory, with scope "workspace")' : ''} with new full Markdown text (max ${AI_MEMORY_MAX} characters). Merge with the current memory shown in the system prompt; anything left out is removed.`,
+      inputSchema,
+      execute: async (input: { memory: string; scope?: AiMemoryScope }) => {
+        const scope = project ? (input.scope ?? 'project') : 'workspace';
+        const ownerId =
+          scope === 'project' && project ? project.id : workspaceId;
+        const saved = await writeAiMemory(scope, ownerId, input.memory);
         return {
           saved: true,
           scope,

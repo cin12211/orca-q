@@ -1,4 +1,6 @@
 import { createSkill, type InlineSkill } from '@mastra/core/skills';
+import { tool, type ToolSet } from 'ai';
+import { z } from 'zod';
 import {
   AI_SKILL_DESCRIPTION_MAX,
   AI_SKILL_INSTRUCTIONS_MAX,
@@ -292,4 +294,72 @@ export function withAttachedSkills(
 The user attached ${attached.length === 1 ? 'this skill' : 'these skills'} to their message. Follow ${attached.length === 1 ? 'its' : 'their'} instructions for this answer; there is no need to load ${attached.length === 1 ? 'it' : 'them'} with the \`skill\` tool.
 
 ${blocks}`;
+}
+
+export const CREATE_SKILL_TOOL = 'create_skill';
+export const UPDATE_SKILL_TOOL = 'update_skill';
+
+const skillResult = (skill: AiSkill, action: 'created' | 'updated') => ({
+  [action]: true,
+  name: skill.name,
+  enabled: skill.enabled,
+  builtin: Boolean(skill.builtin),
+});
+
+/**
+ * Tools that let the agent write skills when the user asks: the same rules
+ * as Settings > AI > Skills (name format, unique names, limits).
+ */
+export function createSkillEditTools(): ToolSet {
+  return {
+    [CREATE_SKILL_TOOL]: tool({
+      description:
+        'Create a new skill (steps the agent follows for one kind of task). Only when the user asks you to create or save a skill, or to turn what you just did into a skill. Write the instructions as numbered Markdown steps.',
+      inputSchema: z.object({
+        name: z
+          .string()
+          .describe(
+            `Lowercase letters, digits and single hyphens, up to ${AI_SKILL_NAME_MAX} characters, e.g. "monthly-report".`
+          ),
+        description: z
+          .string()
+          .describe(
+            'When to use the skill, starting with "Use when", in the user\'s language.'
+          ),
+        instructions: z
+          .string()
+          .describe('The steps, as Markdown with a short # title.'),
+      }),
+      // A broken rule throws: the model reads the message and can retry.
+      execute: async input =>
+        skillResult(await createAiSkill(input), 'created'),
+    }),
+    [UPDATE_SKILL_TOOL]: tool({
+      description:
+        'Change an existing skill: rename it, rewrite its description or instructions, or turn it on or off. Only when the user asks to change a skill. Fields you leave out stay as they are; instructions replace the old text entirely.',
+      inputSchema: z.object({
+        name: z.string().describe('The current name of the skill.'),
+        newName: z.string().optional().describe('A new name, if renaming.'),
+        description: z.string().optional(),
+        instructions: z
+          .string()
+          .optional()
+          .describe('The full new instructions.'),
+        enabled: z.boolean().optional(),
+      }),
+      execute: async ({ name, newName, ...rest }) => {
+        const current = (await listAiSkills()).find(
+          skill => skill.name === name.replace(/^\//, '')
+        );
+        if (!current) {
+          throw new AiSkillInputError(`There is no skill named "${name}".`);
+        }
+        const updated = await updateAiSkill(current.id, {
+          ...rest,
+          ...(newName ? { name: newName.replace(/^\//, '') } : {}),
+        });
+        return skillResult(updated!, 'updated');
+      },
+    }),
+  };
 }

@@ -70,7 +70,10 @@ export { closeAiDb } from './local-db';
 export { BUILTIN_SKILLS } from './builtin-skills';
 export {
   AiSkillInputError,
+  CREATE_SKILL_TOOL,
+  UPDATE_SKILL_TOOL,
   createAiSkill,
+  createSkillEditTools,
   deleteAiSkill,
   getAiSkill,
   listAiSkills,

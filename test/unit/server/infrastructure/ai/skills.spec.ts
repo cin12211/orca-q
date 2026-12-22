@@ -12,8 +12,11 @@ import {
   AI_MEMORY_PATH_ENV,
   AiSkillInputError,
   BUILTIN_SKILLS,
+  CREATE_SKILL_TOOL,
+  UPDATE_SKILL_TOOL,
   closeAiDb,
   createAiSkill,
+  createSkillEditTools,
   deleteAiSkill,
   listAiSkills,
   loadAgentSkills,
@@ -135,5 +138,51 @@ describe('agent skills (LibSQL)', () => {
     ]);
     // A skill that is off cannot be attached either.
     expect(run.attached.map(skill => skill.name)).toEqual(['optimize-query']);
+  });
+
+  it('lets the agent create and change skills with its tools', async () => {
+    const tools = createSkillEditTools();
+    const call = (name: string, input: object) =>
+      (tools[name] as { execute: Function }).execute(input, {
+        toolCallId: 't',
+        messages: [],
+      });
+
+    expect(
+      await call(CREATE_SKILL_TOOL, {
+        name: 'weekly-kpi',
+        description: 'Use when the user asks for the weekly KPIs.',
+        instructions: '# Weekly KPIs\n1. Count orders',
+      })
+    ).toMatchObject({ created: true, name: 'weekly-kpi', builtin: false });
+
+    // A broken rule fails the call with a message the model can read.
+    await expect(
+      call(CREATE_SKILL_TOOL, {
+        name: 'weekly-kpi',
+        description: 'x',
+        instructions: 'y',
+      })
+    ).rejects.toThrow('A skill named "weekly-kpi" already exists');
+
+    expect(
+      await call(UPDATE_SKILL_TOOL, {
+        name: '/weekly-kpi',
+        newName: 'weekly-report',
+        instructions: '# Weekly report\n1. Count orders\n2. Compare',
+      })
+    ).toMatchObject({ updated: true, name: 'weekly-report' });
+    const saved = (await listAiSkills()).find(s => s.name === 'weekly-report');
+    expect(saved?.description).toBe(
+      'Use when the user asks for the weekly KPIs.'
+    );
+    expect(saved?.instructions).toContain('2. Compare');
+
+    expect(
+      await call(UPDATE_SKILL_TOOL, { name: 'optimize-query', enabled: false })
+    ).toMatchObject({ updated: true, enabled: false, builtin: true });
+    await expect(call(UPDATE_SKILL_TOOL, { name: 'nope' })).rejects.toThrow(
+      'There is no skill named "nope".'
+    );
   });
 });

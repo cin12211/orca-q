@@ -42,7 +42,8 @@ describe('withAgentMemory', () => {
       workspace: { ...empty('workspace', 'ws'), content: '- Amounts in VND' },
       project: { ...empty('project', 'p1'), name: 'Sales' },
     });
-    expect(prompt).toContain('### Workspace memory (read only in this chat)');
+    expect(prompt).toContain('### Workspace memory\n- Amounts in VND');
+    expect(prompt).toContain('scope "workspace"');
     expect(prompt).toContain('### Project memory: "Sales"\n(empty)');
     expect(prompt).toContain('Keep the project memory up to date');
   });
@@ -117,6 +118,23 @@ describe('agent memory (LibSQL working memory)', () => {
       '- saved by agent'
     );
     expect((await readAiMemory('workspace', 'ws-3')).content).toBe('');
+
+    // Asked for the whole workspace, a project chat writes the workspace's.
+    const toWorkspace = await (
+      createMemoryTools('ws-3', project)[UPDATE_MEMORY_TOOL] as {
+        execute: Function;
+      }
+    ).execute(
+      { memory: '- for everyone', scope: 'workspace' },
+      { toolCallId: 't', messages: [] }
+    );
+    expect(toWorkspace).toMatchObject({ scope: 'workspace' });
+    expect((await readAiMemory('workspace', 'ws-3')).content).toBe(
+      '- for everyone'
+    );
+    expect((await readAiMemory('project', project.id)).content).toBe(
+      '- saved by agent'
+    );
 
     expect(await run(createMemoryTools('ws-3', null))).toMatchObject({
       scope: 'workspace',
