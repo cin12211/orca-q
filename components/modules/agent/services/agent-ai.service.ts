@@ -1,6 +1,8 @@
 import type { UIMessage } from 'ai';
 import type {
   AiLocalToolsScanResponse,
+  AiProject,
+  AiProjectInput,
   AiProviderRequestConfig,
 } from '~/core/types/ai.types';
 import type { AgentQueryFileActionAnswer } from '../types';
@@ -14,6 +16,8 @@ export interface AgentThreadSummary {
   connectionName?: string;
   cliSessionId?: string;
   agentLabel?: string;
+  /** Project the thread belongs to; none means the workspace history. */
+  projectId?: string;
 }
 
 export type AgentTraceStatus = 'success' | 'error' | 'running';
@@ -109,6 +113,33 @@ export const agentAiService = {
       `/api/ai/threads/${encodeURIComponent(threadId)}`,
       { method: 'PATCH', body: { title } }
     ),
+
+  /** Moves a thread into a project, or back to the history with null. */
+  moveThreadToProject: (threadId: string, projectId: string | null) =>
+    $fetch<AgentThreadSummary>(
+      `/api/ai/threads/${encodeURIComponent(threadId)}`,
+      { method: 'PATCH', body: { projectId } }
+    ),
+
+  listProjects: (resourceId: string) =>
+    $fetch<AiProject[]>('/api/ai/projects', { query: { resourceId } }),
+
+  createProject: (resourceId: string, input: AiProjectInput) =>
+    $fetch<AiProject>('/api/ai/projects', {
+      method: 'POST',
+      body: { ...input, resourceId },
+    }),
+
+  updateProject: (projectId: string, input: AiProjectInput) =>
+    $fetch<AiProject>(`/api/ai/projects/${encodeURIComponent(projectId)}`, {
+      method: 'PATCH',
+      body: input,
+    }),
+
+  deleteProject: (projectId: string) =>
+    $fetch(`/api/ai/projects/${encodeURIComponent(projectId)}`, {
+      method: 'DELETE',
+    }),
 
   deleteThread: (threadId: string) =>
     $fetch(`/api/ai/threads/${encodeURIComponent(threadId)}`, {

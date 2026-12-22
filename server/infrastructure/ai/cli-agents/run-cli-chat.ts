@@ -20,6 +20,7 @@ import {
 import {
   getAiMemory,
   renameAiThread,
+  resolveThreadProject,
   setAiThreadMetadata,
 } from '~/server/infrastructure/ai/mastra';
 import { issueMcpChatGrant } from '~/server/infrastructure/mcp';
@@ -81,6 +82,12 @@ async function ensureThread(body: DbAgentRequestBody, title: string) {
   const existing = await memory.getThreadById({ threadId: body.threadId });
   if (existing) return { thread: existing, created: false };
 
+  const { project } = await resolveThreadProject(
+    body.threadId,
+    body.resourceId,
+    body.projectId
+  );
+
   const now = new Date();
   const thread = await memory.saveThread({
     thread: {
@@ -92,6 +99,8 @@ async function ensureThread(body: DbAgentRequestBody, title: string) {
       metadata: {
         connectionId: body.connectionId,
         connectionName: body.connectionName,
+        // Grouping only: CLI chats do not get the project's instructions yet.
+        ...(project ? { projectId: project.id } : {}),
       },
     },
   });

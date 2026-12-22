@@ -189,3 +189,36 @@ export interface AiLocalToolsScanResponse {
   platform: string;
   tools: AiLocalToolScanResult[];
 }
+
+/** Defaults a project gives the chats started in it. */
+export interface AiProjectSettings {
+  /** Model the project's new chats start on. */
+  selection?: AiSelection;
+  reasoningEffort?: AiReasoningEffort;
+  /** Connection the project's new chats open on. */
+  connectionId?: string;
+}
+
+/** A group of chat threads in one workspace, with its own instructions. */
+export interface AiProject {
+  id: string;
+  workspaceId: string;
+  name: string;
+  /** Iconify name, e.g. `hugeicons:folder-01`. */
+  icon: string;
+  /** Added to the agent's system prompt in every thread of the project. */
+  instructions: string;
+  settings: AiProjectSettings;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AiProjectInput {
+  name?: string;
+  icon?: string;
+  instructions?: string;
+  settings?: AiProjectSettings;
+}
+
+/** Longest project instructions the server accepts. */
+export const AI_PROJECT_INSTRUCTIONS_MAX = 32_768;

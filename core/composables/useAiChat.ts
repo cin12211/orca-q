@@ -19,7 +19,14 @@ interface UseAiChatOptions<UI_MESSAGE extends UIMessage = UIMessage> {
   sendLastMessageOnly?: boolean;
   /** Data parts as they stream, transient ones included. */
   onData?: ChatInit<UI_MESSAGE>['onData'];
+  /** A thread left running in the background finished its answer. */
+  onBackgroundFinish?: (threadId: string) => void;
 }
+
+type ChatStatus = Chat<UIMessage>['status'];
+
+const isBusyStatus = (status: ChatStatus) =>
+  status === 'submitted' || status === 'streaming';
 
 const resolveTransportBody = (body: ChatTransportBody) => {
   if (!body) return undefined;
@@ -112,10 +119,53 @@ export function useAiChat<UI_MESSAGE extends UIMessage = UIMessage>(
     });
 
   const chatRef = shallowRef(createChat());
+  /**
+   * Threads still answering after the user opened another one. They keep
+   * streaming here and are shown again, live, when the user comes back.
+   */
+  const backgroundChats = shallowReactive(new Map<string, Chat<UI_MESSAGE>>());
 
-  /** Switches to another thread (memory id) with its stored messages. */
+  /** Threads of this chat whose answer is streaming, open or not. */
+  const runningIds = computed(() =>
+    [chatRef.value, ...backgroundChats.values()]
+      .filter(chat => isBusyStatus(chat.status))
+      .map(chat => chat.id)
+  );
+
+  // Drop background chats once their answer ends; memory has the result.
+  watch(
+    () => [...backgroundChats.entries()].map(([id, chat]) => [id, chat.status]),
+    entries => {
+      for (const [id, status] of entries as [string, ChatStatus][]) {
+        if (isBusyStatus(status)) continue;
+        backgroundChats.delete(id);
+        resolvedOptions.onBackgroundFinish?.(id);
+      }
+    }
+  );
+
+  /** True when the thread is still answering in the background. */
+  const hasLiveChat = (id: string) => backgroundChats.has(id);
+
+  /**
+   * Switches to another thread (memory id) with its stored messages. A
+   * thread that is still answering keeps running in the background, and a
+   * background thread comes back as it is (its messages are ignored).
+   */
   const resetChat = (id: string, initialMessages: UI_MESSAGE[] = []) => {
-    void chatRef.value.stop();
+    const current = chatRef.value;
+    if (current.id !== id && isBusyStatus(current.status)) {
+      backgroundChats.set(current.id, current);
+    } else {
+      void current.stop();
+    }
+
+    const live = backgroundChats.get(id);
+    if (live) {
+      backgroundChats.delete(id);
+      chatRef.value = live;
+      return;
+    }
     chatRef.value = createChat(id, initialMessages);
   };
 
@@ -146,6 +196,8 @@ export function useAiChat<UI_MESSAGE extends UIMessage = UIMessage>(
   return {
     chat: chatRef,
     resetChat,
+    hasLiveChat,
+    runningIds,
     status,
     selectedKind,
     selectedProvider,
