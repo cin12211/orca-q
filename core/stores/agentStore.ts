@@ -6,7 +6,11 @@ import {
   type AgentThreadSummary,
 } from '~/components/modules/agent/services';
 import { useAppConfigStore } from '~/core/stores/appConfigStore';
-import type { AiLocalToolsScanResponse } from '~/core/types/ai.types';
+import type {
+  AiLocalToolsScanResponse,
+  AiProject,
+  AiProjectInput,
+} from '~/core/types/ai.types';
 
 const SECTION_NODE_IDS = {
   history: 'agent-section-history',
@@ -24,6 +28,9 @@ export interface AgentHistoryRow {
   title: string;
   preview: string;
   updatedAt: string;
+  connectionId?: string;
+  connectionName?: string;
+  projectId?: string;
 }
 
 /**
@@ -42,6 +49,12 @@ export const useAgentStore = createGlobalState(() => {
   const hasLoadedPersist = ref(false);
   /** Last local AI tool scan, kept for the session (never persisted). */
   const localToolsScan = ref<AiLocalToolsScanResponse | null>(null);
+  const projects = ref<AiProject[]>([]);
+  const projectsError = ref<string | null>(null);
+  /** Project the open new chat starts in, until its first message. */
+  const newChatProjectId = ref<string | null>(null);
+  /** Threads whose answer is streaming, in any open chat. */
+  const runningThreadIds = ref<Set<string>>(new Set());
 
   const isAiAvailable = computed(() => runtime.value?.enabled === true);
 
@@ -53,7 +66,21 @@ export const useAgentStore = createGlobalState(() => {
         .filter(Boolean)
         .join(' · '),
       updatedAt: thread.updatedAt,
+      connectionId: thread.connectionId,
+      connectionName: thread.connectionName,
+      projectId: thread.projectId,
     }))
+  );
+
+  /** The project of the open chat: its thread's, or the new chat's. */
+  const activeProjectId = computed<string | null>(() => {
+    const thread = threads.value.find(t => t.id === activeHistoryId.value);
+    if (thread) return thread.projectId ?? null;
+    return newChatProjectId.value;
+  });
+
+  const activeProject = computed(
+    () => projects.value.find(p => p.id === activeProjectId.value) ?? null
   );
 
   const activeHistory = computed(
@@ -147,6 +174,75 @@ export const useAgentStore = createGlobalState(() => {
     }
   };
 
+  const refreshProjects = async () => {
+    if (!isAiAvailable.value || !currentWorkspaceId.value) {
+      projects.value = [];
+      return;
+    }
+    projectsError.value = null;
+    try {
+      projects.value = await agentAiService.listProjects(
+        currentWorkspaceId.value
+      );
+    } catch (error) {
+      projectsError.value =
+        error instanceof Error ? error.message : 'Could not load projects.';
+    }
+  };
+
+  const createProject = async (input: AiProjectInput) => {
+    const project = await agentAiService.createProject(
+      currentWorkspaceId.value,
+      input
+    );
+    projects.value = [...projects.value, project];
+    return project;
+  };
+
+  const updateProject = async (projectId: string, input: AiProjectInput) => {
+    const project = await agentAiService.updateProject(projectId, input);
+    projects.value = projects.value.map(item =>
+      item.id === projectId ? project : item
+    );
+    return project;
+  };
+
+  /** Its threads stay and move back to the history. */
+  const deleteProject = async (projectId: string) => {
+    await agentAiService.deleteProject(projectId);
+    projects.value = projects.value.filter(item => item.id !== projectId);
+    threads.value = threads.value.map(thread =>
+      thread.projectId === projectId
+        ? { ...thread, projectId: undefined }
+        : thread
+    );
+    if (newChatProjectId.value === projectId) newChatProjectId.value = null;
+  };
+
+  const moveThreadToProject = async (
+    threadId: string,
+    projectId: string | null
+  ) => {
+    const updated = await agentAiService.moveThreadToProject(
+      threadId,
+      projectId
+    );
+    threads.value = threads.value.map(thread =>
+      thread.id === threadId
+        ? { ...thread, ...updated, projectId: updated.projectId }
+        : thread
+    );
+  };
+
+  /** Marks a thread as streaming or done; called by every open chat. */
+  const setThreadRunning = (threadId: string, running: boolean) => {
+    if (runningThreadIds.value.has(threadId) === running) return;
+    const next = new Set(runningThreadIds.value);
+    if (running) next.add(threadId);
+    else next.delete(threadId);
+    runningThreadIds.value = next;
+  };
+
   const selectNode = (nodeId: string) => {
     selectedNodeId.value = nodeId;
     if (nodeId.startsWith('agent-history-')) {
@@ -154,8 +250,12 @@ export const useAgentStore = createGlobalState(() => {
     }
   };
 
-  /** A new thread exists only on the client until its first message. */
-  const startNewChat = () => {
+  /**
+   * A new thread exists only on the client until its first message; with a
+   * project id, its first message creates it inside that project.
+   */
+  const startNewChat = (projectId: string | null = null) => {
+    newChatProjectId.value = projectId;
     activeHistoryId.value = newThreadId();
     selectedNodeId.value = SECTION_NODE_IDS.history;
   };
@@ -184,11 +284,15 @@ export const useAgentStore = createGlobalState(() => {
    */
   const loadPersistData = async () => {
     hasLoadedPersist.value = true;
-    void loadRuntime().then(refreshThreads);
+    void loadRuntime().then(() =>
+      Promise.all([refreshThreads(), refreshProjects()])
+    );
   };
 
   watch(currentWorkspaceId, () => {
+    newChatProjectId.value = null;
     void refreshThreads();
+    void refreshProjects();
   });
 
   return {
@@ -199,6 +303,12 @@ export const useAgentStore = createGlobalState(() => {
     activeHistory,
     histories,
     threads,
+    projects,
+    projectsError,
+    newChatProjectId,
+    activeProjectId,
+    activeProject,
+    runningThreadIds,
     isLoadingThreads,
     threadsError,
     showReasoning,
@@ -212,6 +322,12 @@ export const useAgentStore = createGlobalState(() => {
     deleteHistory,
     renameHistory,
     refreshThreads,
+    refreshProjects,
+    createProject,
+    updateProject,
+    deleteProject,
+    moveThreadToProject,
+    setThreadRunning,
     loadRuntime,
     loadPersistData,
     scanLocalTools,

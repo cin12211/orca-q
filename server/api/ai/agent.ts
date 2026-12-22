@@ -20,7 +20,9 @@ import {
   createRunContext,
   getMastra,
   requiresDbToolApproval,
+  resolveThreadProject,
   stripUnsupportedChunkFields,
+  withProjectInstructions,
   resolveRequestFamily,
   resolveSqlClientType,
   resolveSqlDialect,
@@ -71,6 +73,12 @@ export default defineEventHandler(async event => {
     if (body.selection?.kind === AiAgentKind.Cli) {
       return await runCliAgentChat(event, body);
     }
+
+    const { project, isNewThread } = await resolveThreadProject(
+      body.threadId,
+      body.resourceId,
+      body.projectId
+    );
 
     const model = createProviderModel(
       body.provider as NonNullable<DbAgentRequestBody['provider']>,
@@ -123,7 +131,10 @@ export default defineEventHandler(async event => {
           connectionName: body.connection?.name ?? '',
         });
         const run = await buildRun(queryFiles);
-        const instructions = withOpenQueryFile(run.instructions, body);
+        const instructions = withProjectInstructions(
+          withOpenQueryFile(run.instructions, body),
+          project
+        );
 
         const chatStream = await handleChatStream({
           mastra: getMastra(),
@@ -140,6 +151,9 @@ export default defineEventHandler(async event => {
                 metadata: {
                   connectionId: body.connectionId,
                   connectionName: body.connectionName,
+                  // Metadata is merged: set the project only on creation so
+                  // a stale client never moves the thread back.
+                  ...(isNewThread && project ? { projectId: project.id } : {}),
                 },
               },
               resource: body.resourceId,

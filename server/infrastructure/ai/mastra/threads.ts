@@ -11,6 +11,8 @@ export interface AiThreadSummary {
   /** Local CLI agent session to resume (`--resume`, app-server thread). */
   cliSessionId?: string;
   agentLabel?: string;
+  /** Project the thread belongs to; none puts it in the workspace history. */
+  projectId?: string;
 }
 
 const toIso = (value: unknown): string =>
@@ -40,6 +42,7 @@ function toSummary(thread: {
     connectionName: text('connectionName'),
     cliSessionId: text('cliSessionId'),
     agentLabel: text('agentLabel'),
+    projectId: text('projectId'),
   };
 }
 
@@ -99,4 +102,22 @@ export async function setAiThreadMetadata(
 
 export async function deleteAiThread(threadId: string): Promise<void> {
   await getAiMemory().deleteThread(threadId);
+}
+
+/** The project stored on the thread, if any. */
+export async function getAiThreadProjectId(
+  threadId: string
+): Promise<string | undefined> {
+  const thread = await getAiMemory().getThreadById({ threadId });
+  const projectId = thread?.metadata?.projectId;
+  return typeof projectId === 'string' && projectId ? projectId : undefined;
+}
+
+/** Moves a thread into a project, or back to the history with null. */
+export async function setAiThreadProject(
+  threadId: string,
+  projectId: string | null
+) {
+  const updated = await setAiThreadMetadata(threadId, { projectId });
+  return updated ? toSummary(updated) : null;
 }

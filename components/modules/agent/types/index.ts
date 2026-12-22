@@ -396,6 +396,8 @@ export interface DbAgentRequestBody extends DatabaseMetadataRequestParams {
   reasoningEffort?: AiReasoningEffort;
   /** Memory resource: the workspace id. */
   resourceId: string;
+  /** Project a new thread starts in; an existing thread keeps its own. */
+  projectId?: string;
   /** Connection the thread is about, kept in thread metadata. */
   connectionId?: string;
   connectionName?: string;

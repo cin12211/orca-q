@@ -25,6 +25,8 @@ export { createRunContext, getRun, type DbAgentRun } from './run-context';
 export {
   deleteAiThread,
   getAiThread,
+  getAiThreadProjectId,
+  setAiThreadProject,
   listAiThreads,
   renameAiThread,
   setAiThreadMetadata,
@@ -39,3 +41,15 @@ export {
   resolveSqlDialect,
 } from './agent-request';
 export { stripUnsupportedChunkFields } from './stream-compat';
+export {
+  AiProjectInputError,
+  DEFAULT_AI_PROJECT_ICON,
+  closeAiProjectsDb,
+  createAiProject,
+  deleteAiProject,
+  getAiProject,
+  listAiProjects,
+  resolveThreadProject,
+  updateAiProject,
+  withProjectInstructions,
+} from './projects';
